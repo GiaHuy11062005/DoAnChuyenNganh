@@ -4,7 +4,104 @@ const { normalizeText, suyLuanTuyenBenhVien } = require('./db');
 
 const OPENDATA_BASE_URL = 'https://opendata.hochiminhcity.gov.vn/api/action/datastore/search.json';
 const OPENDATA_RESOURCE_ID = 'c00e92e9-5f0a-4bb9-b536-c35d65c1ec74';
-const CACHE_TTL_MS = 30 * 60 * 1000; // 30 phút
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // Cache 24 giờ (lưu ra đĩa để mở Map cực nhanh & không sót trang)
+const DISK_CACHE_PATH = path.join(__dirname, 'data', 'opendata_hospitals_cache.json');
+const GEOCODE_CACHE_PATH = path.join(__dirname, 'data', 'geocode_facilities_cache.json');
+
+let geocodeFacilitiesCache = {};
+try {
+    if (fs.existsSync(GEOCODE_CACHE_PATH)) {
+        geocodeFacilitiesCache = JSON.parse(fs.readFileSync(GEOCODE_CACHE_PATH, 'utf8')) || {};
+    }
+} catch {
+    geocodeFacilitiesCache = {};
+}
+
+function taoKeyGeocode(tenCoSo = '', diaChi = '') {
+    const cleanAddr = normalizeText(chuanHoaDiaChiSach(diaChi || ''));
+    const cleanName = normalizeText(tenCoSo || '');
+    return cleanAddr.length >= 12 ? `addr:${cleanAddr}` : `name:${cleanName}`;
+}
+
+function layToaDoDaGeocode(tenCoSo = '', diaChi = '') {
+    const k1 = taoKeyGeocode(tenCoSo, diaChi);
+    const k2 = `name:${normalizeText(tenCoSo || '')}`;
+    const hit = geocodeFacilitiesCache[k1] || geocodeFacilitiesCache[k2];
+    if (hit && Number.isFinite(Number(hit.lat)) && Number.isFinite(Number(hit.lon))) {
+        return { lat: Number(hit.lat), lon: Number(hit.lon), displayName: hit.displayName || '' };
+    }
+    return null;
+}
+
+function luuToaDoDaGeocode(tenCoSo = '', diaChi = '', lat, lon, displayName = '') {
+    if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return;
+    const entry = { lat: Number(lat), lon: Number(lon), displayName: String(displayName || ''), ts: Date.now() };
+    const k1 = taoKeyGeocode(tenCoSo, diaChi);
+    const k2 = `name:${normalizeText(tenCoSo || '')}`;
+    geocodeFacilitiesCache[k1] = entry;
+    if (k2.length > 8) geocodeFacilitiesCache[k2] = entry;
+    try {
+        fs.writeFileSync(GEOCODE_CACHE_PATH, JSON.stringify(geocodeFacilitiesCache, null, 2), 'utf8');
+    } catch {}
+    // Cập nhật ngay vào cache RAM để lần tải bản đồ kế tiếp có luôn tọa độ chính xác
+    if (Array.isArray(openDataCache?.hospitals)) {
+        const nTen = normalizeText(tenCoSo);
+        const nAddr = normalizeText(chuanHoaDiaChiSach(diaChi));
+        for (const bv of openDataCache.hospitals) {
+            if ((nTen && normalizeText(bv.ten_benh_vien) === nTen) || (nAddr.length >= 12 && normalizeText(chuanHoaDiaChiSach(bv.dia_chi)) === nAddr)) {
+                bv.vi_do = Number(lat);
+                bv.kinh_do = Number(lon);
+                bv.toa_do_chinh_xac = true;
+            }
+        }
+    }
+}
+
+// Chuẩn hóa địa chỉ sạch từ Sở Y tế TP.HCM (sửa lỗi dính chữ "1Phường", "ĐiềnPhường", thừa dấu phẩy)
+function chuanHoaDiaChiSach(rawAddr = '') {
+    return String(rawAddr || '')
+        .replace(/([a-zà-ỹ0-9])(Phường|Quận|Huyện|Thành phố|TP\.?\s*Hồ Chí Minh)/g, '$1, $2')
+        .replace(/\bT\.?T\.?\s*Củ Chi\b/gi, 'Thị trấn Củ Chi')
+        .replace(/\bTP\.?\s*Hồ Chí Minh\b/gi, 'TP. Hồ Chí Minh')
+        .replace(/\s*,\s*,+/g, ', ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+// Nhiều điểm neo địa lý cho từng Quận/Huyện (đặc biệt các địa bàn rộng như TP. Thủ Đức, Bình Chánh, Củ Chi)
+// để tránh khu vực Thảo Điền / Hiệp Bình Chánh (Thủ Đức) bị tính nhầm sang tâm Quận Bình Thạnh!
+const DIEM_NEO_QUAN_TPHCM = [
+    { quan: 'Quận 1', lat: 10.7756, lon: 106.7004 },
+    { quan: 'Quận 3', lat: 10.7844, lon: 106.6844 },
+    { quan: 'Quận 4', lat: 10.7578, lon: 106.7013 },
+    { quan: 'Quận 5', lat: 10.7540, lon: 106.6634 },
+    { quan: 'Quận 6', lat: 10.7481, lon: 106.6352 },
+    { quan: 'Quận 7', lat: 10.7340, lon: 106.7218 },
+    { quan: 'Quận 8', lat: 10.7241, lon: 106.6286 },
+    { quan: 'Quận 10', lat: 10.7746, lon: 106.6679 },
+    { quan: 'Quận 11', lat: 10.7626, lon: 106.6501 },
+    { quan: 'Quận 12', lat: 10.8672, lon: 106.6413 },
+    { quan: 'Quận Bình Thạnh', lat: 10.8085, lon: 106.7025 },
+    { quan: 'Quận Bình Tân', lat: 10.7652, lon: 106.6038 },
+    { quan: 'Quận Gò Vấp', lat: 10.8387, lon: 106.6653 },
+    { quan: 'Quận Phú Nhuận', lat: 10.7992, lon: 106.6803 },
+    { quan: 'Quận Tân Bình', lat: 10.8015, lon: 106.6526 },
+    { quan: 'Quận Tân Phú', lat: 10.7901, lon: 106.6282 },
+    // Thành phố Thủ Đức gồm 3 khu vực rộng lớn: Thủ Đức cũ + Quận 2 cũ + Quận 9 cũ
+    { quan: 'Thành phố Thủ Đức', lat: 10.8515, lon: 106.7580 }, // Linh Trung / Bình Thọ / Tam Phú
+    { quan: 'Thành phố Thủ Đức', lat: 10.8325, lon: 106.7260 }, // Hiệp Bình Chánh / Hiệp Bình Phước
+    { quan: 'Thành phố Thủ Đức', lat: 10.8015, lon: 106.7420 }, // Thảo Điền / An Phú / Bình Trưng (Q2 cũ)
+    { quan: 'Thành phố Thủ Đức', lat: 10.7760, lon: 106.7560 }, // Thạnh Mỹ Lợi / Cát Lái (Q2 cũ)
+    { quan: 'Thành phố Thủ Đức', lat: 10.8420, lon: 106.7920 }, // Tăng Nhơn Phú / Hiệp Phú / Phước Long (Q9 cũ)
+    { quan: 'Thành phố Thủ Đức', lat: 10.8440, lon: 106.8350 }, // Long Bình / Long Thạnh Mỹ / Vinhomes Grand Park (Q9 cũ)
+    { quan: 'Thành phố Thủ Đức', lat: 10.8750, lon: 106.7700 }, // Linh Xuân / Khu ĐH Quốc Gia
+    { quan: 'Huyện Bình Chánh', lat: 10.6874, lon: 106.5939 },
+    { quan: 'Huyện Bình Chánh', lat: 10.7520, lon: 106.5780 },
+    { quan: 'Huyện Cần Giờ', lat: 10.4114, lon: 106.9547 },
+    { quan: 'Huyện Củ Chi', lat: 11.0067, lon: 106.5132 },
+    { quan: 'Huyện Hóc Môn', lat: 10.8893, lon: 106.5953 },
+    { quan: 'Huyện Nhà Bè', lat: 10.6953, lon: 106.7049 }
+];
 
 // Tọa độ tâm 22 Quận/Huyện & TP. Thủ Đức (fallback nếu cơ sở mới từ OpenData chưa có tọa độ chi tiết)
 const TAM_QUAN_TPHCM = {
@@ -49,23 +146,32 @@ let openDataCache = {
 let pendingFetchPromise = null;
 
 function chuanHoaQuanTuDiaChi(diaChi = '', tenCoSo = '') {
-    const n = normalizeText(`${diaChi} ${tenCoSo}`);
-    const rules = [
+    // QUAN TRỌNG: Tách địa chỉ thành TỪNG PHÂN ĐOẠN theo dấu phẩy/chấm phẩy TRƯỚC khi chuẩn hóa!
+    // Tránh tuyệt đối lỗi ghép xuyên dấu phẩy (VD: "Phường Long Bình, Thành phố Hồ Chí Minh" -> "long binh thanh pho" -> khớp nhầm "binh thanh"!)
+    const rawParts = [
+        ...chuanHoaDiaChiSach(diaChi).split(/[,;|/\n]+/),
+        ...String(tenCoSo || '').split(/[,;|/\n]+/)
+    ];
+    const segments = rawParts.map(s => normalizeText(s)).filter(Boolean);
+    const hasMatchInSegment = (re) => segments.some(seg => re.test(seg));
+
+    // 1. Ưu tiên khớp tên Huyện & Quận tường minh trong từng phân đoạn riêng lẻ
+    const explicitRules = [
+        ['Huyện Bình Chánh', /\b(?:huyen\s+)?binh chanh\b/],
+        ['Huyện Cần Giờ', /\b(?:huyen\s+)?can gio\b/],
+        ['Huyện Củ Chi', /\b(?:huyen\s+)?cu chi\b/],
+        ['Huyện Hóc Môn', /\b(?:huyen\s+)?hoc mon\b/],
+        ['Huyện Nhà Bè', /\b(?:huyen\s+)?nha be\b/],
         ['Quận 12', /\b(quan 12|q 12|q12)\b/],
         ['Quận 11', /\b(quan 11|q 11|q11)\b/],
         ['Quận 10', /\b(quan 10|q 10|q10)\b/],
         ['Thành phố Thủ Đức', /\b(thu duc|quan 2|q 2|q2|quan 9|q 9|q9)\b/],
-        ['Quận Bình Thạnh', /\bbinh thanh\b/],
-        ['Quận Bình Tân', /\bbinh tan\b/],
-        ['Quận Gò Vấp', /\bgo vap\b/],
-        ['Quận Phú Nhuận', /\bphu nhuan\b/],
-        ['Quận Tân Bình', /\btan binh\b/],
-        ['Quận Tân Phú', /\btan phu\b/],
-        ['Huyện Bình Chánh', /\bbinh chanh\b/],
-        ['Huyện Cần Giờ', /\bcan gio\b/],
-        ['Huyện Củ Chi', /\bcu chi\b/],
-        ['Huyện Hóc Môn', /\bhoc mon\b/],
-        ['Huyện Nhà Bè', /\bnha be\b/],
+        ['Quận Bình Thạnh', /\b(?:quan\s+)?binh thanh\b/],
+        ['Quận Bình Tân', /\b(?:quan\s+)?binh tan\b/],
+        ['Quận Gò Vấp', /\b(?:quan\s+)?go vap\b/],
+        ['Quận Phú Nhuận', /\b(?:quan\s+)?phu nhuan\b/],
+        ['Quận Tân Bình', /\b(?:quan\s+)?tan binh\b/],
+        ['Quận Tân Phú', /\bquan tan phu\b/],
         ['Quận 1', /\b(quan 1|q 1|q1)\b/],
         ['Quận 3', /\b(quan 3|q 3|q3)\b/],
         ['Quận 4', /\b(quan 4|q 4|q4)\b/],
@@ -74,9 +180,19 @@ function chuanHoaQuanTuDiaChi(diaChi = '', tenCoSo = '') {
         ['Quận 7', /\b(quan 7|q 7|q7)\b/],
         ['Quận 8', /\b(quan 8|q 8|q8)\b/]
     ];
-    for (const [quan, re] of rules) {
-        if (re.test(n)) return quan;
+    for (const [quan, re] of explicitRules) {
+        if (hasMatchInSegment(re)) return quan;
     }
+
+    // Chỉ bắt "tan phu" đứng lẻ nếu phân đoạn đó không phải "phuong tan phu" hoặc "xa tan phu"
+    if (segments.some(seg => /\btan phu\b/.test(seg) && !/\b(?:phuong|xa)\s+tan phu\b/.test(seg))) {
+        return 'Quận Tân Phú';
+    }
+
+    // 2. Nếu không ghi tên Quận/Huyện (như dữ liệu OSM Reverse Geocode), đối chiếu theo Phường đặc trưng của TP. Thủ Đức (từng phân đoạn riêng)
+    const phuongThuDuc = /\b(thao dien|an phu|an khanh|thu thiem|binh trung|cat lai|thanh my loi|hiep binh chanh|hiep binh phuoc|linh trung|linh xuan|linh tay|linh dong|linh chieu|tam phu|tam binh|binh tho|truong tho|tang nhon phu|phuoc long|hiep phu|long thanh my|long binh|long truong|phu huu|binh chieu)\b/;
+    if (hasMatchInSegment(phuongThuDuc)) return 'Thành phố Thủ Đức';
+
     return 'TP. Hồ Chí Minh';
 }
 
@@ -129,8 +245,9 @@ function tinhTrangThaiHoatDongVN(bv, now = new Date()) {
     const nTen = normalizeText(bv.ten_benh_vien || '');
     const nLoai = normalizeText(bv.hinh_thuc_to_chuc || '');
     const laTrungTamYTe = nTen.includes('trung tam y te') || nLoai.includes('trung tam y te');
+    const laTramYTe = nTen.includes('tram y te') || nLoai.includes('tram y te');
     const laPhongKham = (!nTen.includes('benh vien') && nLoai.includes('phong kham')) || nTen.startsWith('phong kham');
-    const laBenhVien = !laTrungTamYTe && !laPhongKham;
+    const laBenhVien = !laTrungTamYTe && !laTramYTe && !laPhongKham;
 
     const mins = vn.totalMinutes;
     const dow = vn.dayOfWeek; // 0=CN, 1..5=T2..T6, 6=T7
@@ -207,52 +324,206 @@ function tinhTrangThaiHoatDongVN(bv, now = new Date()) {
         };
 }
 
-async function fetchDatastoreAllPages(extraQueryParams, maxPages = 6) {
-    const records = [];
-    let offset = 0;
-    const limit = 100;
-
-    for (let page = 0; page < maxPages; page++) {
-        const url = `${OPENDATA_BASE_URL}?resource_id=${OPENDATA_RESOURCE_ID}&limit=${limit}&offset=${offset}${extraQueryParams}`;
+// Kéo HẾT TOÀN BỘ các trang (không dừng sớm ở trang 3!) bằng limit=1000 + song song batch
+async function fetchDatastoreAllPages(extraQueryParams = '', maxPages = 25, pageSize = 1000) {
+    const fetchOnePage = async (offset) => {
+        const url = `${OPENDATA_BASE_URL}?resource_id=${OPENDATA_RESOURCE_ID}&limit=${pageSize}&offset=${offset}${extraQueryParams}`;
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 7000);
+        const timer = setTimeout(() => ctrl.abort(), 9000);
         try {
             const resp = await fetch(url, {
-                headers: { 'Accept': 'application/json', 'User-Agent': 'IS027-BHYT-TPHCM/2.0' },
+                headers: { 'Accept': 'application/json', 'User-Agent': 'IS027-BHYT-TPHCM/3.0' },
                 signal: ctrl.signal
             });
             clearTimeout(timer);
-            if (!resp.ok) break;
-            const data = await resp.json();
-            const batch = data?.result?.records || [];
-            const total = Number(data?.result?.total) || 0;
-            records.push(...batch);
-            offset += batch.length;
-            if (batch.length < limit || offset >= total) break;
+            if (!resp.ok) return null;
+            return await resp.json();
         } catch {
             clearTimeout(timer);
-            break;
+            return null;
+        }
+    };
+
+    const first = await fetchOnePage(0);
+    if (!first?.result?.records) return [];
+
+    const records = [...first.result.records];
+    const total = Number(first.result.total) || records.length;
+    const actualLimit = Math.max(records.length, 1);
+    if (records.length >= total) return records;
+
+    // Tạo danh sách offset các trang còn lại & gọi song song từng đợt 4 trang để cực nhanh mà không quá tải API
+    const offsets = [];
+    for (let off = actualLimit; off < total && offsets.length < (maxPages - 1); off += actualLimit) {
+        offsets.push(off);
+    }
+
+    for (let i = 0; i < offsets.length; i += 4) {
+        const batchOffsets = offsets.slice(i, i + 4);
+        const batchResults = await Promise.all(batchOffsets.map(fetchOnePage));
+        for (const r of batchResults) {
+            if (r?.result?.records?.length) {
+                records.push(...r.result.records);
+            }
         }
     }
     return records;
 }
 
-function timToaDoTuSeed(tenCoSo, khuVuc, idx) {
+const CACHE_VERSION = 6; // Tự làm mới disk cache sau khi chuẩn hóa phân loại Huyện Củ Chi / Quận Tân Phú và tọa độ chuẩn
+
+function docDiskCacheOpenData() {
+    try {
+        if (!fs.existsSync(DISK_CACHE_PATH)) return null;
+        const parsed = JSON.parse(fs.readFileSync(DISK_CACHE_PATH, 'utf8'));
+        if (
+            parsed &&
+            parsed.version === CACHE_VERSION &&
+            Array.isArray(parsed.hospitals) &&
+            parsed.hospitals.length >= 200 &&
+            (Date.now() - (parsed.fetchedAt || 0)) < CACHE_TTL_MS
+        ) {
+            return parsed;
+        }
+    } catch {}
+    return null;
+}
+
+function luuDiskCacheOpenData(cacheObj) {
+    try {
+        fs.writeFileSync(DISK_CACHE_PATH, JSON.stringify(cacheObj, null, 2), 'utf8');
+    } catch {}
+}
+
+function chuanHoaTenCoSoYTe(rawName = '', hinhThuc = '') {
+    let ten = String(rawName || '').replace(/\s+/g, ' ').trim();
+    if (!ten) return '';
+
+    // Loại bỏ phần tiền tố tên doanh nghiệp/giấy phép rườm rà ở dữ liệu Sở Y tế
+    const stripPatterns = [
+        /^(?:địa\s+điểm\s+kinh\s+doanh\s*[-–:]\s*)/i,
+        /^(?:chi\s+nhánh\s+[^-–:]{2,60}\s*[-–:]\s*)/i,
+        /^(?:công\s+ty\s+(?:tnhh|cổ\s+phần|cp|mtv)[^-–:]{0,90}\s*[-–:]\s*)/i,
+        /^(?:phòng\s+khám\s+đa\s+khoa\s+(?:thuộc\s+)?công\s+ty\s+(?:tnhh|cổ\s+phần|cp|mtv)\s+(?:mtv\s+)?(?:y\s+tế\s+|dịch\s+vụ\s+y\s+tế\s+|thương\s+mại\s+dịch\s+vụ\s+y\s+tế\s+|phòng\s+khám\s+đa\s+khoa\s+)?)/i
+    ];
+    const hadPKPrefix = /^phòng\s+khám\s+đa\s+khoa/i.test(ten);
+    for (const re of stripPatterns) {
+        ten = ten.replace(re, '').trim();
+    }
+    // Bỏ phần đuôi "(thuộc Công ty TNHH...)" hoặc "- Công ty TNHH..." nếu trước đó đã có tên cơ sở rõ ràng
+    const cutCompany = ten.replace(/\s*(?:\(|-|–|,)\s*(?:thuộc\s+)?công\s+ty\s+(?:tnhh|cổ\s+phần|cp|mtv).*$/i, '').trim();
+    if (cutCompany.length >= 6) {
+        ten = cutCompany;
+    }
+    ten = ten.replace(/\s+thuộc\s+công\s+ty\s+.*$/i, '').trim();
+
+    if (hadPKPrefix && !/^phòng\s+khám|^bệnh\s+viện|^trung\s+tâm/i.test(ten) && ten.length >= 3) {
+        ten = `Phòng khám Đa khoa ${ten}`;
+    }
+
+    // Nếu tên bị VIẾT IN HOA TOÀN BỘ, chuyển sang kiểu viết chuẩn dễ đọc cho người dân
+    const letters = ten.replace(/[^A-Za-zÀ-ỹ]/g, '');
+    const upperLetters = ten.replace(/[^A-ZÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚĂĐĨŨƠƯĂẠ-Ỹ]/g, '');
+    if (letters.length >= 6 && upperLetters.length / letters.length > 0.78) {
+        const keepUpper = new Set(['TP.HCM', 'TPHCM', 'HCM', 'TP.', 'BV', 'FV', 'CIH', 'AIH', 'II', 'III', 'IV', 'Y', '115', '175', '30-4', '7A']);
+        const keepLower = new Set(['và', 'của', 'tại', 'khu', 'vực', 'cơ', 'sở', 'quận', 'huyện', 'phường', 'xã', 'đa', 'khoa', 'chuyên', 'quốc', 'tế', 'nhân', 'dân']);
+        ten = ten
+            .toLowerCase()
+            .split(' ')
+            .map((w, i) => {
+                const up = w.toUpperCase();
+                if (keepUpper.has(up)) return up;
+                if (i > 0 && keepLower.has(w)) {
+                    if (['đa', 'khoa', 'quốc', 'tế', 'nhân', 'dân', 'quận', 'huyện'].includes(w)) {
+                        return w.charAt(0).toUpperCase() + w.slice(1);
+                    }
+                    return w;
+                }
+                return w ? w.charAt(0).toUpperCase() + w.slice(1) : '';
+            })
+            .join(' ');
+    }
+
+    // Chuẩn hóa cách viết "Bệnh viện", "TP.HCM", "TP." và quy đổi tên bệnh viện cũ (trước khi thành lập TP. Thủ Đức) sang tên chính thức hiện nay
+    ten = ten
+        .replace(/\(\s*quận\s*(?:2|9|thủ\s*đức)\s*cũ\s*\)/gi, '')
+        .replace(/\(\s*thuộc\s+chi\s+nhánh[^)]*$/gi, '')
+        .replace(/\bPhòng\s+khám\s+Đa\s+khoa\s+Đa\s+khoa\b/gi, 'Phòng khám Đa khoa')
+        .replace(/\bĐa\s+khoa\s+Đa\s+khoa\b/gi, 'Đa khoa')
+        .replace(/\bBệnh\s+viện\s+Trung\s+tâm\s+Y\s+tế\b/gi, 'Trung tâm Y tế')
+        .replace(/\bBệnh Viện\b/g, 'Bệnh viện')
+        .replace(/\bTrung Tâm Y Tế\b/g, 'Trung tâm Y tế')
+        .replace(/\bPhòng Khám Đa Khoa\b/g, 'Phòng khám Đa khoa')
+        .replace(/\bTp\.?\s*Hcm\b/gi, 'TP.HCM')
+        .replace(/\bTp\.?\s*Thủ\s*Đức\b/gi, 'TP. Thủ Đức')
+        .replace(/\s*\(\s*$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const nCheck = normalizeText(ten);
+    if (/^benh vien quan thu duc$/.test(nCheck)) return 'Bệnh viện Thành phố Thủ Đức';
+    if (/^benh vien quan 2$/.test(nCheck)) return 'Bệnh viện Lê Văn Thịnh';
+    if (/^benh vien quan 9$/.test(nCheck)) return 'Bệnh viện Lê Văn Việt';
+    if (/^trung tam y te (quan thu duc|quan 2|quan 9)$/.test(nCheck)) return 'Trung tâm Y tế Thành phố Thủ Đức';
+
+    // Chỉ thêm chữ "Bệnh viện" nếu đúng hình thức Bệnh viện và tên chưa có tiền tố cơ sở y tế nào
+    const nTen = normalizeText(ten);
+    const nLoai = normalizeText(hinhThuc);
+    if (
+        nLoai.includes('benh vien') &&
+        !nTen.includes('benh vien') &&
+        !nTen.startsWith('vien ') &&
+        !nTen.includes('trung tam y te') &&
+        !nTen.includes('phong kham') &&
+        !nTen.includes('tram y te')
+    ) {
+        ten = `Bệnh viện ${ten}`;
+    } else if (nLoai.includes('phong kham da khoa') && !nTen.includes('phong kham') && !nTen.includes('benh vien') && !nTen.includes('trung tam y te')) {
+        ten = `Phòng khám Đa khoa ${ten}`;
+    }
+    return ten;
+}
+
+// Điểm neo chi tiết theo từng Phường / khu vực lớn tại TP. Thủ Đức để tọa độ ước lượng gần đúng phường thực tế
+const TAM_PHUONG_TPHCM = [
+    { re: /\bthao dien\b/, lat: 10.8040, lon: 106.7340 },
+    { re: /\ban phu\b|\ban khanh\b|\bthu thiem\b/, lat: 10.7955, lon: 106.7465 },
+    { re: /\bthanh my loi\b|\bcat lai\b/, lat: 10.7745, lon: 106.7595 },
+    { re: /\bbinh trung\b/, lat: 10.7875, lon: 106.7625 },
+    { re: /\bquan 2\b|\bq2\b/, lat: 10.7872, lon: 106.7498 },
+    { re: /\blong thanh my\b|\blong binh\b/, lat: 10.8610, lon: 106.8200 },
+    { re: /\blong truong\b|\bphu huu\b|\btruong thanh\b/, lat: 10.8050, lon: 106.8210 },
+    { re: /\bhiep phu\b|\btang nhon phu\b|\bphuoc long\b/, lat: 10.8445, lon: 106.7850 },
+    { re: /\bquan 9\b|\bq9\b/, lat: 10.8428, lon: 106.8080 },
+    { re: /\blinh xuan\b|\blinh trung\b/, lat: 10.8710, lon: 106.7675 },
+    { re: /\bhiep binh chanh\b|\bhiep binh phuoc\b/, lat: 10.8355, lon: 106.7265 },
+    { re: /\btam phu\b|\btam binh\b|\bbinh chieu\b/, lat: 10.8725, lon: 106.7390 },
+    { re: /\bbinh tho\b|\btruong tho\b|\blinh tay\b|\blinh chieu\b|\blinh dong\b/, lat: 10.8505, lon: 106.7575 }
+];
+
+function timToaDoTuSeed(tenCoSo, khuVuc, idx, diaChi = '') {
     const nTen = normalizeText(tenCoSo);
     const exact = localSeedHospitals.find(s => {
         const ns = normalizeText(s.ten_benh_vien);
         return ns === nTen || ns.includes(nTen) || nTen.includes(ns);
     });
     if (exact && exact.vi_do && exact.kinh_do) {
-        return { vi_do: Number(exact.vi_do), kinh_do: Number(exact.kinh_do), tuyenSeed: exact };
+        return { vi_do: Number(exact.vi_do), kinh_do: Number(exact.kinh_do), toa_do_chinh_xac: true, tuyenSeed: exact };
     }
-    const base = TAM_QUAN_TPHCM[khuVuc] || { lat: 10.7769, lon: 106.7009 };
-    // Tạo độ lệch nhỏ để các ghim trên bản đồ không đè khít lên nhau
+    const cachedGeo = layToaDoDaGeocode(tenCoSo, diaChi);
+    if (cachedGeo) {
+        return { vi_do: cachedGeo.lat, kinh_do: cachedGeo.lon, toa_do_chinh_xac: true, tuyenSeed: null };
+    }
+    const nAddr = normalizeText(`${diaChi} ${tenCoSo}`);
+    const wardBase = TAM_PHUONG_TPHCM.find(w => w.re.test(nAddr));
+    const base = wardBase || TAM_QUAN_TPHCM[khuVuc] || { lat: 10.7769, lon: 106.7009 };
+    // Tạo độ lệch rất nhỏ quanh tâm phường để các ghim không đè nhau (toa_do_chinh_xac = false -> tự động geocode chuẩn khi preview)
     const angle = (idx * 137.5) * (Math.PI / 180);
-    const radius = 0.004 + ((idx % 5) * 0.0018);
+    const radius = 0.0018 + ((idx % 4) * 0.0008);
     return {
         vi_do: Number((base.lat + Math.cos(angle) * radius).toFixed(6)),
         kinh_do: Number((base.lon + Math.sin(angle) * radius).toFixed(6)),
+        toa_do_chinh_xac: false,
         tuyenSeed: null
     };
 }
@@ -262,49 +533,89 @@ async function taiToanBoBenhVienOpenData(forceRefresh = false) {
     if (!forceRefresh && openDataCache.hospitals.length > 0 && (nowMs - openDataCache.fetchedAt) < CACHE_TTL_MS) {
         return openDataCache;
     }
+    if (!forceRefresh) {
+        const disk = docDiskCacheOpenData();
+        if (disk) {
+            openDataCache = disk;
+            return openDataCache;
+        }
+    }
     if (pendingFetchPromise && !forceRefresh) {
         return pendingFetchPromise;
     }
 
     pendingFetchPromise = (async () => {
         try {
-            // Gọi song song phân trang TOÀN BỘ Bệnh viện đa khoa, Bệnh viện chuyên khoa, Trung tâm Y tế & Phòng khám đa khoa từ Cổng dữ liệu mở TP.HCM
-            const [bvDaKhoa, bvChuyenKhoa, trungTamYT, queryBV, pkDaKhoa] = await Promise.all([
-                fetchDatastoreAllPages(`&filters[TenHinhThuc]=${encodeURIComponent('Bệnh viện đa khoa')}`, 3),
-                fetchDatastoreAllPages(`&filters[TenHinhThuc]=${encodeURIComponent('Bệnh viện chuyên khoa')}`, 3),
-                fetchDatastoreAllPages(`&query=${encodeURIComponent('Trung tâm Y tế')}`, 2),
-                fetchDatastoreAllPages(`&query=${encodeURIComponent('Bệnh viện')}`, 3),
-                fetchDatastoreAllPages(`&filters[TenHinhThuc]=${encodeURIComponent('Phòng khám đa khoa')}`, 5)
-            ]);
-
-            const rawAll = [...bvDaKhoa, ...bvChuyenKhoa, ...trungTamYT, ...queryBV, ...pkDaKhoa];
-            if (rawAll.length === 0) {
-                throw new Error('OpenData API không phản hồi dữ liệu');
-            }
-
+            // Ưu tiên chuẩn: Nạp trước toàn bộ Bệnh viện chuẩn (có tên & tọa độ GPS chính xác 100%) từ seed Sở Y tế / Bộ Y tế
             const seen = new Set();
             const normalizedList = [];
             let seq = 1;
 
+            for (const s of localSeedHospitals) {
+                const tenSach = chuanHoaTenCoSoYTe(s.ten_benh_vien, 'Bệnh viện');
+                const ns = normalizeText(tenSach);
+                if (!ns || seen.has(ns)) continue;
+                seen.add(ns);
+                normalizedList.push({
+                    ...s,
+                    ten_benh_vien: tenSach,
+                    toa_do_chinh_xac: true,
+                    la_benh_vien: true,
+                    tinh_trang_phap_ly: 'Đang hoạt động',
+                    hinh_thuc_to_chuc: ns.includes('trung tam y te') ? 'Trung tâm Y tế' : 'Bệnh viện',
+                    nguon: 'OPENDATA_BO_YTE'
+                });
+            }
+
+            // Kéo SẠCH TOÀN BỘ Bệnh viện + Trung tâm Y tế + Phòng khám Đa khoa + Trạm Y tế (mục tiêu ~450-500 cơ sở KCB chất lượng, tên đã làm sạch)
+            const [bvDaKhoa, bvChuyenKhoa, trungTamYT, queryBV, pkDaKhoa, tramYTe] = await Promise.all([
+                fetchDatastoreAllPages(`&filters[TenHinhThuc]=${encodeURIComponent('Bệnh viện đa khoa')}`, 6, 1000),
+                fetchDatastoreAllPages(`&filters[TenHinhThuc]=${encodeURIComponent('Bệnh viện chuyên khoa')}`, 6, 1000),
+                fetchDatastoreAllPages(`&query=${encodeURIComponent('Trung tâm Y tế')}`, 4, 1000),
+                fetchDatastoreAllPages(`&query=${encodeURIComponent('Bệnh viện')}`, 8, 1000),
+                fetchDatastoreAllPages(`&filters[TenHinhThuc]=${encodeURIComponent('Phòng khám đa khoa')}`, 6, 1000),
+                fetchDatastoreAllPages(`&query=${encodeURIComponent('Trạm Y tế')}`, 4, 1000)
+            ]);
+
+            const rawAll = [...bvDaKhoa, ...bvChuyenKhoa, ...trungTamYT, ...queryBV, ...pkDaKhoa, ...tramYTe];
+            if (rawAll.length === 0) {
+                throw new Error('OpenData API không phản hồi dữ liệu');
+            }
+
+            const MAX_TOTAL_FACILITIES = 500;
             for (const r of rawAll) {
-                const ten = (r.TenCoSo || '').trim();
+                if (normalizedList.length >= MAX_TOTAL_FACILITIES) break;
+                const rawTen = (r.TenCoSo || '').trim();
                 const hinhThuc = (r.TenHinhThuc || '').trim();
+                const ten = chuanHoaTenCoSoYTe(rawTen, hinhThuc);
                 const nTen = normalizeText(ten);
                 const nLoai = normalizeText(hinhThuc);
-                if (!ten) continue;
+                if (!ten || nTen.length < 6) continue;
 
-                // Giữ TOÀN BỘ Bệnh viện đa khoa, Bệnh viện chuyên khoa, Trung tâm Y tế và Phòng khám đa khoa (có KCB BHYT theo quận/huyện)
-                const laCoSoKCB = nLoai.includes('benh vien') || nTen.startsWith('benh vien') || nTen.includes('trung tam y te') || nLoai.includes('phong kham da khoa');
-                if (!laCoSoKCB) continue;
+                // Loại bỏ cơ sở thẩm mỹ / nha khoa nhỏ lẻ / tên công ty chưa làm sạch được
+                const biLoaiTru = nTen.includes('tham my')
+                    || nTen.includes('nha khoa')
+                    || nTen.startsWith('cong ty')
+                    || nTen.startsWith('dia diem kinh doanh')
+                    || nTen.startsWith('chi nhanh');
+                const laBenhVien = !biLoaiTru && (nLoai.includes('benh vien') || nTen.startsWith('benh vien') || nTen.startsWith('vien '));
+                const laTrungTamHoacTram = !biLoaiTru && (nTen.includes('trung tam y te') || nTen.startsWith('tram y te'));
+                const laPhongKhamDK = !biLoaiTru && !laBenhVien && !laTrungTamHoacTram && (nLoai.includes('phong kham da khoa') || nTen.startsWith('phong kham da khoa'));
+                if (!laBenhVien && !laTrungTamHoacTram && !laPhongKhamDK) continue;
 
+                // Bỏ qua nếu đã trùng tên với danh sách bệnh viện chuẩn đã nạp ở trên
+                const trungSeed = normalizedList.some(x => {
+                    const nx = normalizeText(x.ten_benh_vien);
+                    return nx === nTen || (nx.length >= 14 && nTen.includes(nx)) || (nTen.length >= 14 && nx.includes(nTen));
+                });
                 const dedupKey = (r.SoGiayPhep || '').trim() || nTen;
-                if (seen.has(dedupKey) || seen.has(nTen)) continue;
+                if (trungSeed || seen.has(dedupKey) || seen.has(nTen)) continue;
                 seen.add(dedupKey);
                 seen.add(nTen);
 
-                const khuVuc = chuanHoaQuanTuDiaChi(r.DiaChi || '', ten);
-                const { vi_do, kinh_do, tuyenSeed } = timToaDoTuSeed(ten, khuVuc, seq);
-                const laPhongKhamDK = nLoai.includes('phong kham da khoa') && !nTen.startsWith('benh vien');
+                const diaChiSach = chuanHoaDiaChiSach(r.DiaChi || '');
+                const khuVuc = chuanHoaQuanTuDiaChi(diaChiSach, ten);
+                const { vi_do, kinh_do, toa_do_chinh_xac, tuyenSeed } = timToaDoTuSeed(ten, khuVuc, seq, diaChiSach);
                 const tuyenInfo = tuyenSeed
                     ? {
                         tuyen_kham: tuyenSeed.tuyen_kham,
@@ -313,18 +624,21 @@ async function taiToanBoBenhVienOpenData(forceRefresh = false) {
                     }
                     : (laPhongKhamDK
                         ? { tuyen_kham: 'Tuyến Quận/Huyện (Phòng khám ĐK)', ty_le_chi_tra_noi_tru: 100, ty_le_chi_tra_ngoai_tru: 100 }
-                        : suyLuanTuyenBenhVien(ten));
+                        : (laTrungTamHoacTram
+                            ? { tuyen_kham: 'Tuyến Quận/Huyện (Y tế cơ sở)', ty_le_chi_tra_noi_tru: 100, ty_le_chi_tra_ngoai_tru: 100 }
+                            : suyLuanTuyenBenhVien(ten)));
 
                 normalizedList.push({
                     ma_bv: `OD_${String(seq++).padStart(3, '0')}`,
                     ten_benh_vien: ten,
                     khu_vuc: khuVuc,
-                    dia_chi: (r.DiaChi || khuVuc).trim(),
+                    dia_chi: diaChiSach || khuVuc,
                     so_giay_phep: (r.SoGiayPhep || '').trim(),
                     ngay_cap: (r.NgayCap || '').slice(0, 10),
                     tinh_trang_phap_ly: (r.TinhTrang || 'Đang hoạt động').trim(),
-                    hinh_thuc_to_chuc: hinhThuc || 'Bệnh viện',
-                    la_benh_vien: !laPhongKhamDK,
+                    hinh_thuc_to_chuc: hinhThuc || (laPhongKhamDK ? 'Phòng khám đa khoa' : (laTrungTamHoacTram ? 'Trung tâm / Trạm Y tế' : 'Bệnh viện')),
+                    la_benh_vien: laBenhVien,
+                    toa_do_chinh_xac,
                     ...tuyenInfo,
                     vi_do,
                     kinh_do,
@@ -333,34 +647,22 @@ async function taiToanBoBenhVienOpenData(forceRefresh = false) {
                 });
             }
 
-            // Bổ sung các bệnh viện tuyến TW / công lập lớn từ seed (như BV Chợ Rẫy, ĐH Y Dược, 175... nếu trực thuộc Bộ Y tế/Bộ Quốc phòng không nằm trong cấp phép SYT TP.HCM)
-            for (const s of localSeedHospitals) {
-                const ns = normalizeText(s.ten_benh_vien);
-                const exists = normalizedList.some(x => {
-                    const nx = normalizeText(x.ten_benh_vien);
-                    return nx === ns || nx.includes(ns) || ns.includes(nx);
-                });
-                if (!exists) {
-                    normalizedList.push({
-                        ...s,
-                        tinh_trang_phap_ly: 'Đang hoạt động',
-                        hinh_thuc_to_chuc: s.ten_benh_vien.toLowerCase().includes('trung tâm y tế') ? 'Trung tâm Y tế' : 'Bệnh viện trực thuộc Bộ/TP',
-                        nguon: 'OPENDATA_BO_YTE'
-                    });
-                }
-            }
-
             openDataCache = {
+                version: CACHE_VERSION,
                 fetchedAt: Date.now(),
                 sourceOnline: true,
                 totalFromApi: rawAll.length,
                 hospitals: normalizedList
             };
+            luuDiskCacheOpenData(openDataCache);
             return openDataCache;
         } catch {
             // Fallback an toàn nếu cổng Open Data tạm mất kết nối
             const fallback = localSeedHospitals.map(s => ({
                 ...s,
+                ten_benh_vien: chuanHoaTenCoSoYTe(s.ten_benh_vien, 'Bệnh viện'),
+                toa_do_chinh_xac: true,
+                la_benh_vien: true,
                 tinh_trang_phap_ly: 'Đang hoạt động',
                 hinh_thuc_to_chuc: s.ten_benh_vien.toLowerCase().includes('trung tâm y tế') ? 'Trung tâm Y tế' : 'Bệnh viện',
                 nguon: 'JSON_DATASET'
@@ -392,9 +694,15 @@ function ganTrangThaiHoatDongChoDanhSach(hospitals, now = new Date()) {
 module.exports = {
     OPENDATA_BASE_URL,
     OPENDATA_RESOURCE_ID,
+    TAM_QUAN_TPHCM,
+    DIEM_NEO_QUAN_TPHCM,
     taiToanBoBenhVienOpenData,
     tinhTrangThaiHoatDongVN,
     ganTrangThaiHoatDongChoDanhSach,
     layThoiGianVietNam,
-    chuanHoaQuanTuDiaChi
+    chuanHoaQuanTuDiaChi,
+    chuanHoaTenCoSoYTe,
+    chuanHoaDiaChiSach,
+    layToaDoDaGeocode,
+    luuToaDoDaGeocode
 };

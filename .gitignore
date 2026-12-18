@@ -1,2 +1,4 @@
 node_modules/
 .env
+data/opendata_hospitals_cache.json
+data/geocode_facilities_cache.json
