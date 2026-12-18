@@ -1,4 +1,5 @@
 const express = require('express');
+const fs = require('fs');
 const {
     pool,
     NHOM_QUYEN_LOI_CHUAN,
@@ -7,8 +8,144 @@ const {
     trichDoanBoiVang,
     tinhQuyenLoiBHYT
 } = require('./db');
+const { taiToanBoBenhVienOpenData } = require('./opendata_tphcm');
 
 const router = express.Router();
+
+let CHAT_DATASET_BV = [];
+try {
+    CHAT_DATASET_BV = JSON.parse(fs.readFileSync('./data/benh_vien_tphcm.json', 'utf8'));
+} catch {
+    CHAT_DATASET_BV = [];
+}
+
+const CHAT_QUAN_TPHCM = [
+    { ten: 'Quận 1', aliases: ['quan 1', 'q1', 'q 1'] },
+    { ten: 'Quận 3', aliases: ['quan 3', 'q3', 'q 3'] },
+    { ten: 'Quận 4', aliases: ['quan 4', 'q4', 'q 4'] },
+    { ten: 'Quận 5', aliases: ['quan 5', 'q5', 'q 5'] },
+    { ten: 'Quận 6', aliases: ['quan 6', 'q6', 'q 6'] },
+    { ten: 'Quận 7', aliases: ['quan 7', 'q7', 'q 7'] },
+    { ten: 'Quận 8', aliases: ['quan 8', 'q8', 'q 8'] },
+    { ten: 'Quận 10', aliases: ['quan 10', 'q10', 'q 10'] },
+    { ten: 'Quận 11', aliases: ['quan 11', 'q11', 'q 11'] },
+    { ten: 'Quận 12', aliases: ['quan 12', 'q12', 'q 12'] },
+    { ten: 'Quận Bình Thạnh', aliases: ['quan binh thanh', 'binh thanh'] },
+    { ten: 'Quận Bình Tân', aliases: ['quan binh tan', 'binh tan'] },
+    { ten: 'Quận Gò Vấp', aliases: ['quan go vap', 'go vap'] },
+    { ten: 'Quận Phú Nhuận', aliases: ['quan phu nhuan', 'phu nhuan'] },
+    { ten: 'Quận Tân Bình', aliases: ['quan tan binh', 'tan binh'] },
+    { ten: 'Quận Tân Phú', aliases: ['quan tan phu', 'tan phu'] },
+    { ten: 'Thành phố Thủ Đức', aliases: ['thanh pho thu duc', 'tp thu duc', 'thu duc', 'quan 2', 'quan 9'] },
+    { ten: 'Huyện Bình Chánh', aliases: ['huyen binh chanh', 'binh chanh'] },
+    { ten: 'Huyện Cần Giờ', aliases: ['huyen can gio', 'can gio'] },
+    { ten: 'Huyện Củ Chi', aliases: ['huyen cu chi', 'cu chi'] },
+    { ten: 'Huyện Hóc Môn', aliases: ['huyen hoc mon', 'hoc mon'] },
+    { ten: 'Huyện Nhà Bè', aliases: ['huyen nha be', 'nha be'] }
+];
+
+function tinhKhoangCachKmChat(lat1, lon1, lat2, lon2) {
+    if (![lat1, lon1, lat2, lon2].every(v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v)))) return null;
+    const R = 6371;
+    const dLat = (Number(lat2) - Number(lat1)) * Math.PI / 180;
+    const dLon = (Number(lon2) - Number(lon1)) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(Number(lat1) * Math.PI / 180) * Math.cos(Number(lat2) * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+    return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
+}
+
+function phatHienQuanTrongTinNhan(textNorm) {
+    const sorted = [...CHAT_QUAN_TPHCM].sort((a, b) => b.ten.length - a.ten.length);
+    for (const q of sorted) {
+        for (const al of q.aliases) {
+            const re = new RegExp(`(?:^|\\s)${al.replace(/\s+/g, '\\s+')}(?:$|\\s)`);
+            if (re.test(textNorm)) return q.ten;
+        }
+    }
+    return '';
+}
+
+function taoGoogleMapsDirectionsUrl(bv, userLocation = null) {
+    const hasOrigin = userLocation && Number.isFinite(Number(userLocation.lat)) && Number.isFinite(Number(userLocation.lon));
+    const originPart = hasOrigin ? `&origin=${Number(userLocation.lat)},${Number(userLocation.lon)}` : '';
+    const tenSach = String(bv.ten_benh_vien || bv.tenBenhVien || '')
+        .replace(/\(\s*(?:đúng tuyến|trái tuyến|tuyến\s+[^)]*|quận\s*(?:2|9|thủ\s*đức)\s*cũ)\s*\)/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const khuVuc = String(bv.khu_vuc || bv.khuVuc || '').trim();
+    const isGenericNoBrand = !tenSach
+        || /^phòng\s+khám\s*(?:đa\s+khoa)?$/i.test(tenSach)
+        || /thuộc\s+chi\s+nhánh|vệ\s+tinh|điều\s+trị\s+hiv/i.test(tenSach);
+
+    let placeQuery = '';
+    if (!isGenericNoBrand) {
+        const parts = [tenSach];
+        const normTen = normalizeText(tenSach);
+        const normKV = normalizeText(khuVuc);
+        const normKVCore = normKV.replace(/^(?:quan|huyen|thanh pho|tp\.?)\s+/, '');
+        if (khuVuc && !normKV.includes('ho chi minh') && !normTen.includes(normKV) && (!normKVCore || normKVCore.length < 3 || !normTen.includes(normKVCore))) {
+            parts.push(khuVuc);
+        }
+        if (!normTen.includes('ho chi minh') && !normTen.includes('tp hcm') && !normTen.includes('tphcm')) {
+            parts.push('TP. Hồ Chí Minh');
+        }
+        placeQuery = parts.join(', ');
+    } else {
+        placeQuery = String(bv.dia_chi || bv.diaChi || khuVuc || 'Bệnh viện TP. Hồ Chí Minh')
+            .replace(/([a-zà-ỹ0-9])(Phường|Quận|Huyện|Thành phố|TP\.?\s*Hồ Chí Minh)/g, '$1, $2')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    const destination = encodeURIComponent(placeQuery || 'Bệnh viện TP. Hồ Chí Minh');
+    return hasOrigin
+        ? `https://www.google.com/maps/dir/?api=1${originPart}&destination=${destination}&travelmode=driving`
+        : `https://www.google.com/maps/search/?api=1&query=${destination}`;
+}
+
+function gopDanhSachBenhVienChat(dbBV = [], openDataBV = []) {
+    const seen = new Set();
+    const merged = [];
+    for (const src of [dbBV, openDataBV, CHAT_DATASET_BV]) {
+        for (const bv of (src || [])) {
+            const key = normalizeText(bv.ten_benh_vien);
+            if (!key || seen.has(key)) continue;
+            seen.add(key);
+            merged.push(bv);
+        }
+    }
+    return merged;
+}
+
+function chonBenhVienNguCanhChat({ allMergedBV, hoSo, messageNorm, userLocation = null }) {
+    const normDK = normalizeText(hoSo?.noi_dang_ky_kcb || '');
+    const quanMsg = phatHienQuanTrongTinNhan(messageNorm);
+    const quanHoSo = phatHienQuanTrongTinNhan(normalizeText(hoSo?.khu_vuc_sinh_song || hoSo?.dia_chi || ''));
+    const quanTarget = quanMsg || quanHoSo;
+    const normQuan = normalizeText(quanTarget);
+    const hasGPS = userLocation && Number.isFinite(Number(userLocation.lat)) && Number.isFinite(Number(userLocation.lon));
+
+    const scored = allMergedBV.map(bv => {
+        const nTen = normalizeText(bv.ten_benh_vien);
+        const nArea = normalizeText(`${bv.khu_vuc || ''} ${bv.dia_chi || ''} ${bv.ten_benh_vien || ''}`);
+        const nTuyen = normalizeText(bv.tuyen_kham || '');
+        const isNoiDK = Boolean(normDK && (nTen.includes(normDK) || normDK.includes(nTen)));
+        const isHuyen = nTuyen.includes('huyen') || nTuyen.includes('quan') || nTuyen.includes('xa');
+        const dungTuyen = isNoiDK || isHuyen;
+        const dist = hasGPS ? tinhKhoangCachKmChat(userLocation.lat, userLocation.lon, bv.vi_do, bv.kinh_do) : (Number(bv.khoang_cach_km) || null);
+
+        let score = 0;
+        if (isNoiDK) score += 45;
+        if (normQuan && nArea.includes(normQuan)) score += 40;
+        if (dungTuyen) score += 25;
+        if (hasGPS && dist !== null) score += Math.max(0, 30 - dist * 3);
+        const shortName = nTen.replace(/^benh vien\s+/, '');
+        if (shortName.length >= 4 && messageNorm.includes(shortName)) score += 60;
+        return { ...bv, dung_tuyen: dungTuyen, is_noi_dk: isNoiDK, dist_chat: dist, _score: score };
+    });
+
+    scored.sort((a, b) => b._score - a._score || (a.dist_chat ?? 99) - (b.dist_chat ?? 99));
+    return { quanTarget, danhSach: scored.slice(0, 14) };
+}
 
 // ==========================================
 // 1. CẤU HÌNH GEMINI RESILIENT (CHỐNG LỖI 503 HIGH DEMAND & HỖ TRỢ NHIỀU KEY)
@@ -196,7 +333,12 @@ function kiemTraNgoaiPhamVi(textNorm) {
         'moc do', 'hoa don', 'thong tu 22', 'vssid', 'dieu 21', 'dieu 22', 'dieu 23', 'dieu 28',
         'luat', 'quyen loi', 'bac si', 'cho ray', 'gia dinh', 'binh thanh', 'thu duc', 'go vap',
         'suc khoe', 'xet nghiem', 'giuong', 'ra vien', 'nhap vien', 'cung chi tra', 'tu choi',
-        'boi thuong', 'tham dinh', 'duoc tra', 'cap the', 'loi the', 'mang the', 'ca mo', 'phieu'
+        'boi thuong', 'tham dinh', 'duoc tra', 'cap the', 'loi the', 'mang the', 'ca mo', 'phieu',
+        'hoi suc', 'icu', 'tong quat', 'nguoi than', 'chi phi', 'du kien', 'bao nhieu', 'bo ra',
+        'duong di', 'chi duong', 'ban do', 'google map', 'map', 'gan day', 'vi tri', 'tim mach',
+        'dot quy', 'gay xuong', 'mat', 'phaco', 'day chang', 'da day', 'nhi dong', 'tu du',
+        'quan 1', 'quan 3', 'quan 4', 'quan 5', 'quan 6', 'quan 7', 'quan 8', 'quan 10', 'quan 11', 'quan 12',
+        'tan binh', 'tan phu', 'phu nhuan', 'binh tan', 'binh chanh', 'cu chi', 'hoc mon', 'nha be'
     ];
     if (tuKhoaHopLe.some(k => textNorm.includes(k))) return false;
     if (/\bmo\b/.test(textNorm)) return false;
@@ -204,73 +346,124 @@ function kiemTraNgoaiPhamVi(textNorm) {
     return textNorm.length > 2;
 }
 
-function buildGeminiSystemInstruction({ hoSo, allLuat, allBenh, allBV, allLich = [], allBieuMau = [] }) {
+function buildGeminiSystemInstruction({ hoSo, allLuat, allBenh, contextBV, quanTarget = '', userLocation = null, allLich = [], allBieuMau = [] }) {
+    const mucThe = hoSo?.muc_huong_co_ban || 80;
     const hoSoText = hoSo
-        ? `- Họ tên: ${hoSo.ho_va_ten || 'Công dân'} | Thẻ: ${hoSo.ma_the_bhyt} (Mã ${hoSo.ma_quyen_loi || '4'} -> ${hoSo.muc_huong_co_ban}%)\n- Nơi ĐK KCB ban đầu: ${hoSo.noi_dang_ky_kcb} | Đủ 5 năm liên tục: ${hoSo.du_5_nam_lien_tuc ? 'Có' : 'Chưa'}`
-        : '- Chưa gắn thẻ BHYT (mặc định tham chiếu 80%).';
+        ? `- Họ tên: ${hoSo.ho_va_ten || 'Công dân'} | Thẻ: ${hoSo.ma_the_bhyt} (Mã ${hoSo.ma_quyen_loi || '4'} -> hưởng cơ bản ${mucThe}%)\n- Nơi ĐK KCB ban đầu: ${hoSo.noi_dang_ky_kcb}\n- Khu vực sinh sống: ${hoSo.khu_vuc_sinh_song || hoSo.dia_chi || 'TP.HCM'} | Đủ 5 năm liên tục: ${hoSo.du_5_nam_lien_tuc ? 'Có' : 'Chưa'}`
+        : '- Chưa gắn thẻ BHYT (mặc định tham chiếu mức 80%).';
+
+    const locText = userLocation
+        ? `Người dùng đang ở địa điểm: ${userLocation.address || quanTarget || 'TP. Hồ Chí Minh'}${quanTarget && !(userLocation.address || '').includes(quanTarget) ? ` (${quanTarget})` : ''}.`
+        : (quanTarget ? `Khu vực đang hỏi/sinh sống: ${quanTarget}.` : 'Chưa rõ vị trí cụ thể (mặc định TP.HCM).');
 
     const lichText = allLich.length
-        ? allLich.map(l => `• ${new Date(l.ngay_tiep).toLocaleDateString('vi-VN')} (${l.hinh_thuc}) - CB: ${l.ten_can_bo || l.ma_can_bo} (${l.so_phieu_da_nhan}/${l.gioi_han_so_phieu} phiếu)`).join('\n')
+        ? allLich.map(l => `• ${new Date(l.ngay_tiep).toLocaleDateString('vi-VN')} (${l.hinh_thuc}) - CB: ${l.ten_can_bo || l.ma_can_bo}`).join('\n')
         : '• Chưa có lịch tiếp dân.';
 
-    const bmText = allBieuMau.map(m => `• ${m.ten_bieu_mau} [${m.linh_vuc}] -> ${m.bo_phan_tiep_nhan}`).join('\n');
-    const luatText = allLuat.map(l => `• [${l.ma_dieu_luat}] ${l.dieu_khoan} (Tr.${l.so_trang}): ${l.noi_dung_quyen_loi}`).join('\n');
-    const benhText = allBenh.map(b => `• ${b.ma_benh}: ${b.ten_benh} | Chi trả: ${b.duoc_chi_tra ? 'Có' : 'Không'} | ${Number(b.chi_phi_du_kien).toLocaleString('vi-VN')}đ`).join('\n');
-    const bvText = allBV.map(bv => `• ${bv.ma_bv}: ${bv.ten_benh_vien} (${bv.tuyen_kham}) | Nội ${bv.ty_le_chi_tra_noi_tru}%, Ngoại ${bv.ty_le_chi_tra_ngoai_tru}%`).join('\n');
+    const bmText = allBieuMau.map(m => `• ${m.ten_bieu_mau} [${m.linh_vuc}]`).join('\n');
+    const luatText = allLuat.map(l => `• [${l.ma_dieu_luat}] ${l.dieu_khoan}: ${l.noi_dung_quyen_loi}`).join('\n');
+    const benhText = allBenh.map(b => `• ${b.ten_benh} | BHYT chi trả: ${b.duoc_chi_tra ? 'Có' : 'Không'} | Ước tính tham khảo: ${Number(b.chi_phi_du_kien).toLocaleString('vi-VN')}đ`).join('\n');
+    const bvText = contextBV.map(bv => {
+        const dungText = bv.is_noi_dk
+            ? `ĐÚNG TUYẾN (Nơi ĐK ban đầu) - hưởng ${mucThe}% nội & ngoại trú`
+            : (bv.dung_tuyen
+                ? `ĐÚNG TUYẾN (Thông tuyến Quận/Huyện) - hưởng ${mucThe}% nội & ngoại trú`
+                : `Trái tuyến (${bv.tuyen_kham}) - Nội trú ${bv.ty_le_chi_tra_noi_tru}% mức thẻ (${Math.round(mucThe * (bv.ty_le_chi_tra_noi_tru || 0) / 100)}%), Ngoại trú 0%`);
+        const distStr = bv.dist_chat !== null && bv.dist_chat !== undefined ? ` | ~${bv.dist_chat} km` : '';
+        return `• ${bv.ten_benh_vien} | Địa chỉ: ${bv.dia_chi || bv.khu_vuc} | ${dungText}${distStr}`;
+    }).join('\n');
     const nhomText = NHOM_QUYEN_LOI_CHUAN.map((n, i) => `${i + 1}. ${n}`).join('\n');
 
-    return `Bạn là Trợ lý AI chính thức của Hệ thống Quản lý Tiếp công dân & Đơn thư nhiều cấp (IS027) tích hợp Trợ lý Quyền lợi BHYT.
+    return `Bạn là Trợ lý AI BHYT dành cho NGƯỜI DÂN VIỆT NAM. Mục tiêu tối thượng: TRẢ LỜI XOAY QUANH ĐÚNG CÂU HỎI, CỰC KỲ NGẮN GỌN, DỄ HIỂU, DỄ LÀM THEO.
 
-PHẠM VI BẮT BUỘC (GUARDRAIL):
-1. Tiếp công dân & Đơn thư: Khiếu nại, Tố cáo, Kiến nghị/Phản ánh, Góp ý (Đất đai, Giấy phép, Hành chính tổng hợp), Lịch tiếp dân, Biểu mẫu.
-2. Quyền lợi BHYT: Điều 21, 22, 23, 28 Luật BHYT, đúng/trái tuyến, 4 điều kiện hoàn tiền mộc đỏ (Thông tư 22/2024/TT-BYT, KHÔNG hoàn tiền nếu tự ý khám dịch vụ hoặc tự ý không xuất trình CCCD/VNeID), và 6 loại phiếu quyền lợi BHYT.
-3. Nếu hỏi ngoài lề (thời tiết, bóng đá, giải trí, lập trình...), đặt "laNgoaiPhamVi": true và từ chối lịch sự bằng 1 câu ngắn gọn.
+QUY TẮC TRẢ LỜI BẮT BUỘC:
+1. Viết tiếng Việt đời thường, dễ hiểu cho cả người lớn tuổi. Tối đa 4-5 gạch đầu dòng ngắn (khoảng 90-150 từ).
+2. Chỉ dùng **in đậm** cho ĐÚNG CÁC Ý CHÍNH người dân cần nghe nhất: **tỷ lệ % được hưởng**, **số tiền dự kiến tự trả**, **tên bệnh viện tốt nhất**, hoặc **cảnh báo quan trọng** (VD: **Không được BHYT trả**).
+3. Nếu người dùng hỏi tình huống GHÉP nhiều việc (VD: vừa khám tổng quát vừa dẫn người thân nhập viện hồi sức/cấp cứu...):
+   - Tách rõ từng khoản (Khám tổng quát định kỳ KHÔNG được BHYT chi trả theo Điều 23 — 0%, trừ khi khám vì có triệu chứng bệnh; Nhập viện hồi sức/cấp cứu được hưởng đúng tuyến theo Điều 28 theo mức thẻ của người thân).
+   - Điền rõ bảng dự toán vào "tomTatChiPhi" và cộng tổng chi phí dự kiến cần chuẩn bị.
+   - LUÔN ghi ngắn gọn rằng: tỷ lệ % theo Luật BHYT, còn số tiền VNĐ chỉ là mức ước lượng tham khảo (thực tế tùy bệnh viện & thuốc/vật tư ngoài danh mục).
+4. Nếu người dùng hỏi địa điểm, nơi khám, quyền lợi tại khu vực hoặc muốn đi bệnh viện:
+   - Chọn 1-3 bệnh viện TỐI ƯU NHẤT về quyền lợi BHYT & gần khu vực từ danh sách [Bệnh viện gần & phù hợp] bên dưới và điền CHÍNH XÁC tên + địa chỉ vào mảng "benhVienDeXuat" để hệ thống tạo nút chỉ đường Google Maps.
+   - Lưu ý: Với bệnh viện tư/quốc tế (FV, Vinmec, Tâm Anh...), cảnh báo ngắn là BHYT chỉ trả theo khung giá nhà nước, phần chênh lệch dịch vụ dân tự trả.
+5. QUY TẮC SUY XÉT TRƯỚC KHI HIỆN NÚT NỘP PHIẾU (CỰC KỲ QUAN TRỌNG):
+   - Bạn PHẢI đánh giá "trangThaiThamDinh" theo đúng 3 trạng thái:
+     a) "KHONG_DU_DIEU_KIEN": Khi người dùng nêu trường hợp KHÔNG được BHYT hoàn tiền/chi trả (VD: đi khám thường nhưng quên mang CCCD/VNeID, tự ý khám dịch vụ, thẩm mỹ, khám tổng quát định kỳ không bệnh lý). -> Trả lời rõ là KHÔNG đủ điều kiện hoàn tiền, nhắc mẹo dùng app VNeID/VssID cho lần sau, ĐẶT "loaiPhieuGoiY": null và "choPhepNopPhieu": false!
+     b) "CHUA_DU_THONG_TIN": Khi người dùng hỏi chung chung (VD: "muốn hoàn tiền tiền thuốc thì làm sao", "quên mang CCCD có gửi đơn được không", "bệnh viện không trả BHYT") mà CHƯA rõ có thuộc 1 trong 4 điều kiện hợp lệ không (cấp cứu mất ý thức, bệnh viện hết thuốc theo Thông tư 22/2024, lỗi thẻ, cơ sở chưa ký HĐ). -> Nêu ngắn gọn thông tư/điều luật liên quan VÀ ĐẶT 1-2 CÂU HỎI NGẮN để xác minh tình huống thực tế của họ. ĐẶT "loaiPhieuGoiY": null và "choPhepNopPhieu": false! Gợi ý 2-3 nút trả lời ngắn trong "cauHoiGoiY" để người dùng bấm xác nhận tình huống.
+     c) "DU_DIEU_KIEN_NOP_PHIEU": CHỈ đặt trạng thái này + "choPhepNopPhieu": true khi người dùng đã xác nhận RÕ tình huống hợp lệ để nộp đơn (VD: nhập viện cấp cứu mất ý thức chưa kịp trình thẻ, bệnh viện hết thuốc buộc mua ngoài có xác nhận theo TT 22/2024, lỗi thẻ không do lỗi người dân, bị tính sai tỷ lệ tuyến, cần thẩm định phẫu thuật, xác nhận 5 năm liên tục, phản ánh thái độ phục vụ, gia hạn/đổi thẻ). Khi đó "loaiPhieuGoiY" PHẢI là TÊN ĐẦY ĐỦ CHÍNH XÁC của 1 trong 6 nhóm ở danh sách [6 Loại phiếu BHYT] (TUYỆT ĐỐI không ghi số 1, 2, 3...).
+6. Nếu chỉ hỏi tra cứu quyền lợi, tìm bệnh viện, chỉ đường, tính chi phí -> đặt "trangThaiThamDinh": "TRA_CUU_THONG_TIN", "choPhepNopPhieu": false, "loaiPhieuGoiY": null.
+7. Nếu hỏi hoàn toàn ngoài y tế/BHYT/đơn thư (thời tiết, bóng đá, lập trình...), đặt "laNgoaiPhamVi": true và từ chối lịch sự trong 1 câu.
 
-DỮ LIỆU POSTGRESQL HIỆN TẠI:
-[Hồ sơ người hỏi]
+DỮ LIỆU HỆ THỐNG HIỆN TẠI:
+[Thẻ BHYT người hỏi]
 ${hoSoText}
+[Vị trí]
+${locText}
+[Bệnh viện gần & phù hợp (chỉ chọn từ danh sách này cho benhVienDeXuat)]
+${bvText}
+[Danh mục bệnh mẫu & chi phí tham khảo]
+${benhText}
+[Luật BHYT trọng tâm]
+${luatText}
 [Lịch tiếp dân]
 ${lichText}
 [Biểu mẫu]
 ${bmText}
-[Luật BHYT]
-${luatText}
-[Bệnh & Bệnh viện]
-${benhText}
-${bvText}
-[6 Loại phiếu BHYT chuẩn]
+[6 Loại phiếu BHYT]
 ${nhomText}
 
-Trả lời tiếng Việt tự nhiên, súc tích (tối đa ~180 từ), dùng **in đậm** và gạch đầu dòng. Trả về DUY NHẤT 1 JSON hợp lệ:
+Trả về DUY NHẤT 1 JSON hợp lệ:
 {
-  "traLoi": "string",
+  "traLoi": "Nội dung trả lời ngắn gọn, chỉ in đậm ý key",
   "laNgoaiPhamVi": false,
-  "loaiPhieuGoiY": "1 trong 6 nhóm BHYT hoặc Khiếu nại / Tố cáo / Kiến nghị, phản ánh, hoặc null",
+  "trangThaiThamDinh": "TRA_CUU_THONG_TIN | CHUA_DU_THONG_TIN | KHONG_DU_DIEU_KIEN | DU_DIEU_KIEN_NOP_PHIEU",
+  "choPhepNopPhieu": false,
+  "loaiPhieuGoiY": null,
   "maDieuLuat": "LUAT_21 | LUAT_22 | LUAT_22_TRAI_TUYEN | LUAT_23 | LUAT_28",
   "hanhDongGoiY": "TRA_CUU_MUC_1 | NOP_PHIEU_MUC_2 | NONE",
-  "cauHoiGoiY": ["3 câu hỏi nối tiếp đúng ngữ cảnh"],
-  "tieuDePhieuDeXuat": "tiêu đề ngắn",
-  "noiDungPhieuDeXuat": "nội dung gợi ý"
+  "benhVienDeXuat": [
+    {
+      "tenBenhVien": "Tên chính xác trong danh sách trên",
+      "diaChi": "Địa chỉ",
+      "tuyenKham": "Tuyến Quận/Huyện | Tuyến Tỉnh/Thành phố | Tuyến Trung ương",
+      "mucHuongUocTinh": "VD: Hưởng 80% (Đúng tuyến)",
+      "lyDoChon": "1 câu ngắn gọn vì sao nên đến nơi này"
+    }
+  ],
+  "tomTatChiPhi": {
+    "coDuToan": false,
+    "cacKhoan": [
+      { "muc": "Tên khoản khám/điều trị", "bhytTra": "0% (~0đ)", "tuTra": "~2.000.000đ" }
+    ],
+    "tongTuTraDuKien": "Khoảng ...đ",
+    "ghiChuNguon": "Tỷ lệ % theo Luật BHYT; số tiền là ước lượng tham khảo theo mặt bằng bệnh viện công."
+  },
+  "cauHoiGoiY": ["2-3 câu hỏi/câu xác nhận ngắn, sát tình huống"],
+  "tieuDePhieuDeXuat": "",
+  "noiDungPhieuDeXuat": ""
 }`;
 }
 
-function taoTraLoiNoiBo({ message, hoSo, allLuat, allBenh, allBV }) {
+function taoTraLoiNoiBo({ message, hoSo, allLuat, allBenh, contextBV = [], quanTarget = '' }) {
     const text = normalizeText(message || '');
     const mucThe = hoSo?.muc_huong_co_ban || 80;
     const noiDK = hoSo?.noi_dang_ky_kcb || 'Bệnh viện Quận Bình Thạnh';
     const hoTen = hoSo?.ho_va_ten || 'bạn';
+    const fmt = (n) => new Intl.NumberFormat('vi-VN').format(Math.round(n)) + 'đ';
 
     if (kiemTraNgoaiPhamVi(text)) {
         return {
-            traLoi: `Xin chào **${hoTen}**, mình là **Trợ lý AI chuyên trách về Quyền lợi BHYT & Đơn thư hành chính** nên chỉ hỗ trợ:\n• Tra cứu mức hưởng %, Đúng tuyến / Trái tuyến và dự toán chi phí theo thẻ BHYT.\n• Giải đáp 4 điều kiện hoàn tiền mộc đỏ (Thông tư 22/2024/TT-BYT) và chọn đúng **6 loại phiếu quyền lợi**.\n• Thủ tục gửi đơn thư, lịch tiếp công dân và biểu mẫu hành chính.`,
+            traLoi: `Xin chào **${hoTen}**, mình chỉ hỗ trợ giải đáp về **quyền lợi BHYT**, **tìm bệnh viện chi trả tốt + chỉ đường**, **ước tính chi phí khám chữa bệnh** và **thủ tục đơn thư**.`,
             laNgoaiPhamVi: true,
             loaiPhieuGoiY: null,
             maDieuLuat: 'LUAT_22',
             hanhDongGoiY: 'NONE',
+            benhVienDeXuat: [],
+            tomTatChiPhi: { coDuToan: false, cacKhoan: [], tongTuTraDuKien: '', ghiChuNguon: '' },
             cauHoiGoiY: [
-                'Phẫu thuật ruột thừa tại Bệnh viện Chợ Rẫy được BHYT trả bao nhiêu?',
-                'Bệnh viện hết thuốc, tôi tự mua ngoài theo Thông tư 22/2024 có được hoàn tiền không?',
-                'Lịch tiếp công dân sắp tới là ngày nào?'
+                'Tôi đang ở Quận 5, đi bệnh viện nào hưởng BHYT tốt nhất và chỉ đường giúp tôi?',
+                'Khám tổng quát và đưa người thân nhập viện hồi sức dự kiến tốn bao nhiêu?',
+                'Bệnh viện hết thuốc, tự mua ngoài theo Thông tư 22 có được hoàn tiền không?'
             ],
             tieuDePhieuDeXuat: '',
             noiDungPhieuDeXuat: ''
@@ -279,21 +472,62 @@ function taoTraLoiNoiBo({ message, hoSo, allLuat, allBenh, allBV }) {
 
     if (/^(xin chao|chao|hello|hi|ban la ai|giup gi)/.test(text) && text.length < 32) {
         return {
-            traLoi: `Chào **${hoTen}**! Mình đã đồng bộ thẻ BHYT của bạn (**Mức hưởng ${mucThe}%**, Nơi ĐK ban đầu: **${noiDK}**${hoSo?.du_5_nam_lien_tuc ? ', **đủ 5 năm liên tục**' : ''}).\nBạn muốn tính quyền lợi chi trả tại bệnh viện nào hay nhờ chọn sẵn loại phiếu quyền lợi?`,
+            traLoi: `Chào **${hoTen}**! Thẻ BHYT của bạn hưởng **${mucThe}%** (ĐK ban đầu: **${noiDK}**).\n• Bạn đang ở quận nào hoặc cần khám/nhập viện bệnh gì, cứ nhắn để mình **tính mức hưởng**, **ước lượng chi phí** và **chỉ đường Google Maps** tới bệnh viện tối ưu nhất.`,
             laNgoaiPhamVi: false,
             loaiPhieuGoiY: null,
             maDieuLuat: 'LUAT_22',
             hanhDongGoiY: 'TRA_CUU_MUC_1',
+            benhVienDeXuat: [],
+            tomTatChiPhi: { coDuToan: false, cacKhoan: [], tongTuTraDuKien: '', ghiChuNguon: '' },
             cauHoiGoiY: [
-                `Khám tại Bệnh viện Chợ Rẫy thì thẻ ${mucThe}% của tôi được trả bao nhiêu?`,
-                '4 điều kiện được hoàn tiền BHYT có mộc đỏ là gì?',
-                'Nộp phiếu thẩm định vật tư phẫu thuật thì chọn loại nào?'
+                'Gợi ý bệnh viện hưởng BHYT tốt gần tôi và chỉ đường',
+                'Khám tổng quát có được BHYT trả không?',
+                '4 điều kiện được hoàn tiền BHYT có mộc đỏ là gì?'
             ],
             tieuDePhieuDeXuat: '',
             noiDungPhieuDeXuat: ''
         };
     }
 
+    // Tình huống ghép: khám tổng quát + người thân nhập viện hồi sức / cấp cứu
+    const coKhamTongQuat = text.includes('tong quat') || text.includes('suc khoe dinh ky');
+    const coHoiSuc = text.includes('hoi suc') || text.includes('icu') || text.includes('nhap vien') || text.includes('nguoi than');
+    if (coKhamTongQuat && coHoiSuc) {
+        const bvGoiY = contextBV.slice(0, 2).map(bv => ({
+            tenBenhVien: bv.ten_benh_vien,
+            diaChi: bv.dia_chi || bv.khu_vuc,
+            tuyenKham: bv.tuyen_kham,
+            mucHuongUocTinh: bv.dung_tuyen ? `Hưởng ${mucThe}% (Đúng tuyến)` : `Nội trú ${Math.round(mucThe * (bv.ty_le_chi_tra_noi_tru || 100) / 100)}% (Cấp cứu hưởng đủ ${mucThe}%)`,
+            lyDoChon: bv.dung_tuyen ? 'Đúng tuyến / thông tuyến, thuận tiện làm thủ tục BHYT.' : 'Bệnh viện tuyến trên có khoa Hồi sức cấp cứu.'
+        }));
+        return {
+            traLoi: `Tách rõ **2 khoản** để bạn dễ chuẩn bị tiền:\n• **1. Khám tổng quát định kỳ của bạn:** **BHYT trả 0%** (Điều 23 Luật BHYT — không chi trả khám sức khỏe định kỳ không có triệu chứng). Tự trả tham khảo khoảng **1.500.000đ – 3.000.000đ**.\n• **2. Người thân nhập viện hồi sức:** Nếu nhập diện **Cấp cứu** (Điều 28), người thân được hưởng **đúng tuyến 80%–100%** tùy mã thẻ (VD thẻ 80% trên ca hồi sức tham khảo ~20.000.000đ → tự trả phần cùng chi trả khoảng **4.000.000đ** + thuốc/vật tư ngoài danh mục nếu có).\n• **Tổng dự kiến nên chuẩn bị trước:** Khoảng **5.500.000đ – 7.000.000đ** *(chưa gồm phòng dịch vụ hoặc kỹ thuật cao ngoài danh mục)*.`,
+            laNgoaiPhamVi: false,
+            loaiPhieuGoiY: null,
+            maDieuLuat: 'LUAT_28',
+            hanhDongGoiY: 'TRA_CUU_MUC_1',
+            benhVienDeXuat: bvGoiY,
+            tomTatChiPhi: {
+                coDuToan: true,
+                cacKhoan: [
+                    { muc: 'Khám tổng quát định kỳ (bản thân)', bhytTra: '0% (Điều 23)', tuTra: '~1.500.000đ - 3.000.000đ' },
+                    { muc: 'Người thân nhập viện hồi sức (cấp cứu, giả định thẻ 80%)', bhytTra: '80% trong danh mục (~16.000.000đ)', tuTra: '~4.000.000đ (+ vật tư ngoài DM nếu có)' }
+                ],
+                tongTuTraDuKien: 'Khoảng 5.500.000đ – 7.000.000đ',
+                ghiChuNguon: 'Tỷ lệ % theo Điều 22, 23, 28 Luật BHYT; số tiền là ước lượng tham khảo bệnh viện công, thực tế tùy bệnh lý và số ngày nằm hồi sức.'
+            },
+            cauHoiGoiY: [
+                'Người thân tôi dùng thẻ BHYT mã 3 (95%) thì giảm được bao nhiêu?',
+                'Nếu tôi có triệu chứng đau ngực khi đi khám thì có được tính BHYT không?',
+                'Chỉ đường tới bệnh viện hồi sức cấp cứu gần tôi nhất'
+            ],
+            tieuDePhieuDeXuat: '',
+            noiDungPhieuDeXuat: ''
+        };
+    }
+
+    // Tình huống hỏi gợi ý bệnh viện + đường đi tại một khu vực/quận
+    const hoiBenhVienHoacDuong = text.includes('benh vien nao') || text.includes('chi duong') || text.includes('duong di') || text.includes('google map') || text.includes('gan day') || Boolean(quanTarget && (text.includes('kham') || text.includes('quyen loi') || text.includes('bhyt') || text.includes('o ')));
     const matchedBenh = allBenh.find(b => {
         const nb = normalizeText(b.ten_benh);
         return (text.includes('ruot thua') && nb.includes('ruot thua')) ||
@@ -301,68 +535,107 @@ function taoTraLoiNoiBo({ message, hoSo, allLuat, allBenh, allBV }) {
             (text.includes('chay than') && nb.includes('chay than')) ||
             ((text.includes('ung thu') || text.includes('hiem ngheo')) && nb.includes('ung thu')) ||
             ((text.includes('tham my') || text.includes('lam dep')) && nb.includes('tham my')) ||
-            (text.includes('kham suc khoe') && nb.includes('suc khoe')) ||
+            ((text.includes('kham suc khoe') || text.includes('tong quat')) && nb.includes('suc khoe')) ||
             (text.includes('thay khop') && nb.includes('thay khop'));
     });
 
-    let matchedBV = allBV.find(bv => {
+    let matchedBV = contextBV.find(bv => {
         const nbv = normalizeText(bv.ten_benh_vien);
         const shortName = nbv.replace(/^benh vien\s+/, '');
         return text.includes(nbv) || (shortName.length >= 4 && text.includes(shortName));
     });
-    if (!matchedBV) {
-        if (text.includes('trung uong')) matchedBV = allBV.find(b => normalizeText(b.tuyen_kham).includes('trung uong'));
-        else if (text.includes('tinh')) matchedBV = allBV.find(b => normalizeText(b.tuyen_kham).includes('tinh'));
-        else if (text.includes('huyen') || text.includes('quan')) matchedBV = allBV.find(b => normalizeText(b.tuyen_kham).includes('huyen'));
-    }
-
-    const kq = phanLoai6NhomAI(message || '');
 
     if (matchedBenh && (matchedBV || text.includes('bao nhieu') || text.includes('duoc tra') || text.includes('chi tra'))) {
-        const bvChon = matchedBV || allBV[0];
+        const bvChon = matchedBV || contextBV[0];
         const hinhThuc = (text.includes('ngoai tru') || text.includes('kham thuong')) ? 'NGOAI_TRU' : 'NOI_TRU';
         const tinh = tinhQuyenLoiBHYT({ hoSo, benh: matchedBenh, benhVien: bvChon, hinhThuc, laCapCuu: text.includes('cap cuu'), laws: allLuat });
-        const fmt = (n) => new Intl.NumberFormat('vi-VN').format(n) + 'đ';
 
-        let reply = `Đối chiếu theo thẻ BHYT cá nhân của bạn (**${mucThe}%**, ĐK ban đầu: **${noiDK}**):\n`;
-        reply += `• **Bệnh / Dịch vụ:** ${matchedBenh.ten_benh}\n`;
-        reply += `• **Bệnh viện:** ${bvChon.ten_benh_vien} (${bvChon.tuyen_kham}) → **${tinh.nhanTuyen}**\n`;
-        reply += `• **Kết quả:** **${tinh.trangThai}** — Quỹ BHYT trả **${tinh.tyLeBHYT}%** (${tinh.congThucTyLe})\n`;
-        reply += `• **Dự toán:** Tổng ${fmt(tinh.chiPhiDuKien)} | Quỹ trả **${fmt(tinh.tienBHYTTra)}** | Bạn tự trả **${fmt(tinh.tienDanTuTra)}**`;
-        if (tinh.canhBaoPhauThuat) reply += `\n• ⚠️ **Lưu ý ca mổ:** Chưa bao gồm vật tư y tế tiêu hao ngoài danh mục.`;
-        reply += `\n\nNếu cần giải quyết vướng mắc, loại phiếu phù hợp: **${kq.nhomQuyenLoi}**.`;
+        let reply = `Theo thẻ BHYT **${mucThe}%** (ĐK ban đầu: **${noiDK}**):\n`;
+        reply += `• **${matchedBenh.ten_benh}** tại **${bvChon.ten_benh_vien}**: **${tinh.nhanTuyen}** → BHYT trả **${tinh.tyLeBHYT}%**.\n`;
+        reply += `• **Ước tính tham khảo:** Tổng ${fmt(tinh.chiPhiDuKien)} → Quỹ trả **${fmt(tinh.tienBHYTTra)}**, bạn tự trả **${fmt(tinh.tienDanTuTra)}**.`;
+        if (tinh.canhBaoPhauThuat) reply += `\n• **Lưu ý:** Chưa gồm vật tư tiêu hao ngoài danh mục BHYT.`;
 
         return {
             traLoi: reply,
             laNgoaiPhamVi: false,
-            loaiPhieuGoiY: kq.nhomQuyenLoi,
-            maDieuLuat: tinh.luatDanChung?.ma_dieu_luat || kq.maLuat,
+            loaiPhieuGoiY: null,
+            maDieuLuat: tinh.luatDanChung?.ma_dieu_luat || 'LUAT_22',
             hanhDongGoiY: 'TRA_CUU_MUC_1',
+            benhVienDeXuat: [{
+                tenBenhVien: bvChon.ten_benh_vien,
+                diaChi: bvChon.dia_chi || bvChon.khu_vuc,
+                tuyenKham: bvChon.tuyen_kham,
+                mucHuongUocTinh: `BHYT trả ${tinh.tyLeBHYT}% (${tinh.nhanTuyen})`,
+                lyDoChon: tinh.chiTietTuyen
+            }],
+            tomTatChiPhi: {
+                coDuToan: true,
+                cacKhoan: [{ muc: matchedBenh.ten_benh, bhytTra: `${tinh.tyLeBHYT}% (${fmt(tinh.tienBHYTTra)})`, tuTra: fmt(tinh.tienDanTuTra) }],
+                tongTuTraDuKien: fmt(tinh.tienDanTuTra),
+                ghiChuNguon: 'Tỷ lệ % theo Luật BHYT; số tiền là ước lượng tham khảo từ danh mục hệ thống.'
+            },
             cauHoiGoiY: [
                 `Khám ${hinhThuc === 'NOI_TRU' ? 'ngoại trú' : 'nội trú'} tại ${bvChon.ten_benh_vien} hưởng bao nhiêu %?`,
-                'Nếu có giấy chuyển tuyến thì mức hưởng thay đổi thế nào?',
-                'Bệnh viện hết thuốc tự mua ngoài có được hoàn tiền không?'
+                'Nếu có giấy chuyển tuyến thì có giảm thêm tiền không?',
+                'Gợi ý bệnh viện đúng tuyến gần tôi hơn'
             ],
-            tieuDePhieuDeXuat: `${kq.nhomQuyenLoi} - ${matchedBenh.ten_benh}`,
-            noiDungPhieuDeXuat: `Hồ sơ "${matchedBenh.ten_benh}" tại ${bvChon.ten_benh_vien} (${tinh.nhanTuyen}, thẻ ${mucThe}%).\nTrình bày: "${message}".`
+            tieuDePhieuDeXuat: '',
+            noiDungPhieuDeXuat: ''
         };
     }
 
+    if (hoiBenhVienHoacDuong && contextBV.length > 0) {
+        const topBV = contextBV.slice(0, 3);
+        const kvLabel = quanTarget || 'khu vực của bạn';
+        const lines = topBV.map(bv => {
+            const rate = bv.dung_tuyen
+                ? `**hưởng ${mucThe}%** (Đúng tuyến — cả nội & ngoại trú)`
+                : `**nội trú ${Math.round(mucThe * (bv.ty_le_chi_tra_noi_tru || 100) / 100)}%**, ngoại trú 0% (Trái tuyến)`;
+            return `• **${bv.ten_benh_vien}**: ${rate}.`;
+        }).join('\n');
+
+        return {
+            traLoi: `Với thẻ BHYT **${mucThe}%** (ĐK ban đầu: **${noiDK}**), các cơ sở tối ưu tại **${kvLabel}**:\n${lines}\n• Bấm nút **Chỉ đường Google Maps** ngay bên dưới để đi tới bệnh viện bạn chọn.`,
+            laNgoaiPhamVi: false,
+            loaiPhieuGoiY: null,
+            maDieuLuat: 'LUAT_22',
+            hanhDongGoiY: 'TRA_CUU_MUC_1',
+            benhVienDeXuat: topBV.map(bv => ({
+                tenBenhVien: bv.ten_benh_vien,
+                diaChi: bv.dia_chi || bv.khu_vuc,
+                tuyenKham: bv.tuyen_kham,
+                mucHuongUocTinh: bv.dung_tuyen
+                    ? `Hưởng ${mucThe}% (Đúng tuyến)`
+                    : `Nội trú ${Math.round(mucThe * (bv.ty_le_chi_tra_noi_tru || 100) / 100)}% • Ngoại trú 0%`,
+                lyDoChon: bv.is_noi_dk ? 'Đúng nơi đăng ký KCB ban đầu trên thẻ của bạn.' : (bv.dung_tuyen ? 'Tuyến Quận/Huyện thông tuyến, không cần giấy chuyển tuyến.' : 'Bệnh viện tuyến trên chuyên sâu trong khu vực.')
+            })),
+            tomTatChiPhi: { coDuToan: false, cacKhoan: [], tongTuTraDuKien: '', ghiChuNguon: '' },
+            cauHoiGoiY: [
+                'Khám ngoại trú tại bệnh viện tuyến Tỉnh có được BHYT trả không?',
+                'Nhập viện cấp cứu trái tuyến có được hưởng đúng tuyến không?',
+                'Tôi cần tính chi phí dự kiến cho ca mổ hoặc điều trị cụ thể'
+            ],
+            tieuDePhieuDeXuat: '',
+            noiDungPhieuDeXuat: ''
+        };
+    }
+
+    const kq = phanLoai6NhomAI(message || '');
     let reply = '';
     if (kq.canhBaoHoanTien) {
-        reply = `⚠️ **Lưu ý loại trừ hoàn tiền BHYT:**\n**KHÔNG áp dụng thanh toán trực tiếp (hoàn tiền)** khi **tự ý khám dịch vụ** hoặc **tự ý không xuất trình CCCD/VNeID** dù có hóa đơn đóng mộc đỏ.\nChỉ hoàn tiền trong 4 trường hợp: (1) Cấp cứu mất ý thức, (2) Bệnh viện hết thuốc/vật tư phải mua ngoài theo **Thông tư 22/2024/TT-BYT**, (3) Lỗi thẻ không do người dân, (4) Cơ sở chưa ký hợp đồng BHYT.`;
+        reply = `**Không được hoàn tiền BHYT** nếu **tự ý khám dịch vụ** hoặc **tự ý không xuất trình CCCD/VNeID** dù có hóa đơn mộc đỏ.\n• Chỉ hoàn tiền trong 4 trường hợp: cấp cứu mất ý thức, bệnh viện hết thuốc phải mua ngoài (**Thông tư 22/2024/TT-BYT**), lỗi thẻ không do người dân, cơ sở chưa ký hợp đồng BHYT.`;
     } else if (kq.nhomIndex === 1) {
-        reply = `Trường hợp thuộc nhóm **${kq.nhomQuyenLoi}**.\nCần thuộc 1 trong 4 điều kiện luật định (cấp cứu mất ý thức, tự mua thuốc ngoài theo **Thông tư 22/2024/TT-BYT**, lỗi thẻ, cơ sở chưa ký hợp đồng) kèm **Giấy ra viện mộc đỏ** & **Hóa đơn gốc**.`;
+        reply = `Bạn thuộc trường hợp **Hoàn tiền / Thanh toán trực tiếp BHYT**:\n• Cần thuộc 1 trong 4 điều kiện luật định (VD: bệnh viện hết thuốc mua ngoài theo **Thông tư 22/2024/TT-BYT** hoặc cấp cứu mất ý thức).\n• Chuẩn bị: **Giấy ra viện mộc đỏ**, **Hóa đơn gốc** và **xác nhận hết thuốc** (nếu mua ngoài).`;
     } else if (kq.nhomIndex === 2) {
-        reply = `Thuộc nhóm **${kq.nhomQuyenLoi}** (Điều 21 Luật BHYT).\nPhẫu thuật trong danh mục hưởng theo tuyến (**${mucThe}%** đúng tuyến tại **${noiDK}**); lưu ý chưa bao gồm vật tư y tế tiêu hao ngoài danh mục.`;
+        reply = `Về **Phẫu thuật & Vật tư y tế** (Điều 21 Luật BHYT):\n• Thẻ của bạn hưởng **${mucThe}%** đúng tuyến tại **${noiDK}** cho dịch vụ trong danh mục.\n• **Lưu ý:** Vật tư tiêu hao hoặc kỹ thuật cao ngoài danh mục sẽ phải tự chi trả thêm.`;
     } else if (kq.nhomIndex === 3) {
-        reply = `Thuộc nhóm **${kq.nhomQuyenLoi}** (Điều 22 Luật BHYT).\n• Trạng thái thẻ: ${hoSo?.du_5_nam_lien_tuc ? '**Đã đủ 5 năm liên tục**' : '**Chưa đủ 5 năm liên tục**'} (**${mucThe}%**).\n• Đủ 5 năm liên tục & cùng chi trả vượt 6 tháng lương cơ sở được hưởng **100%**; bệnh hiếm/hiểm nghèo được **lên thẳng tuyến trên** không cần giấy chuyển tuyến.`;
+        reply = `Về quyền lợi **5 năm liên tục & Bệnh hiểm nghèo** (Điều 22):\n• Thẻ bạn hiện: ${hoSo?.du_5_nam_lien_tuc ? '**Đã đủ 5 năm liên tục**' : '**Chưa đủ 5 năm liên tục**'} (**${mucThe}%**).\n• Đủ 5 năm liên tục + số tiền cùng chi trả trong năm vượt **6 tháng lương cơ sở** sẽ được **miễn cùng chi trả (hưởng 100%)**.\n• Bệnh hiếm/hiểm nghèo được **lên thẳng tuyến trên** không cần giấy chuyển tuyến.`;
     } else if (kq.nhomIndex === 5) {
-        reply = `Thuộc nhóm **${kq.nhomQuyenLoi}**.\nThẻ hiện tại ĐK ban đầu tại **${noiDK}** (**${mucThe}%**). Bạn có thể bấm nút bên dưới để nộp phiếu gia hạn thẻ hoặc đổi nơi ĐK KCB ban đầu.`;
+        reply = `Thẻ hiện tại ĐK ban đầu tại **${noiDK}** (**${mucThe}%**).\n• Nếu cần gia hạn thẻ hoặc đổi nơi ĐK KCB ban đầu, bạn bấm nút nộp phiếu bên dưới để gửi yêu cầu.`;
     } else if (kq.nhomIndex === 4) {
-        reply = `Thuộc nhóm **${kq.nhomQuyenLoi}**.\nPhản ánh về thái độ, quy trình tiếp đón hay chất lượng KCB BHYT sẽ được chuyển Bộ phận Tiếp nhận giải quyết và trả lời bằng Phiếu phản hồi.`;
+        reply = `Phản ánh về thái độ hoặc quy trình khám chữa bệnh BHYT sẽ được chuyển Bộ phận Tiếp nhận giải quyết bằng Phiếu phản hồi.`;
     } else {
-        reply = `Thuộc nhóm **${kq.nhomQuyenLoi}** (Điều 22 & 28 Luật BHYT).\nThẻ của bạn hưởng **${mucThe}%**, ĐK ban đầu tại **${noiDK}**. Nếu bị từ chối khi cấp cứu hoặc tính sai tuyến, hãy nộp phiếu kèm Giấy ra viện mộc đỏ & Bảng kê chi phí.`;
+        reply = `Thẻ BHYT của bạn hưởng **${mucThe}%** (ĐK ban đầu: **${noiDK}**).\n• Nếu bị tính sai tỷ lệ tuyến hoặc từ chối thanh toán khi cấp cứu, bạn hãy giữ **Giấy ra viện mộc đỏ & Bảng kê chi phí** để nộp phiếu khiếu nại.`;
     }
 
     return {
@@ -371,10 +644,12 @@ function taoTraLoiNoiBo({ message, hoSo, allLuat, allBenh, allBV }) {
         loaiPhieuGoiY: kq.nhomQuyenLoi,
         maDieuLuat: kq.maLuat,
         hanhDongGoiY: 'NOP_PHIEU_MUC_2',
+        benhVienDeXuat: [],
+        tomTatChiPhi: { coDuToan: false, cacKhoan: [], tongTuTraDuKien: '', ghiChuNguon: '' },
         cauHoiGoiY: [
-            'Phẫu thuật ruột thừa tại Bệnh viện Chợ Rẫy được trả bao nhiêu?',
-            '4 điều kiện hoàn tiền BHYT có mộc đỏ là gì?',
-            'Điều kiện hưởng 100% khi tham gia BHYT 5 năm liên tục?'
+            'Gợi ý bệnh viện hưởng BHYT tốt gần khu vực của tôi + chỉ đường',
+            'Khám tổng quát và đưa người thân nhập viện hồi sức dự kiến tốn bao nhiêu?',
+            '4 điều kiện hoàn tiền BHYT có mộc đỏ là gì?'
         ],
         tieuDePhieuDeXuat: kq.nhomQuyenLoi,
         noiDungPhieuDeXuat: `Công dân trình bày: "${message}".\nĐề nghị xem xét giải quyết theo nhóm "${kq.nhomQuyenLoi}".`
@@ -395,14 +670,102 @@ router.get('/api/chat-tro-ly/status', (req, res) => {
     });
 });
 
+function chuanHoaLoaiPhieuGoiY(rawVal) {
+    if (rawVal === null || rawVal === undefined) return null;
+    const str = String(rawVal).trim();
+    if (!str || str.toLowerCase() === 'null' || str.toLowerCase() === 'none') return null;
+
+    // Nếu model lỡ trả số "1".."6" -> quy đổi về đúng tên đầy đủ trong 6 nhóm chuẩn
+    if (/^[1-6]$/.test(str)) {
+        return NHOM_QUYEN_LOI_CHUAN[Number(str) - 1] || null;
+    }
+    if (NHOM_QUYEN_LOI_CHUAN.includes(str)) return str;
+
+    const nStr = normalizeText(str);
+    if (!nStr || nStr.length < 4) return null;
+    const matched = NHOM_QUYEN_LOI_CHUAN.find(n => {
+        const nn = normalizeText(n);
+        return nn.includes(nStr) || nStr.includes(nn);
+    });
+    return matched || null;
+}
+
+function kiemDuyetDieuKienHienNutNopPhieu({ message, history = [], aiOut }) {
+    if (!aiOut || aiOut.laNgoaiPhamVi) {
+        return { trangThaiThamDinh: 'TRA_CUU_THONG_TIN', loaiDonFinal: null, lyDoAnNutNop: '' };
+    }
+
+    const userTurns = [
+        ...(Array.isArray(history) ? history.filter(h => h && h.role === 'user' && h.text).map(h => h.text) : []),
+        message || ''
+    ];
+    const allUserNorm = normalizeText(userTurns.join(' '));
+    const curNorm = normalizeText(message || '');
+
+    // Kiểm tra các trường hợp LOẠI TRỪ hoàn tiền / chi trả (Điều 23 & Điều 28)
+    const coDauHieuQuenHoacTuY = /\b(quen mang|quen the|quen cccd|khong mang|tu y|kham dich vu|theo yeu cau|khong xuat trinh)\b/.test(allUserNorm);
+    const coNgoaiLeHopLeHoanTien = /\b(cap cuu|mat y thuc|het thuoc|benh vien het|khong dau thau|loi the|loi he thong|tam khoa|chua ky hop dong|chua kip cap the|xac nhan het)\b/.test(allUserNorm);
+    const hoiVeHoanTienHoacThuoc = /\b(hoan tien|thanh toan truc tiep|bien lai|hoa don|tien thuoc|mua thuoc|mua ngoai|thong tu 22)\b/.test(allUserNorm);
+    const coDichVuLoaiTruDieu23 = /\b(tham my|lam dep|can thi|lasik|kham suc khoe dinh ky|kham tong quat)\b/.test(curNorm) && !/\b(trieu chung|dau|benh|hoi suc|cap cuu)\b/.test(curNorm);
+
+    const loaiNormalized = chuanHoaLoaiPhieuGoiY(aiOut.loaiPhieuGoiY);
+    const rawState = String(aiOut.trangThaiThamDinh || '').trim().toUpperCase();
+
+    // 1. Nếu là trường hợp quên mang CCCD/thẻ hoặc tự ý khám dịch vụ mà CHƯA có ngoại lệ hợp lệ -> TUYỆT ĐỐI KHÔNG hiện nút nộp phiếu!
+    if (coDauHieuQuenHoacTuY && !coNgoaiLeHopLeHoanTien) {
+        const isConfirmedRoutine = /\b(kham thuong|khong cap cuu|di kham binh thuong|khong phai cap cuu)\b/.test(allUserNorm);
+        return {
+            trangThaiThamDinh: isConfirmedRoutine ? 'KHONG_DU_DIEU_KIEN' : 'CHUA_DU_THONG_TIN',
+            loaiDonFinal: null,
+            lyDoAnNutNop: isConfirmedRoutine
+                ? 'Trường hợp khám thường quên mang CCCD/VNeID không thuộc 4 diện được hoàn tiền trực tiếp — chỉ giữ lại phần văn bản luật để bạn tham khảo.'
+                : 'Chưa đủ căn cứ để mở biểu mẫu nộp phiếu: cần làm rõ bạn có thuộc diện cấp cứu mất ý thức hoặc bệnh viện hết thuốc theo Thông tư 22/2024/TT-BYT hay không.'
+        };
+    }
+
+    // 2. Nếu là dịch vụ không thuộc phạm vi BHYT (Điều 23: thẩm mỹ, khám tổng quát định kỳ) -> không hiện nút nộp phiếu
+    if (coDichVuLoaiTruDieu23) {
+        return {
+            trangThaiThamDinh: 'KHONG_DU_DIEU_KIEN',
+            loaiDonFinal: null,
+            lyDoAnNutNop: 'Dịch vụ thuộc nhóm loại trừ Điều 23 Luật BHYT — không áp dụng nộp phiếu hoàn tiền.'
+        };
+    }
+
+    // 3. Nếu người dùng mới hỏi chung chung về hoàn tiền / mua thuốc ngoài mà CHƯA xác nhận rõ thuộc 1 trong 4 điều kiện luật định
+    if (hoiVeHoanTienHoacThuoc && !coNgoaiLeHopLeHoanTien && loaiNormalized === NHOM_QUYEN_LOI_CHUAN[1]) {
+        return {
+            trangThaiThamDinh: 'CHUA_DU_THONG_TIN',
+            loaiDonFinal: null,
+            lyDoAnNutNop: 'Cần xác nhận tình huống của bạn có thuộc 1 trong 4 điều kiện hoàn tiền (Thông tư 22/2024/TT-BYT) trước khi mở chức năng nộp phiếu.'
+        };
+    }
+
+    // 4. Tôn trọng trạng thái AI đã đánh giá (chỉ mở nút nộp phiếu khi đúng DU_DIEU_KIEN_NOP_PHIEU + choPhepNopPhieu !== false)
+    if (rawState === 'KHONG_DU_DIEU_KIEN') {
+        return { trangThaiThamDinh: 'KHONG_DU_DIEU_KIEN', loaiDonFinal: null, lyDoAnNutNop: 'Chưa đủ điều kiện theo quy định hiện hành để nộp phiếu.' };
+    }
+    if (rawState === 'CHUA_DU_THONG_TIN' || rawState === 'TRA_CUU_THONG_TIN') {
+        return { trangThaiThamDinh: rawState, loaiDonFinal: null, lyDoAnNutNop: '' };
+    }
+    if (aiOut.choPhepNopPhieu === false) {
+        return { trangThaiThamDinh: 'TRA_CUU_THONG_TIN', loaiDonFinal: null, lyDoAnNutNop: '' };
+    }
+
+    if (loaiNormalized) {
+        return { trangThaiThamDinh: 'DU_DIEU_KIEN_NOP_PHIEU', loaiDonFinal: loaiNormalized, lyDoAnNutNop: '' };
+    }
+    return { trangThaiThamDinh: 'TRA_CUU_THONG_TIN', loaiDonFinal: null, lyDoAnNutNop: '' };
+}
+
 router.post('/api/chat-tro-ly', async (req, res) => {
     try {
-        const { message, maDinhDanh, history = [] } = req.body;
+        const { message, maDinhDanh, history = [], userLocation = null } = req.body;
         if (!message || !String(message).trim()) {
             return res.status(400).json({ error: 'Vui lòng nhập câu hỏi!' });
         }
 
-        const [hoSoRes, luatRes, benhRes, bvRes, bmRes, lichRes] = await Promise.all([
+        const [hoSoRes, luatRes, benhRes, bvRes, bmRes, lichRes, odRes] = await Promise.all([
             maDinhDanh
                 ? pool.query(`SELECT h.*, n.HO_VA_TEN, n.DIA_CHI FROM HO_SO_BHYT h JOIN NGUOI_DAN n ON h.MA_DINH_DANH = n.MA_DINH_DANH WHERE h.MA_DINH_DANH = $1`, [maDinhDanh])
                 : Promise.resolve({ rows: [] }),
@@ -410,16 +773,31 @@ router.post('/api/chat-tro-ly', async (req, res) => {
             pool.query(`SELECT * FROM DANH_MUC_BENH_BHYT ORDER BY MA_BENH ASC`),
             pool.query(`SELECT * FROM CO_SO_Y_TE ORDER BY KHOANG_CACH_KM ASC`),
             pool.query(`SELECT * FROM BIEU_MAU_THU_TUC ORDER BY MA_BIEU_MAU ASC`),
-            pool.query(`SELECT l.*, c.TEN_CAN_BO FROM LICH_TIEP_DAN l LEFT JOIN CAN_BO c ON l.MA_CAN_BO = c.MA_CAN_BO ORDER BY l.NGAY_TIEP ASC`)
+            pool.query(`SELECT l.*, c.TEN_CAN_BO FROM LICH_TIEP_DAN l LEFT JOIN CAN_BO c ON l.MA_CAN_BO = c.MA_CAN_BO ORDER BY l.NGAY_TIEP ASC`),
+            taiToanBoBenhVienOpenData().catch(() => ({ hospitals: [] }))
         ]);
 
         const hoSo = hoSoRes.rows[0] || null;
         const allLuat = luatRes.rows;
         const allBenh = benhRes.rows;
-        const allBV = bvRes.rows;
+        const allMergedBV = gopDanhSachBenhVienChat(bvRes.rows, odRes?.hospitals || []);
+        const msgNorm = normalizeText(message);
+        const { quanTarget, danhSach: contextBV } = chonBenhVienNguCanhChat({
+            allMergedBV,
+            hoSo,
+            messageNorm: msgNorm,
+            userLocation
+        });
 
         const systemInstruction = buildGeminiSystemInstruction({
-            hoSo, allLuat, allBenh, allBV, allLich: lichRes.rows, allBieuMau: bmRes.rows
+            hoSo,
+            allLuat,
+            allBenh,
+            contextBV,
+            quanTarget,
+            userLocation,
+            allLich: lichRes.rows,
+            allBieuMau: bmRes.rows
         });
 
         const contents = [];
@@ -439,30 +817,79 @@ router.post('/api/chat-tro-ly', async (req, res) => {
             aiOut = geminiResult.parsed;
             engine = 'GEMINI_LIVE';
             modelUsed = geminiResult.model;
-            if (aiOut.loaiPhieuGoiY && !NHOM_QUYEN_LOI_CHUAN.includes(aiOut.loaiPhieuGoiY)) {
-                const matched = NHOM_QUYEN_LOI_CHUAN.find(n =>
-                    normalizeText(n).includes(normalizeText(aiOut.loaiPhieuGoiY)) ||
-                    normalizeText(aiOut.loaiPhieuGoiY).includes(normalizeText(n))
-                );
-                if (matched) aiOut.loaiPhieuGoiY = matched;
-            }
+            aiOut.loaiPhieuGoiY = chuanHoaLoaiPhieuGoiY(aiOut.loaiPhieuGoiY);
         } else {
-            aiOut = taoTraLoiNoiBo({ message, hoSo, allLuat, allBenh, allBV });
+            aiOut = taoTraLoiNoiBo({ message, hoSo, allLuat, allBenh, contextBV, quanTarget });
         }
+
+        // Lớp thẩm định độc lập tại Backend: suy xét kỹ ngữ cảnh & điều kiện trước khi cho phép hiện nút nộp phiếu!
+        const gate = kiemDuyetDieuKienHienNutNopPhieu({ message, history, aiOut });
+        const trangThaiThamDinh = gate.trangThaiThamDinh;
+        const loaiDonFinal = gate.loaiDonFinal;
+        const lyDoAnNutNop = gate.lyDoAnNutNop;
+
+        // Nếu đang ở trạng thái CHUA_DU_THONG_TIN (VD quên CCCD chưa rõ cấp cứu hay khám thường), tự gợi ý 3 lựa chọn xác minh sát ngữ cảnh
+        let cauHoiGoiYFinal = Array.isArray(aiOut.cauHoiGoiY) && aiOut.cauHoiGoiY.length > 0
+            ? aiOut.cauHoiGoiY.slice(0, 3)
+            : [
+                'Gợi ý bệnh viện hưởng BHYT tốt gần tôi + chỉ đường',
+                'Khám tổng quát và người thân nhập viện hồi sức dự kiến tốn bao nhiêu?',
+                '4 điều kiện hoàn tiền mộc đỏ là gì?'
+            ];
+        if (trangThaiThamDinh === 'CHUA_DU_THONG_TIN' && /\b(quen mang|quen cccd|quen the|hoan tien|tien thuoc)\b/.test(msgNorm)) {
+            cauHoiGoiYFinal = [
+                'Lúc đó tôi đi khám thường, lỡ quên mang CCCD/VNeID',
+                'Lúc đó tôi nhập viện cấp cứu mất ý thức nên chưa kịp trình thẻ',
+                'Bệnh viện hết thuốc trong danh mục nên tôi tự mua ngoài có hóa đơn'
+            ];
+        }
+
+        // Gắn địa chỉ thật, tọa độ & link chỉ đường Google Maps cho mỗi bệnh viện AI đề xuất
+        const rawDeXuatBV = Array.isArray(aiOut.benhVienDeXuat) ? aiOut.benhVienDeXuat.slice(0, 3) : [];
+        const benhVienDeXuat = rawDeXuatBV
+            .filter(item => item && (item.tenBenhVien || item.ten_benh_vien))
+            .map(item => {
+                const tenRaw = String(item.tenBenhVien || item.ten_benh_vien).trim();
+                const nRaw = normalizeText(tenRaw);
+                const found = allMergedBV.find(b => {
+                    const nb = normalizeText(b.ten_benh_vien);
+                    return nb === nRaw || nb.includes(nRaw) || nRaw.includes(nb);
+                });
+                const merged = {
+                    tenBenhVien: found?.ten_benh_vien || tenRaw,
+                    diaChi: found?.dia_chi || item.diaChi || found?.khu_vuc || '',
+                    khuVuc: found?.khu_vuc || quanTarget || 'TP.HCM',
+                    tuyenKham: found?.tuyen_kham || item.tuyenKham || '',
+                    mucHuongUocTinh: item.mucHuongUocTinh || '',
+                    lyDoChon: item.lyDoChon || '',
+                    vi_do: found?.vi_do ? Number(found.vi_do) : null,
+                    kinh_do: found?.kinh_do ? Number(found.kinh_do) : null,
+                    khoangCachKm: (userLocation && found?.vi_do && found?.kinh_do)
+                        ? tinhKhoangCachKmChat(userLocation.lat, userLocation.lon, found.vi_do, found.kinh_do)
+                        : null
+                };
+                merged.googleMapsUrl = taoGoogleMapsDirectionsUrl(merged, userLocation);
+                return merged;
+            });
+
+        const tomTatChiPhi = (aiOut.tomTatChiPhi && aiOut.tomTatChiPhi.coDuToan && Array.isArray(aiOut.tomTatChiPhi.cacKhoan) && aiOut.tomTatChiPhi.cacKhoan.length > 0)
+            ? aiOut.tomTatChiPhi
+            : null;
 
         const luatKhop = timLuatTheoMa(allLuat, aiOut.maDieuLuat || 'LUAT_22');
         const doanBoiVang = trichDoanBoiVang(luatKhop, message);
-        const loaiDonFinal = aiOut.loaiPhieuGoiY || null;
 
         res.json({
             engine,
             model: modelUsed,
             traLoi: aiOut.traLoi,
             laNgoaiPhamVi: Boolean(aiOut.laNgoaiPhamVi),
-            hanhDongGoiY: aiOut.hanhDongGoiY || (loaiDonFinal ? 'NOP_PHIEU_MUC_2' : 'NONE'),
-            cauHoiGoiY: Array.isArray(aiOut.cauHoiGoiY) && aiOut.cauHoiGoiY.length > 0
-                ? aiOut.cauHoiGoiY.slice(0, 3)
-                : ['Lịch tiếp công dân sắp tới là ngày nào?', 'Phẫu thuật ruột thừa tại Chợ Rẫy trả bao nhiêu?', '4 điều kiện hoàn tiền mộc đỏ là gì?'],
+            trangThaiThamDinh,
+            lyDoAnNutNop,
+            hanhDongGoiY: loaiDonFinal ? 'NOP_PHIEU_MUC_2' : (aiOut.hanhDongGoiY === 'TRA_CUU_MUC_1' ? 'TRA_CUU_MUC_1' : 'NONE'),
+            benhVienDeXuat,
+            tomTatChiPhi,
+            cauHoiGoiY: cauHoiGoiYFinal,
             phanLoai: { linhVuc: 'Bảo hiểm Y tế (BHYT)', loaiDon: loaiDonFinal, boPhanTroDen: 'Phòng Chế độ BHXH (CB02)' },
             phieuDeXuat: loaiDonFinal ? {
                 loaiThu: loaiDonFinal,
