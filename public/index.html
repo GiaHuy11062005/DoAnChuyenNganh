@@ -669,23 +669,6 @@
             arrowEl.innerText = isHidden ? '▼ Xem' : '▲ Thu gọn';
         }
 
-        async function loadCanBoVaLich() {
-            const [resCB, resLich] = await Promise.all([fetch('/api/can-bo'), fetch('/api/lich-tiep-dan')]);
-            danhSachCanBo = await resCB.json();
-            const lich = await resLich.json();
-
-            document.getElementById('listLichTiepDan').innerHTML = lich.map(l => `
-                <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                    <div class="font-bold text-amber-900">Ngày: ${new Date(l.ngay_tiep).toLocaleDateString('vi-VN')} — ${l.hinh_thuc}</div>
-                    <div class="text-slate-600 mt-0.5">Cán bộ tiếp: <strong>${l.ten_can_bo || l.ma_can_bo}</strong> (${l.chuc_vu || ''})</div>
-                    <div class="text-red-700 font-semibold mt-0.5">Số phiếu đã nhận: ${l.so_phieu_da_nhan}/${l.gioi_han_so_phieu}</div>
-                </div>
-            `).join('') || '<p class="text-slate-400">Chưa có lịch tiếp dân.</p>';
-
-            document.getElementById('lt_macb').innerHTML = danhSachCanBo.map(c => `<option value="${c.ma_can_bo}">${c.ten_can_bo} (${c.ma_can_bo})</option>`).join('');
-            return lich;
-        }
-
         // === NGƯỜI DÂN: GỬI ĐƠN ===
         document.getElementById('formGuiDonChinh').addEventListener('submit', async (e) => {
             e.preventDefault();
