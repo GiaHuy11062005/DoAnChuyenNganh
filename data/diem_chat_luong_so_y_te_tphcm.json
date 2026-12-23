@@ -1,0 +1,174 @@
+{
+  "nguon": "Sở Y tế TP. Hồ Chí Minh (medinet.gov.vn) — Kết quả kiểm tra, đánh giá chất lượng bệnh viện công bố công khai",
+  "ghi_chu": "Điểm kỳ 2024 (thang 1.000 theo QĐ 3652/QĐ-BYT) được quy đổi chuẩn sang thang 5.0 (diem_1000 / 200) song song với điểm kỳ 2023 (thang 5.0 Bộ 83 tiêu chí). Cơ sở chưa có trong bảng công bố để trống (không ước lượng ảo).",
+  "danh_sach": [
+    {
+      "keywords": ["benh vien binh dan"],
+      "diem_thang_5": 4.82,
+      "diem_thang_1000": 964.15,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 1,
+      "chung_nhan": "Top #1 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["nhan dan gia dinh"],
+      "diem_thang_5": 4.82,
+      "diem_thang_1000": 963.51,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 2,
+      "chung_nhan": "Top #2 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["tam anh"],
+      "diem_thang_5": 4.81,
+      "diem_thang_1000": 962.57,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 3,
+      "chung_nhan": "Top #3 TP.HCM • Dẫn đầu khối tư nhân"
+    },
+    {
+      "keywords": ["nhi dong thanh pho"],
+      "diem_thang_5": 4.78,
+      "diem_thang_1000": 956.12,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 4,
+      "chung_nhan": "Top #4 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["benh vien hung vuong"],
+      "diem_thang_5": 4.77,
+      "diem_thang_1000": 954.99,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 5,
+      "chung_nhan": "Top #5 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["nhi dong 1"],
+      "diem_thang_5": 4.74,
+      "diem_thang_1000": 947.16,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 6,
+      "chung_nhan": "Top #6 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["nhan dan 115"],
+      "diem_thang_5": 4.68,
+      "diem_thang_1000": 936.25,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 7,
+      "chung_nhan": "Top #7 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["thanh pho thu duc"],
+      "diem_thang_5": 4.64,
+      "diem_thang_1000": 928.34,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 8,
+      "chung_nhan": "Top #8 TP.HCM • Chứng nhận Vàng WSO"
+    },
+    {
+      "keywords": ["benh nhiet doi"],
+      "diem_thang_5": 4.54,
+      "diem_thang_1000": 907.30,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 9,
+      "chung_nhan": "Top #9 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["benh vien ung buou"],
+      "diem_thang_5": 4.53,
+      "diem_thang_1000": 906.82,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 10,
+      "chung_nhan": "Top #10 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["vinmec central park"],
+      "diem_thang_5": 4.53,
+      "diem_thang_1000": 906.52,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 11,
+      "chung_nhan": "Top #11 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["hoan my sai gon"],
+      "diem_thang_5": 4.51,
+      "diem_thang_1000": 902.84,
+      "nam_cong_bo": 2024,
+      "xep_hang_tphcm": 12,
+      "chung_nhan": "Top #12 TP.HCM (Sở Y tế 2024)"
+    },
+    {
+      "keywords": ["benh vien tu du"],
+      "diem_thang_5": 4.75,
+      "diem_thang_1000": null,
+      "nam_cong_bo": 2023,
+      "xep_hang_tphcm": null,
+      "chung_nhan": "Top 5 TP.HCM (2023) • Chuẩn RTAC"
+    },
+    {
+      "keywords": ["nhi dong 2"],
+      "diem_thang_5": 4.60,
+      "diem_thang_1000": null,
+      "nam_cong_bo": 2023,
+      "xep_hang_tphcm": null,
+      "chung_nhan": "Chuyên khoa Nhi tuyến cuối TP.HCM"
+    },
+    {
+      "keywords": ["quan binh thanh", "da khoa binh thanh"],
+      "diem_thang_5": 4.11,
+      "diem_thang_1000": null,
+      "nam_cong_bo": 2023,
+      "xep_hang_tphcm": null,
+      "chung_nhan": "Đạt chuẩn chất lượng khá (Sở Y tế)"
+    },
+    {
+      "keywords": ["benh vien cho ray"],
+      "diem_thang_5": null,
+      "diem_thang_1000": null,
+      "nam_cong_bo": null,
+      "xep_hang_tphcm": null,
+      "chung_nhan": "Tuyến cuối Hạng Đặc biệt (Bộ Y tế)"
+    },
+    {
+      "keywords": ["dai hoc y duoc"],
+      "diem_thang_5": null,
+      "diem_thang_1000": null,
+      "nam_cong_bo": null,
+      "xep_hang_tphcm": null,
+      "chung_nhan": "Bệnh viện ĐH tuyến cuối (Chuẩn JCI)"
+    },
+    {
+      "keywords": ["benh vien fv", "phap viet"],
+      "diem_thang_5": null,
+      "diem_thang_1000": null,
+      "nam_cong_bo": null,
+      "xep_hang_tphcm": null,
+      "chung_nhan": "Chuẩn quốc tế JCI"
+    },
+    {
+      "keywords": ["nguyen tri phuong"],
+      "diem_thang_5": null,
+      "diem_thang_1000": null,
+      "nam_cong_bo": null,
+      "xep_hang_tphcm": null,
+      "chung_nhan": "Đa khoa Hạng I • Chứng nhận Vàng WSO"
+    },
+    {
+      "keywords": ["le van thinh"],
+      "diem_thang_5": null,
+      "diem_thang_1000": null,
+      "nam_cong_bo": null,
+      "xep_hang_tphcm": null,
+      "chung_nhan": "Chất lượng khá >4.0 • Chứng nhận Vàng WSO"
+    },
+    {
+      "keywords": ["benh vien my duc", "da khoa my duc"],
+      "diem_thang_5": null,
+      "diem_thang_1000": null,
+      "nam_cong_bo": null,
+      "xep_hang_tphcm": null,
+      "chung_nhan": "Chuẩn quốc tế RTAC"
+    }
+  ]
+}

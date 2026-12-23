@@ -684,9 +684,194 @@ async function taiToanBoBenhVienOpenData(forceRefresh = false) {
     return pendingFetchPromise;
 }
 
+const GOOGLE_PLACES_CACHE_PATH = path.join(__dirname, 'data', 'google_places_rating_cache.json');
+const GOOGLE_PLACES_TTL_MS = 6 * 60 * 60 * 1000; // Làm mới đánh giá thật từ Google mỗi 6 giờ
+const SO_Y_TE_QUALITY_PATH = path.join(__dirname, 'data', 'diem_chat_luong_so_y_te_tphcm.json');
+
+let soYTeQualityData = { nguon: 'Sở Y tế TP.HCM (medinet.gov.vn)', danh_sach: [] };
+try {
+    if (fs.existsSync(SO_Y_TE_QUALITY_PATH)) {
+        const parsed = JSON.parse(fs.readFileSync(SO_Y_TE_QUALITY_PATH, 'utf8'));
+        if (parsed && Array.isArray(parsed.danh_sach)) soYTeQualityData = parsed;
+    }
+} catch {}
+
+// Tra cứu điểm chất lượng bệnh viện CHÍNH THỨC do Sở Y tế TP.HCM công bố (miễn phí 100%, không bịa số)
+function layDiemChatLuongSoYTe(bv = {}) {
+    const normName = normalizeText(bv.ten_benh_vien || '');
+    if (!normName || normName.includes('trung tam y te') || normName.includes('tram y te') || normName.includes('phong kham')) {
+        return {
+            diem_so_y_te: null,
+            diem_so_y_te_thang_1000: null,
+            nam_danh_gia_so_y_te: null,
+            xep_hang_so_y_te: null,
+            chung_nhan_chat_luong: null,
+            nguon_chat_luong_so_y_te: null
+        };
+    }
+
+    for (const row of soYTeQualityData.danh_sach) {
+        const matched = (row.keywords || []).some(k => normName.includes(k));
+        if (matched) {
+            return {
+                diem_so_y_te: (row.diem_thang_5 !== null && row.diem_thang_5 !== undefined && Number.isFinite(Number(row.diem_thang_5))) ? Number(Number(row.diem_thang_5).toFixed(2)) : null,
+                diem_so_y_te_thang_1000: (row.diem_thang_1000 !== null && row.diem_thang_1000 !== undefined && Number.isFinite(Number(row.diem_thang_1000))) ? Number(row.diem_thang_1000) : null,
+                nam_danh_gia_so_y_te: row.nam_cong_bo || null,
+                xep_hang_so_y_te: row.xep_hang_tphcm || null,
+                chung_nhan_chat_luong: row.chung_nhan || null,
+                nguon_chat_luong_so_y_te: soYTeQualityData.nguon || 'Sở Y tế TP.HCM (medinet.gov.vn)'
+            };
+        }
+    }
+    return {
+        diem_so_y_te: null,
+        diem_so_y_te_thang_1000: null,
+        nam_danh_gia_so_y_te: null,
+        xep_hang_so_y_te: null,
+        chung_nhan_chat_luong: null,
+        nguon_chat_luong_so_y_te: null
+    };
+}
+
+let googlePlacesRatingCache = {};
+try {
+    if (fs.existsSync(GOOGLE_PLACES_CACHE_PATH)) {
+        googlePlacesRatingCache = JSON.parse(fs.readFileSync(GOOGLE_PLACES_CACHE_PATH, 'utf8')) || {};
+    }
+} catch {
+    googlePlacesRatingCache = {};
+}
+
+function luuCacheGooglePlaces() {
+    try {
+        fs.writeFileSync(GOOGLE_PLACES_CACHE_PATH, JSON.stringify(googlePlacesRatingCache, null, 2), 'utf8');
+    } catch {}
+}
+
+function layKeyGooglePlaces(bv = {}) {
+    return `${normalizeText(bv.ten_benh_vien || '')}|${normalizeText(bv.khu_vuc || '')}`;
+}
+
+function layDanhGiaGoogleTuCache(bv = {}) {
+    const key = layKeyGooglePlaces(bv);
+    const hit = googlePlacesRatingCache[key];
+    if (hit && (Date.now() - Number(hit.ts || 0)) < GOOGLE_PLACES_TTL_MS) {
+        return {
+            diem_google_maps: Number.isFinite(Number(hit.rating)) ? Number(hit.rating) : null,
+            so_luot_danh_gia: Number.isFinite(Number(hit.reviews)) ? Number(hit.reviews) : null,
+            google_maps_uri: hit.googleMapsUri || null,
+            nguon_danh_gia: hit.rating ? 'GOOGLE_PLACES_LIVE' : null
+        };
+    }
+    return {
+        diem_google_maps: null,
+        so_luot_danh_gia: null,
+        google_maps_uri: null,
+        nguon_danh_gia: null
+    };
+}
+
+// Gọi Google Places API (New) chính thức để lấy đánh giá sao & số lượt đánh giá THẬT theo thời gian thực
+async function layDanhGiaGoogleMapsThucTe(bv = {}) {
+    const apiKey = (process.env.GOOGLE_MAPS_API_KEY || '').trim();
+    if (!apiKey) return layDanhGiaGoogleTuCache(bv);
+
+    const key = layKeyGooglePlaces(bv);
+    const cached = googlePlacesRatingCache[key];
+    if (cached && (Date.now() - Number(cached.ts || 0)) < GOOGLE_PLACES_TTL_MS) {
+        return {
+            diem_google_maps: Number.isFinite(Number(cached.rating)) ? Number(cached.rating) : null,
+            so_luot_danh_gia: Number.isFinite(Number(cached.reviews)) ? Number(cached.reviews) : null,
+            google_maps_uri: cached.googleMapsUri || null,
+            nguon_danh_gia: cached.rating ? 'GOOGLE_PLACES_LIVE' : null
+        };
+    }
+
+    const queryText = [bv.ten_benh_vien, bv.khu_vuc || 'TP. Hồ Chí Minh', 'Việt Nam'].filter(Boolean).join(', ');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+        const resp = await fetch('https://places.googleapis.com/v1/places:searchText', {
+            method: 'POST',
+            signal: controller.signal,
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Goog-Api-Key': apiKey,
+                'X-Goog-FieldMask': 'places.displayName,places.rating,places.userRatingCount,places.googleMapsUri'
+            },
+            body: JSON.stringify({
+                textQuery: queryText,
+                languageCode: 'vi',
+                regionCode: 'VN',
+                maxResultCount: 1
+            })
+        });
+        if (!resp.ok) return layDanhGiaGoogleTuCache(bv);
+        const data = await resp.json();
+        const place = Array.isArray(data?.places) ? data.places[0] : null;
+        const rating = Number.isFinite(Number(place?.rating)) ? Number(Number(place.rating).toFixed(1)) : null;
+        const reviews = Number.isFinite(Number(place?.userRatingCount)) ? Number(place.userRatingCount) : null;
+        const googleMapsUri = place?.googleMapsUri || null;
+
+        googlePlacesRatingCache[key] = {
+            rating,
+            reviews,
+            googleMapsUri,
+            ts: Date.now()
+        };
+        luuCacheGooglePlaces();
+
+        return {
+            diem_google_maps: rating,
+            so_luot_danh_gia: reviews,
+            google_maps_uri: googleMapsUri,
+            nguon_danh_gia: rating ? 'GOOGLE_PLACES_LIVE' : null
+        };
+    } catch {
+        return layDanhGiaGoogleTuCache(bv);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+// Lấy song song đánh giá Google Maps THẬT cho top cơ sở ứng viên (chỉ chạy khi có GOOGLE_MAPS_API_KEY)
+async function boSungDanhGiaGoogleMapsRealtime(hospitals = [], maxFetch = 12) {
+    const apiKey = (process.env.GOOGLE_MAPS_API_KEY || '').trim();
+    const list = Array.isArray(hospitals) ? hospitals : [];
+    if (!apiKey || list.length === 0) {
+        return {
+            googleRatingsEnabled: false,
+            hospitals: list.map(bv => ({ ...bv, ...layDanhGiaGoogleTuCache(bv) }))
+        };
+    }
+
+    const targets = list.slice(0, maxFetch);
+    const concurrency = 4;
+    const resultsMap = new Map();
+    for (let i = 0; i < targets.length; i += concurrency) {
+        const batch = targets.slice(i, i + concurrency);
+        const batchRes = await Promise.all(batch.map(async (bv) => ({
+            key: layKeyGooglePlaces(bv),
+            info: await layDanhGiaGoogleMapsThucTe(bv)
+        })));
+        for (const r of batchRes) resultsMap.set(r.key, r.info);
+    }
+
+    return {
+        googleRatingsEnabled: true,
+        hospitals: list.map(bv => {
+            const key = layKeyGooglePlaces(bv);
+            const live = resultsMap.get(key) || layDanhGiaGoogleTuCache(bv);
+            return { ...bv, ...live };
+        })
+    };
+}
+
 function ganTrangThaiHoatDongChoDanhSach(hospitals, now = new Date()) {
     return (hospitals || []).map(bv => ({
         ...bv,
+        ...layDiemChatLuongSoYTe(bv),
+        ...layDanhGiaGoogleTuCache(bv),
         trang_thai_hoat_dong: tinhTrangThaiHoatDongVN(bv, now)
     }));
 }
@@ -699,6 +884,9 @@ module.exports = {
     taiToanBoBenhVienOpenData,
     tinhTrangThaiHoatDongVN,
     ganTrangThaiHoatDongChoDanhSach,
+    layDiemChatLuongSoYTe,
+    layDanhGiaGoogleMapsThucTe,
+    boSungDanhGiaGoogleMapsRealtime,
     layThoiGianVietNam,
     chuanHoaQuanTuDiaChi,
     chuanHoaTenCoSoYTe,

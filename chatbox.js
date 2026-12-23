@@ -67,8 +67,14 @@ function phatHienQuanTrongTinNhan(textNorm) {
 function taoGoogleMapsDirectionsUrl(bv, userLocation = null) {
     const hasOrigin = userLocation && Number.isFinite(Number(userLocation.lat)) && Number.isFinite(Number(userLocation.lon));
     const originPart = hasOrigin ? `&origin=${Number(userLocation.lat)},${Number(userLocation.lon)}` : '';
+    if (bv.google_maps_uri && String(bv.google_maps_uri).startsWith('http')) {
+        return bv.google_maps_uri;
+    }
+
     const tenSach = String(bv.ten_benh_vien || bv.tenBenhVien || '')
-        .replace(/\(\s*(?:đúng tuyến|trái tuyến|tuyến\s+[^)]*|quận\s*(?:2|9|thủ\s*đức)\s*cũ)\s*\)/gi, '')
+        .replace(/\(\s*(?:đúng tuyến|trái tuyến|tuyến\s+[^)]*|quận\s*(?:2|9|thủ\s*đức)\s*cũ|trực thuộc[^)]*)\s*\)/gi, '')
+        .replace(/\s*[-–]\s*(?:chi nhánh|thuộc)\s+(?:công ty|cty)[^,;]*/gi, '')
+        .replace(/^(?:công ty\s+(?:tnhh|cổ phần|cp)\s+)/i, '')
         .replace(/\s+/g, ' ')
         .trim();
     const khuVuc = String(bv.khu_vuc || bv.khuVuc || '').trim();
@@ -96,10 +102,9 @@ function taoGoogleMapsDirectionsUrl(bv, userLocation = null) {
             .trim();
     }
 
+    // Luôn mở thẳng trang Place của Google Maps (/maps/search/) để hiển thị ảnh bệnh viện, sao đánh giá & nhận xét
     const destination = encodeURIComponent(placeQuery || 'Bệnh viện TP. Hồ Chí Minh');
-    return hasOrigin
-        ? `https://www.google.com/maps/dir/?api=1${originPart}&destination=${destination}&travelmode=driving`
-        : `https://www.google.com/maps/search/?api=1&query=${destination}`;
+    return `https://www.google.com/maps/search/?api=1&query=${destination}`;
 }
 
 function gopDanhSachBenhVienChat(dbBV = [], openDataBV = []) {
@@ -244,77 +249,294 @@ async function callGeminiJSON({ systemInstruction, contents, temperature = 0.2 }
 }
 
 // ==========================================
-// 2. PHÂN LOẠI 6 NHÓM QUYỀN LỢI BHYT (MỤC 2)
+// 2. PHÂN LOẠI 4 NHÓM QUYỀN LỢI BHYT (HYBRID: GEMINI AI + WEIGHTED SCORING)
 // ==========================================
+const CAU_HINH_6_NHOM_PHAN_LOAI = [
+    {
+        index: 0,
+        maLuat: 'LUAT_31',
+        lyDoMacDinh: 'Nội dung liên quan đến đề nghị thanh toán trực tiếp / hoàn tiền BHYT theo Điều 31 Luật BHYT (40/VBHN-VPQH) & Thông tư 22/2024/TT-BYT.',
+        giayTo: ['Hóa đơn tài chính / biên lai có mộc đỏ', 'Giấy ra viện đóng mộc đỏ', 'Giấy xác nhận bệnh viện hết thuốc/vật tư (nếu mua ngoài theo TT 22/2024)', 'Bản chụp CCCD / Thẻ BHYT'],
+        rules: [
+            { kw: 'thanh toan truc tiep', w: 4.5 }, { kw: 'hoan tien', w: 4.2 }, { kw: 'thong tu 22', w: 4.2 },
+            { kw: 'tu mua thuoc', w: 4.0 }, { kw: 'mua thuoc ngoai', w: 4.0 }, { kw: 'benh vien het thuoc', w: 4.0 },
+            { kw: 'het thuoc', w: 3.5 }, { kw: 'mua ngoai', w: 3.2 }, { kw: 'moc do', w: 3.0 },
+            { kw: 'chua kip xuat trinh', w: 3.5 }, { kw: 'mat y thuc', w: 3.5 }, { kw: 'chua ky hop dong', w: 3.8 },
+            { kw: 'loi the', w: 2.8 }, { kw: 'tam khoa', w: 2.8 }, { kw: 'hoa don', w: 2.2 },
+            { kw: 'bien lai', w: 1.8 }, { kw: 'tu tra tien', w: 2.2 }, { kw: 'hoan tra', w: 3.2 },
+            { kw: 'cap cuu', w: 1.8 }
+        ]
+    },
+    {
+        index: 1,
+        maLuat: 'LUAT_21',
+        lyDoMacDinh: 'Nội dung liên quan đến đối chiếu phạm vi & mức trần chi trả BHYT đối với phẫu thuật, dịch vụ kỹ thuật cao hoặc vật tư y tế tiêu hao.',
+        giayTo: ['Bảng kê chi tiết chi phí phẫu thuật & vật tư y tế (Mẫu 01/BV, 02/BV)', 'Giấy ra viện có mộc đỏ', 'Hóa đơn phần vật tư y tế / dịch vụ kỹ thuật', 'Giấy chuyển tuyến (nếu có)'],
+        rules: [
+            { kw: 'vat tu y te', w: 4.2 }, { kw: 'vat tu tieu hao', w: 4.2 }, { kw: 'ky thuat cao', w: 3.8 },
+            { kw: 'phau thuat', w: 3.5 }, { kw: 'thay khop', w: 3.8 }, { kw: 'dat stent', w: 3.8 },
+            { kw: 'stent', w: 3.5 }, { kw: 'nep vit', w: 3.5 }, { kw: 'nep oc', w: 3.5 },
+            { kw: 'thuy tinh the', w: 3.5 }, { kw: 'ca mo', w: 3.2 }, { kw: 'vat tu', w: 3.0 },
+            { kw: 'tieu hao', w: 2.8 }, { kw: 'tham dinh', w: 2.6 }, { kw: 'mo day chang', w: 3.2 },
+            { kw: 'mo tim', w: 3.2 }, { kw: 'mo mat', w: 2.6 }, { kw: 'mo ', w: 2.0 }
+        ]
+    },
+    {
+        index: 2,
+        maLuat: 'LUAT_22_TRAI_TUYEN',
+        lyDoMacDinh: 'Nội dung liên quan đến xác nhận miễn cùng chi trả 5 năm liên tục hoặc quyền lợi bệnh hiếm / bệnh hiểm nghèo lên thẳng tuyến trên.',
+        giayTo: ['Các biên lai cùng chi trả BHYT trong năm (>6 tháng lương cơ sở)', 'Giấy xác nhận chẩn đoán bệnh hiểm nghèo / bệnh hiếm', 'Ảnh thẻ BHYT / VssID thể hiện đủ 5 năm liên tục', 'Giấy ra viện gần nhất'],
+        rules: [
+            { kw: '5 nam lien tuc', w: 4.5 }, { kw: 'nam nam lien tuc', w: 4.5 }, { kw: 'mien cung chi tra', w: 4.5 },
+            { kw: '6 thang luong', w: 4.2 }, { kw: 'benh hiem ngheo', w: 4.2 }, { kw: 'benh hiem', w: 4.0 },
+            { kw: 'len thang tuyen tren', w: 3.8 }, { kw: '5 nam', w: 3.5 }, { kw: 'lien tuc', w: 2.8 },
+            { kw: 'hiem ngheo', w: 3.5 }, { kw: 'ung thu', w: 3.2 }, { kw: 'chay than', w: 3.0 },
+            { kw: 'hoa tri', w: 2.8 }, { kw: 'xa tri', w: 2.8 }, { kw: 'cung chi tra', w: 2.5 },
+            { kw: 'len thang', w: 2.4 }
+        ]
+    },
+    {
+        index: 3,
+        maLuat: 'LUAT_19_26',
+        lyDoMacDinh: 'Nội dung liên quan đến gia hạn thẻ hết hạn, đổi nơi đăng ký KCB ban đầu (15 ngày đầu mỗi quý) hoặc điều chỉnh thông tin thẻ BHYT theo Điều 16, 19, 26 Luật BHYT (40/VBHN-VPQH).',
+        giayTo: ['Ảnh chụp CCCD (2 mặt) hoặc giấy khai sinh', 'Tờ khai điều chỉnh thông tin / đổi nơi ĐK KCB (Mẫu TK1-TS)', 'Biên lai đóng gia hạn BHYT (nếu gia hạn thẻ)'],
+        rules: [
+            { kw: 'gia han the', w: 4.5 }, { kw: 'doi noi dang ky', w: 4.5 }, { kw: 'doi noi kham', w: 4.2 },
+            { kw: 'cap lai the', w: 4.2 }, { kw: 'sai thong tin', w: 4.0 }, { kw: 'chuyen doi thong tin', w: 4.2 },
+            { kw: 'gia han', w: 3.6 }, { kw: 'het han', w: 3.4 }, { kw: 'doi noi', w: 3.2 },
+            { kw: 'noi dang ky', w: 2.8 }, { kw: 'sua thong tin', w: 3.5 }, { kw: 'sai ten', w: 3.5 },
+            { kw: 'sai ngay sinh', w: 3.5 }, { kw: 'tich hop', w: 2.6 }, { kw: 'vneid', w: 2.0 },
+            { kw: 'mat the', w: 3.2 }, { kw: 'the bhyt', w: 1.4 }
+        ]
+    }
+];
+
+function kiemTraCanhBaoLoaiTruHoanTien(textNorm) {
+    if (
+        (textNorm.includes('tu y') || textNorm.includes('kham dich vu') || textNorm.includes('theo yeu cau') ||
+            textNorm.includes('quen mang') || textNorm.includes('quen the') || textNorm.includes('khong xuat trinh')) &&
+        !textNorm.includes('cap cuu') && !textNorm.includes('mat y thuc') &&
+        !textNorm.includes('het thuoc') && !textNorm.includes('loi the') && !textNorm.includes('chua ky hop dong')
+    ) {
+        return 'Lưu ý quan trọng: Không áp dụng hoàn tiền BHYT cho trường hợp tự ý khám dịch vụ hoặc tự ý/quên không xuất trình CCCD/VNeID (trừ 4 điều kiện luật định như cấp cứu mất ý thức, hết thuốc TT 22/2024, lỗi thẻ...).';
+    }
+    return null;
+}
+
+// Weighted Scoring Classifier (thay thế if/else if cứng — hỗ trợ chấm điểm cả 6 nhóm, độ tin cậy & nhóm dự phòng)
 function phanLoai6NhomAI(prompt) {
-    const t = normalizeText(prompt);
-    let index = 0;
-    let maLuat = 'LUAT_22';
-    let lyDo = '';
-    let giayTo = [];
-    let canhBaoHoanTien = null;
+    const raw = String(prompt || '').trim();
+    const t = normalizeText(raw);
+    const canhBaoHoanTien = kiemTraCanhBaoLoaiTruHoanTien(t);
 
-    if (
-        (t.includes('tu y') || t.includes('kham dich vu') || t.includes('theo yeu cau') || t.includes('quen mang') || t.includes('khong xuat trinh')) &&
-        !t.includes('cap cuu') && !t.includes('mat y thuc') && !t.includes('het thuoc') && !t.includes('loi the')
-    ) {
-        canhBaoHoanTien = 'Lưu ý quan trọng: Không áp dụng thanh toán trực tiếp (hoàn tiền BHYT) đối với trường hợp tự ý khám dịch vụ hoặc tự ý không xuất trình CCCD/VNeID dù có đầy đủ hóa đơn mộc đỏ.';
+    if (!t || t.length < 3 || kiemTraNgoaiPhamVi(t)) {
+        return {
+            laNgoaiPhamVi: true,
+            nhomIndex: -1,
+            nhomQuyenLoi: null,
+            doTinCay: 0,
+            nhomDuPhong: null,
+            maLuat: null,
+            lyDo: 'Nội dung bạn nhập chưa liên quan đến quyền lợi BHYT, khám chữa bệnh hoặc đơn thư y tế. Vui lòng mô tả rõ vướng mắc về BHYT để hệ thống phân loại chính xác.',
+            giayTo: [],
+            canhBaoHoanTien: null,
+            diem6Nhom: []
+        };
     }
 
-    if (
-        t.includes('hoan tien') || t.includes('thanh toan truc tiep') || t.includes('moc do') ||
-        t.includes('tu mua thuoc') || t.includes('mua ngoai') || t.includes('het thuoc') ||
-        t.includes('thong tu 22') || t.includes('mat y thuc') || t.includes('chua kip xuat trinh') ||
-        t.includes('chua ky hop dong') || t.includes('loi the') || t.includes('tam khoa') || t.includes('hoa don')
-    ) {
-        index = 1;
-        maLuat = 'LUAT_28';
-        lyDo = 'Phát hiện nhu cầu thanh toán trực tiếp / hoàn tiền chi phí KCB hoặc tự mua thuốc/vật tư ngoài có hóa đơn mộc đỏ (4 điều kiện luật định & Thông tư 22/2024/TT-BYT).';
-        giayTo = ['Giấy ra viện đóng mộc đỏ', 'Hóa đơn tài chính gốc', 'Xác nhận hết thuốc của bệnh viện (nếu mua ngoài theo TT 22/2024)', 'Bản sao CCCD / Thẻ BHYT'];
-    } else if (
-        t.includes('phau thuat') || t.includes('mo ') || t.startsWith('mo ') || t.includes('ca mo') ||
-        t.includes('vat tu') || t.includes('tieu hao') || t.includes('ky thuat cao') ||
-        t.includes('stent') || t.includes('thay khop') || t.includes('tham dinh')
-    ) {
-        index = 2;
-        maLuat = 'LUAT_21';
-        lyDo = 'Phát hiện vướng mắc về phạm vi chi trả Phẫu thuật, dịch vụ kỹ thuật cao hoặc vật tư y tế tiêu hao theo Điều 21 Luật BHYT.';
-        giayTo = ['Bảng kê chi phí KCB (mẫu 01/BV hoặc 02/BV)', 'Tóm tắt hồ sơ bệnh án / Phiếu phẫu thuật', 'Bản sao thẻ BHYT & CCCD'];
-    } else if (
-        t.includes('5 nam') || t.includes('nam nam') || t.includes('lien tuc') ||
-        t.includes('hiem ngheo') || t.includes('ung thu') || t.includes('benh hiem') ||
-        t.includes('chay than') || t.includes('6 thang luong') || t.includes('mien cung chi tra') || t.includes('len thang')
-    ) {
-        index = 3;
-        maLuat = 'LUAT_22_TRAI_TUYEN';
-        lyDo = 'Phát hiện yêu cầu xác nhận miễn cùng chi trả 5 năm liên tục hoặc quyền lợi bệnh hiếm/hiểm nghèo lên thẳng tuyến trên theo Điều 22.';
-        giayTo = ['Biên lai cùng chi trả trong năm (>6 tháng lương cơ sở)', 'Hồ sơ chẩn đoán bệnh hiếm/hiểm nghèo', 'Ảnh thẻ BHYT / VssID đủ 5 năm liên tục'];
-    } else if (
-        t.includes('gia han') || t.includes('het han') || t.includes('chuyen doi') ||
-        t.includes('doi noi') || t.includes('noi dang ky') || t.includes('sai thong tin') ||
-        t.includes('cap lai the') || t.includes('tich hop') || t.includes('vneid') || t.includes('the bhyt')
-    ) {
-        index = 5;
-        maLuat = 'LUAT_28';
-        lyDo = 'Phát hiện yêu cầu gia hạn thẻ, đổi nơi đăng ký KCB ban đầu hoặc điều chỉnh thông tin thẻ BHYT.';
-        giayTo = ['Tờ khai Mẫu TK1-TS', 'Bản sao CCCD gắn chip / Giấy tờ chứng minh thay đổi'];
-    } else if (
-        t.includes('chat luong') || t.includes('thai do') || t.includes('phuc vu') ||
-        t.includes('cho lau') || t.includes('kien nghi') || t.includes('phan anh') ||
-        t.includes('bac si') || t.includes('co so vat chat') || t.includes('quy trinh')
-    ) {
-        index = 4;
-        maLuat = 'LUAT_21';
-        lyDo = 'Phát hiện nội dung kiến nghị, phản ánh về chất lượng dịch vụ, quy trình tiếp đón hoặc thái độ phục vụ KCB BHYT.';
-        giayTo = ['Thông tin cơ sở y tế, thời gian khám', 'Ảnh chụp phiếu khám / bằng chứng liên quan (nếu có)'];
-    } else {
-        index = 0;
-        maLuat = t.includes('cap cuu') || t.includes('tu choi') ? 'LUAT_28' : (t.includes('trai tuyen') ? 'LUAT_22_TRAI_TUYEN' : 'LUAT_22');
-        lyDo = 'Phát hiện vướng mắc về tỷ lệ mức hưởng %, tính sai đúng/trái tuyến hoặc bị từ chối thanh toán BHYT.';
-        giayTo = ['Giấy chuyển tuyến (nếu có)', 'Giấy ra viện / Bảng kê chi phí có mộc đỏ', 'Bản sao CCCD / Thẻ BHYT'];
+    const scored = CAU_HINH_6_NHOM_PHAN_LOAI.map(cfg => {
+        let score = 0;
+        const matchedKeywords = [];
+        for (const r of cfg.rules) {
+            const matched = r.kw.endsWith(' ')
+                ? (t.includes(r.kw) || t.startsWith(r.kw))
+                : t.includes(r.kw);
+            if (matched) {
+                score += r.w;
+                matchedKeywords.push(r.kw.trim());
+            }
+        }
+        return { ...cfg, score: Number(score.toFixed(2)), matchedKeywords };
+    }).sort((a, b) => b.score - a.score);
+
+    const top1 = scored[0];
+    const top2 = scored[1];
+
+    // Không khớp tín hiệu cụ thể nào dù có nhắc từ khóa chung (VD: "bhyt") -> độ tin cậy thấp, đề nghị mô tả thêm
+    if (top1.score <= 0) {
+        return {
+            laNgoaiPhamVi: false,
+            nhomIndex: 0,
+            nhomQuyenLoi: NHOM_QUYEN_LOI_CHUAN[0],
+            doTinCay: 52,
+            nhomDuPhong: {
+                nhomIndex: 3,
+                nhomQuyenLoi: NHOM_QUYEN_LOI_CHUAN[3],
+                doTinCay: 45
+            },
+            maLuat: 'LUAT_28',
+            lyDo: 'Câu mô tả còn khá chung chung nên hệ thống tạm gợi ý Nhóm 1 (Thanh toán trực tiếp / Hoàn tiền). Bạn hãy ghi rõ thêm (hoàn tiền, phẫu thuật/vật tư, 5 năm liên tục hay gia hạn/đổi thẻ) để phân loại chính xác hơn.',
+            giayTo: CAU_HINH_6_NHOM_PHAN_LOAI[0].giayTo,
+            canhBaoHoanTien,
+            diem6Nhom: scored.map(s => ({ nhomIndex: s.index, score: s.score }))
+        };
     }
 
-    return { nhomIndex: index, nhomQuyenLoi: NHOM_QUYEN_LOI_CHUAN[index], maLuat, lyDo, giayTo, canhBaoHoanTien };
+    // Tính độ tin cậy từ điểm top1 & khoảng cách với top2
+    const margin = top1.score - (top2?.score || 0);
+    let doTinCay = Math.round(58 + Math.min(26, top1.score * 4.2) + Math.min(12, margin * 2.5));
+    doTinCay = Math.max(55, Math.min(93, doTinCay));
+
+    let nhomDuPhong = null;
+    if (top2 && top2.score > 0 && (top2.score >= top1.score * 0.45 || doTinCay < 78)) {
+        const altConf = Math.max(35, Math.min(doTinCay - 6, Math.round((top2.score / Math.max(top1.score, 1)) * doTinCay)));
+        nhomDuPhong = {
+            nhomIndex: top2.index,
+            nhomQuyenLoi: NHOM_QUYEN_LOI_CHUAN[top2.index],
+            doTinCay: altConf
+        };
+    }
+
+    const maLuat = top1.maLuat;
+
+    return {
+        laNgoaiPhamVi: false,
+        nhomIndex: top1.index,
+        nhomQuyenLoi: NHOM_QUYEN_LOI_CHUAN[top1.index],
+        doTinCay,
+        nhomDuPhong,
+        maLuat,
+        lyDo: top1.lyDoMacDinh,
+        giayTo: top1.giayTo,
+        canhBaoHoanTien,
+        diem6Nhom: scored.map(s => ({ nhomIndex: s.index, score: s.score }))
+    };
+}
+
+// Bộ phân loại Hybrid: Gọi Gemini AI thật (hiểu ngữ cảnh + đa ý + chặn ngoài phạm vi) -> fallback Weighted Scoring
+async function phanLoai6NhomHybrid(prompt, hoSo = null) {
+    const raw = String(prompt || '').trim();
+    const t = normalizeText(raw);
+    const localRes = phanLoai6NhomAI(raw);
+
+    if (!raw || raw.length < 3) {
+        return { ...localRes, engine: 'WEIGHTED_FALLBACK', model: 'weighted-scoring-v2' };
+    }
+
+    const keys = getGeminiKeys();
+    if (keys.length === 0) {
+        return { ...localRes, engine: 'WEIGHTED_FALLBACK', model: 'weighted-scoring-v2' };
+    }
+
+    const hoSoText = hoSo
+        ? `Thẻ BHYT người gửi: mức hưởng ${hoSo.muc_huong_co_ban || 80}%, nơi ĐK ban đầu "${hoSo.noi_dang_ky_kcb || 'Chưa rõ'}", đủ 5 năm liên tục: ${hoSo.du_5_nam_lien_tuc ? 'Có' : 'Chưa'}.`
+        : 'Chưa có thông tin thẻ BHYT cụ thể.';
+
+    const aiPrompt = `Bạn là chuyên gia phân loại đơn thư Hành chính công về Bảo hiểm Y tế (BHYT) Việt Nam.
+${hoSoText}
+
+Người dân nhập nội dung: "${raw}"
+
+4 NHÓM ĐƠN THƯ BHYT CHUẨN:
+1. Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền theo 4 điều kiện luật định: cấp cứu mất ý thức, tự mua thuốc/vật tư ngoài TT 22/2024 do BV hết hàng, lỗi thẻ, cơ sở chưa ký HĐ BHYT)
+2. Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế (đối chiếu mức chi trả BHYT ca mổ, kỹ thuật cao, stent, thay khớp, vật tư tiêu hao theo bảng kê người dân nộp)
+3. Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục (miễn cùng chi trả >6 tháng lương cơ sở, bệnh hiếm/hiểm nghèo lên thẳng tuyến trên)
+4. Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT (gia hạn thẻ hết hạn, đổi nơi ĐK KCB ban đầu, sửa sai thông tin thẻ, tích hợp VNeID)
+
+QUY TẮC BẮT BUỘC:
+- Nếu nội dung KHÔNG liên quan đến 4 nhóm thủ tục BHYT trên (VD: ăn uống, giải trí, thời tiết, game, chuỗi vô nghĩa...) -> đặt "laNgoaiPhamVi": true, "nhomChinh": null, "doTinCay": 0.
+- Nếu câu có nhiều ý chồng chéo (VD: vừa nhắc ca mổ/vật tư vừa nhắc hoàn tiền thuốc ngoài hoặc 5 năm liên tục) -> chọn "nhomChinh" (1..4) theo mục đích chính người dân muốn giải quyết, và điền "nhomDuPhong" (1..4) là nhóm liên quan thứ 2!
+- Nếu người dân nhắc tự ý khám dịch vụ hoặc quên mang CCCD/thẻ (không phải cấp cứu mất ý thức) mà đòi hoàn tiền -> điền "canhBaoHoanTien" nhắc rõ quy định không hoàn tiền.
+
+Trả về DUY NHẤT 1 JSON hợp lệ:
+{
+  "laNgoaiPhamVi": false,
+  "nhomChinh": 1,
+  "doTinCay": 90,
+  "nhomDuPhong": null,
+  "doTinCayDuPhong": null,
+  "maDieuLuat": "LUAT_21 | LUAT_22 | LUAT_22_TRAI_TUYEN | LUAT_23 | LUAT_28",
+  "lyDoPhanLoai": "1-2 câu ngắn gọn, dễ hiểu bằng tiếng Việt giải thích vì sao xếp vào nhóm này",
+  "canhBaoHoanTien": null,
+  "tieuDeDeXuat": "Tiêu đề đơn ngắn gọn phù hợp tình huống",
+  "giayToCanChuanBi": ["Giấy tờ 1", "Giấy tờ 2", "Giấy tờ 3"]
+}`;
+
+    const gem = await callGeminiJSON({
+        contents: [{ role: 'user', parts: [{ text: aiPrompt }] }],
+        temperature: 0.1
+    });
+
+    if (!gem.ok || !gem.data) {
+        return { ...localRes, engine: 'WEIGHTED_FALLBACK', model: 'weighted-scoring-v2' };
+    }
+
+    const d = gem.data;
+    if (d.laNgoaiPhamVi === true) {
+        return {
+            laNgoaiPhamVi: true,
+            nhomIndex: -1,
+            nhomQuyenLoi: null,
+            doTinCay: 0,
+            nhomDuPhong: null,
+            maLuat: null,
+            lyDo: String(d.lyDoPhanLoai || 'Nội dung bạn nhập không thuộc phạm vi quyền lợi BHYT hoặc đơn thư y tế. Vui lòng nhập vướng mắc liên quan đến BHYT.'),
+            giayTo: [],
+            canhBaoHoanTien: null,
+            tieuDeDeXuat: '',
+            engine: 'GEMINI_AI',
+            model: gem.model
+        };
+    }
+
+    const numMain = Number(d.nhomChinh);
+    const nhomIndex = (Number.isInteger(numMain) && numMain >= 1 && numMain <= NHOM_QUYEN_LOI_CHUAN.length)
+        ? (numMain - 1)
+        : (localRes.nhomIndex >= 0 ? localRes.nhomIndex : 0);
+
+    const cfgMain = CAU_HINH_6_NHOM_PHAN_LOAI[nhomIndex];
+    const confRaw = Number(d.doTinCay);
+    const doTinCay = Number.isFinite(confRaw) ? Math.max(40, Math.min(99, Math.round(confRaw))) : (localRes.doTinCay || 85);
+
+    const numAlt = Number(d.nhomDuPhong);
+    let nhomDuPhong = null;
+    if (Number.isInteger(numAlt) && numAlt >= 1 && numAlt <= NHOM_QUYEN_LOI_CHUAN.length && (numAlt - 1) !== nhomIndex) {
+        const altConfRaw = Number(d.doTinCayDuPhong);
+        const altConf = Number.isFinite(altConfRaw)
+            ? Math.max(20, Math.min(doTinCay - 5, Math.round(altConfRaw)))
+            : Math.max(30, Math.min(doTinCay - 12, 65));
+        nhomDuPhong = {
+            nhomIndex: numAlt - 1,
+            nhomQuyenLoi: NHOM_QUYEN_LOI_CHUAN[numAlt - 1],
+            doTinCay: altConf
+        };
+    } else if (localRes.nhomDuPhong && localRes.nhomDuPhong.nhomIndex !== nhomIndex && doTinCay < 82) {
+        nhomDuPhong = localRes.nhomDuPhong;
+    }
+
+    const validLaws = ['LUAT_19_26', 'LUAT_21', 'LUAT_22', 'LUAT_22_TRAI_TUYEN', 'LUAT_23', 'LUAT_28', 'LUAT_31'];
+    const maLuat = validLaws.includes(String(d.maDieuLuat || '').trim()) ? String(d.maDieuLuat).trim() : cfgMain.maLuat;
+    const giayTo = Array.isArray(d.giayToCanChuanBi) && d.giayToCanChuanBi.length > 0
+        ? d.giayToCanChuanBi.map(x => String(x || '').trim()).filter(Boolean).slice(0, 5)
+        : cfgMain.giayTo;
+    const canhBaoHoanTien = (d.canhBaoHoanTien && String(d.canhBaoHoanTien).trim() && String(d.canhBaoHoanTien).toLowerCase() !== 'null')
+        ? String(d.canhBaoHoanTien).trim()
+        : kiemTraCanhBaoLoaiTruHoanTien(t);
+
+    return {
+        laNgoaiPhamVi: false,
+        nhomIndex,
+        nhomQuyenLoi: NHOM_QUYEN_LOI_CHUAN[nhomIndex],
+        doTinCay,
+        nhomDuPhong,
+        maLuat,
+        lyDo: String(d.lyDoPhanLoai || cfgMain.lyDoMacDinh).trim(),
+        giayTo,
+        canhBaoHoanTien,
+        tieuDeDeXuat: String(d.tieuDeDeXuat || '').trim(),
+        engine: 'GEMINI_AI',
+        model: gem.model
+    };
 }
 
 // ==========================================
@@ -390,7 +612,7 @@ QUY TẮC TRẢ LỜI BẮT BUỘC:
    - Bạn PHẢI đánh giá "trangThaiThamDinh" theo đúng 3 trạng thái:
      a) "KHONG_DU_DIEU_KIEN": Khi người dùng nêu trường hợp KHÔNG được BHYT hoàn tiền/chi trả (VD: đi khám thường nhưng quên mang CCCD/VNeID, tự ý khám dịch vụ, thẩm mỹ, khám tổng quát định kỳ không bệnh lý). -> Trả lời rõ là KHÔNG đủ điều kiện hoàn tiền, nhắc mẹo dùng app VNeID/VssID cho lần sau, ĐẶT "loaiPhieuGoiY": null và "choPhepNopPhieu": false!
      b) "CHUA_DU_THONG_TIN": Khi người dùng hỏi chung chung (VD: "muốn hoàn tiền tiền thuốc thì làm sao", "quên mang CCCD có gửi đơn được không", "bệnh viện không trả BHYT") mà CHƯA rõ có thuộc 1 trong 4 điều kiện hợp lệ không (cấp cứu mất ý thức, bệnh viện hết thuốc theo Thông tư 22/2024, lỗi thẻ, cơ sở chưa ký HĐ). -> Nêu ngắn gọn thông tư/điều luật liên quan VÀ ĐẶT 1-2 CÂU HỎI NGẮN để xác minh tình huống thực tế của họ. ĐẶT "loaiPhieuGoiY": null và "choPhepNopPhieu": false! Gợi ý 2-3 nút trả lời ngắn trong "cauHoiGoiY" để người dùng bấm xác nhận tình huống.
-     c) "DU_DIEU_KIEN_NOP_PHIEU": CHỈ đặt trạng thái này + "choPhepNopPhieu": true khi người dùng đã xác nhận RÕ tình huống hợp lệ để nộp đơn (VD: nhập viện cấp cứu mất ý thức chưa kịp trình thẻ, bệnh viện hết thuốc buộc mua ngoài có xác nhận theo TT 22/2024, lỗi thẻ không do lỗi người dân, bị tính sai tỷ lệ tuyến, cần thẩm định phẫu thuật, xác nhận 5 năm liên tục, phản ánh thái độ phục vụ, gia hạn/đổi thẻ). Khi đó "loaiPhieuGoiY" PHẢI là TÊN ĐẦY ĐỦ CHÍNH XÁC của 1 trong 6 nhóm ở danh sách [6 Loại phiếu BHYT] (TUYỆT ĐỐI không ghi số 1, 2, 3...).
+     c) "DU_DIEU_KIEN_NOP_PHIEU": CHỈ đặt trạng thái này + "choPhepNopPhieu": true khi người dùng đã xác nhận RÕ tình huống hợp lệ để nộp đơn (VD: nhập viện cấp cứu mất ý thức chưa kịp trình thẻ, bệnh viện hết thuốc buộc mua ngoài có xác nhận theo TT 22/2024, lỗi thẻ không do lỗi người dân, cần đối chiếu chi phí phẫu thuật/vật tư, xác nhận 5 năm liên tục/bệnh hiểm nghèo, gia hạn/đổi thẻ). Khi đó "loaiPhieuGoiY" PHẢI là TÊN ĐẦY ĐỦ CHÍNH XÁC của 1 trong 4 nhóm ở danh sách [4 Loại phiếu BHYT] (TUYỆT ĐỐI không ghi số 1, 2, 3, 4...).
 6. Nếu chỉ hỏi tra cứu quyền lợi, tìm bệnh viện, chỉ đường, tính chi phí -> đặt "trangThaiThamDinh": "TRA_CUU_THONG_TIN", "choPhepNopPhieu": false, "loaiPhieuGoiY": null.
 7. Nếu hỏi hoàn toàn ngoài y tế/BHYT/đơn thư (thời tiết, bóng đá, lập trình...), đặt "laNgoaiPhamVi": true và từ chối lịch sự trong 1 câu.
 
@@ -409,7 +631,7 @@ ${luatText}
 ${lichText}
 [Biểu mẫu]
 ${bmText}
-[6 Loại phiếu BHYT]
+[4 Loại phiếu BHYT]
 ${nhomText}
 
 Trả về DUY NHẤT 1 JSON hợp lệ:
@@ -624,18 +846,14 @@ function taoTraLoiNoiBo({ message, hoSo, allLuat, allBenh, contextBV = [], quanT
     let reply = '';
     if (kq.canhBaoHoanTien) {
         reply = `**Không được hoàn tiền BHYT** nếu **tự ý khám dịch vụ** hoặc **tự ý không xuất trình CCCD/VNeID** dù có hóa đơn mộc đỏ.\n• Chỉ hoàn tiền trong 4 trường hợp: cấp cứu mất ý thức, bệnh viện hết thuốc phải mua ngoài (**Thông tư 22/2024/TT-BYT**), lỗi thẻ không do người dân, cơ sở chưa ký hợp đồng BHYT.`;
-    } else if (kq.nhomIndex === 1) {
+    } else if (kq.nhomIndex === 0) {
         reply = `Bạn thuộc trường hợp **Hoàn tiền / Thanh toán trực tiếp BHYT**:\n• Cần thuộc 1 trong 4 điều kiện luật định (VD: bệnh viện hết thuốc mua ngoài theo **Thông tư 22/2024/TT-BYT** hoặc cấp cứu mất ý thức).\n• Chuẩn bị: **Giấy ra viện mộc đỏ**, **Hóa đơn gốc** và **xác nhận hết thuốc** (nếu mua ngoài).`;
-    } else if (kq.nhomIndex === 2) {
+    } else if (kq.nhomIndex === 1) {
         reply = `Về **Phẫu thuật & Vật tư y tế** (Điều 21 Luật BHYT):\n• Thẻ của bạn hưởng **${mucThe}%** đúng tuyến tại **${noiDK}** cho dịch vụ trong danh mục.\n• **Lưu ý:** Vật tư tiêu hao hoặc kỹ thuật cao ngoài danh mục sẽ phải tự chi trả thêm.`;
-    } else if (kq.nhomIndex === 3) {
+    } else if (kq.nhomIndex === 2) {
         reply = `Về quyền lợi **5 năm liên tục & Bệnh hiểm nghèo** (Điều 22):\n• Thẻ bạn hiện: ${hoSo?.du_5_nam_lien_tuc ? '**Đã đủ 5 năm liên tục**' : '**Chưa đủ 5 năm liên tục**'} (**${mucThe}%**).\n• Đủ 5 năm liên tục + số tiền cùng chi trả trong năm vượt **6 tháng lương cơ sở** sẽ được **miễn cùng chi trả (hưởng 100%)**.\n• Bệnh hiếm/hiểm nghèo được **lên thẳng tuyến trên** không cần giấy chuyển tuyến.`;
-    } else if (kq.nhomIndex === 5) {
-        reply = `Thẻ hiện tại ĐK ban đầu tại **${noiDK}** (**${mucThe}%**).\n• Nếu cần gia hạn thẻ hoặc đổi nơi ĐK KCB ban đầu, bạn bấm nút nộp phiếu bên dưới để gửi yêu cầu.`;
-    } else if (kq.nhomIndex === 4) {
-        reply = `Phản ánh về thái độ hoặc quy trình khám chữa bệnh BHYT sẽ được chuyển Bộ phận Tiếp nhận giải quyết bằng Phiếu phản hồi.`;
     } else {
-        reply = `Thẻ BHYT của bạn hưởng **${mucThe}%** (ĐK ban đầu: **${noiDK}**).\n• Nếu bị tính sai tỷ lệ tuyến hoặc từ chối thanh toán khi cấp cứu, bạn hãy giữ **Giấy ra viện mộc đỏ & Bảng kê chi phí** để nộp phiếu khiếu nại.`;
+        reply = `Thẻ hiện tại ĐK ban đầu tại **${noiDK}** (**${mucThe}%**).\n• Nếu cần gia hạn thẻ hoặc đổi nơi ĐK KCB ban đầu, bạn bấm nút nộp phiếu bên dưới để gửi yêu cầu.`;
     }
 
     return {
@@ -675,8 +893,8 @@ function chuanHoaLoaiPhieuGoiY(rawVal) {
     const str = String(rawVal).trim();
     if (!str || str.toLowerCase() === 'null' || str.toLowerCase() === 'none') return null;
 
-    // Nếu model lỡ trả số "1".."6" -> quy đổi về đúng tên đầy đủ trong 6 nhóm chuẩn
-    if (/^[1-6]$/.test(str)) {
+    // Nếu model lỡ trả số "1".."4" -> quy đổi về đúng tên đầy đủ trong 4 nhóm chuẩn
+    if (/^[1-4]$/.test(str)) {
         return NHOM_QUYEN_LOI_CHUAN[Number(str) - 1] || null;
     }
     if (NHOM_QUYEN_LOI_CHUAN.includes(str)) return str;
@@ -733,7 +951,7 @@ function kiemDuyetDieuKienHienNutNopPhieu({ message, history = [], aiOut }) {
     }
 
     // 3. Nếu người dùng mới hỏi chung chung về hoàn tiền / mua thuốc ngoài mà CHƯA xác nhận rõ thuộc 1 trong 4 điều kiện luật định
-    if (hoiVeHoanTienHoacThuoc && !coNgoaiLeHopLeHoanTien && loaiNormalized === NHOM_QUYEN_LOI_CHUAN[1]) {
+    if (hoiVeHoanTienHoacThuoc && !coNgoaiLeHopLeHoanTien && loaiNormalized === NHOM_QUYEN_LOI_CHUAN[0]) {
         return {
             trangThaiThamDinh: 'CHUA_DU_THONG_TIN',
             loaiDonFinal: null,
@@ -907,27 +1125,55 @@ router.post('/api/chat-tro-ly', async (req, res) => {
 
 router.post('/api/ai-phan-loai-quyen-loi', async (req, res) => {
     try {
-        const { prompt, maDinhDanh } = req.body;
+        const { prompt, maDinhDanh } = req.body || {};
         const [hoSoRes, luatRes] = await Promise.all([
             pool.query(`SELECT h.*, n.HO_VA_TEN, n.DIA_CHI FROM HO_SO_BHYT h JOIN NGUOI_DAN n ON h.MA_DINH_DANH = n.MA_DINH_DANH WHERE h.MA_DINH_DANH = $1`, [maDinhDanh || '079203001234']),
             pool.query(`SELECT * FROM VAN_BAN_LUAT_BHYT ORDER BY SO_TRANG ASC`)
         ]);
         const hoSo = hoSoRes.rows[0] || null;
-        const kq = phanLoai6NhomAI(prompt || '');
+        const kq = await phanLoai6NhomHybrid(prompt || '', hoSo);
+
+        if (kq.laNgoaiPhamVi) {
+            return res.json({
+                hoSo,
+                laNgoaiPhamVi: true,
+                engine: kq.engine,
+                model: kq.model,
+                nhomIndex: -1,
+                nhomQuyenLoi: null,
+                doTinCay: 0,
+                nhomDuPhong: null,
+                danhSach6Nhom: NHOM_QUYEN_LOI_CHUAN,
+                lyDoPhanLoai: kq.lyDo,
+                giayToCanChuanBi: [],
+                canhBaoHoanTien: null,
+                luatKhop: null,
+                doanBoiVang: '',
+                tieuDeDeXuat: '',
+                noiDungDeXuat: ''
+            });
+        }
+
         const luatKhop = timLuatTheoMa(luatRes.rows, kq.maLuat);
         const doanBoiVang = trichDoanBoiVang(luatKhop, prompt);
+        const tieuDeDeXuat = kq.tieuDeDeXuat || `${kq.nhomQuyenLoi} (${luatKhop ? luatKhop.dieu_khoan.split('-')[0].trim() : 'Luật BHYT'})`;
 
         res.json({
             hoSo,
+            laNgoaiPhamVi: false,
+            engine: kq.engine,
+            model: kq.model,
             nhomIndex: kq.nhomIndex,
             nhomQuyenLoi: kq.nhomQuyenLoi,
+            doTinCay: kq.doTinCay,
+            nhomDuPhong: kq.nhomDuPhong || null,
             danhSach6Nhom: NHOM_QUYEN_LOI_CHUAN,
             lyDoPhanLoai: kq.lyDo,
             giayToCanChuanBi: kq.giayTo,
             canhBaoHoanTien: kq.canhBaoHoanTien,
             luatKhop,
             doanBoiVang,
-            tieuDeDeXuat: `${kq.nhomQuyenLoi} (${luatKhop ? luatKhop.dieu_khoan.split('-')[0].trim() : 'Luật BHYT'})`,
+            tieuDeDeXuat,
             noiDungDeXuat: `Trình bày vướng mắc thực tế: "${prompt || ''}".\nCăn cứ pháp lý đối chiếu: ${luatKhop ? `${luatKhop.dieu_khoan} (Trang ${luatKhop.so_trang}): ${luatKhop.noi_dung_quyen_loi}` : ''}\nĐề nghị cơ quan BHXH / Cơ sở y tế xem xét giải quyết quyền lợi BHYT theo đúng quy định.`
         });
     } catch (err) {
@@ -1108,4 +1354,6 @@ Trả về DUY NHẤT 1 JSON hợp lệ:
 }
 
 router.phanTichBenhBangAI = phanTichBenhBangAI;
+router.phanLoai6NhomAI = phanLoai6NhomAI;
+router.phanLoai6NhomHybrid = phanLoai6NhomHybrid;
 module.exports = router;

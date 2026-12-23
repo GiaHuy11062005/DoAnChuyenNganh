@@ -6,7 +6,7 @@ let adminDonRollbackList = [];
 
 function badgeTrangThaiAdmin(st) {
     const t = st || 'Chờ tiếp nhận';
-    if (t === 'Đã giải quyết') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${escapeHTML(t)}</span>`;
+    if (t === 'Đã hoàn thành' || t === 'Đã giải quyết') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">${escapeHTML(t)}</span>`;
     if (t === 'Từ chối tiếp nhận') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">${escapeHTML(t)}</span>`;
     if (t === 'Yêu cầu bổ sung hồ sơ') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">${escapeHTML(t)}</span>`;
     if (t === 'Đang xử lý') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">${escapeHTML(t)}</span>`;
@@ -73,8 +73,10 @@ async function loadAdminData() {
                 <td class="p-2.5 border font-mono font-semibold text-slate-900">${escapeHTML(tk.ten_dang_nhap)}</td>
                 <td class="p-2.5 border font-semibold">${escapeHTML(tk.ho_ten)}</td>
                 <td class="p-2.5 border">
-                    <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-bold">${escapeHTML(tk.vai_tro)}</span>
-                    <div class="text-[10px] text-slate-500 mt-0.5">${escapeHTML(tk.chuc_vu || 'Bộ phận Tiếp nhận')}</div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${tk.vai_tro === 'CAN_BO' ? 'bg-teal-100 text-teal-800' : 'bg-sky-100 text-sky-800'}">
+                        ${tk.vai_tro === 'CAN_BO' ? 'Cán bộ Chuyên môn (CAN_BO)' : 'Bộ phận Tiếp nhận (TIEP_NHAN)'}
+                    </span>
+                    <div class="text-[10px] text-slate-500 mt-0.5">${escapeHTML(tk.chuc_vu || '')}${tk.nhiem_vu ? ` • ${escapeHTML(tk.nhiem_vu)}` : ''}</div>
                 </td>
                 <td class="p-2.5 border">${escapeHTML(tk.sdt || '---')}</td>
                 <td class="p-2.5 border space-x-1 whitespace-nowrap">
@@ -122,12 +124,12 @@ async function loadAdminData() {
 
     // 5. Bảng Văn bản Luật trọng tâm
     document.getElementById('adminTableLuat').innerHTML = adminLuatList.map((l, idx) => `
-        <tr class="border-b hover:bg-slate-50 align-top">
-            <td class="p-2.5 border font-bold text-sky-800 whitespace-nowrap">${escapeHTML(l.ma_dieu_luat)}</td>
-            <td class="p-2.5 border font-semibold">${escapeHTML(l.dieu_khoan)}</td>
-            <td class="p-2.5 border text-center">${l.so_trang || '-'}</td>
-            <td class="p-2.5 border text-slate-600 max-w-[160px]">${escapeHTML(l.tu_khoa)}</td>
-            <td class="p-2.5 border text-slate-700 max-w-[300px]"><div class="line-clamp-3">${escapeHTML(l.noi_dung_quyen_loi)}</div></td>
+        <tr class="border-b hover:bg-slate-50 align-top text-black">
+            <td class="p-2.5 border font-bold text-black whitespace-nowrap">${escapeHTML(typeof dinhDangMaDieuLuat === 'function' ? dinhDangMaDieuLuat(l.ma_dieu_luat) : l.ma_dieu_luat)}</td>
+            <td class="p-2.5 border font-bold text-black">${escapeHTML(l.dieu_khoan)}</td>
+            <td class="p-2.5 border text-center text-black">${l.so_trang || '-'}</td>
+            <td class="p-2.5 border text-slate-800 max-w-[160px]">${escapeHTML(l.tu_khoa)}</td>
+            <td class="p-2.5 border text-black max-w-[300px]"><div class="line-clamp-3 whitespace-pre-line">${escapeHTML(l.noi_dung_quyen_loi)}</div></td>
             <td class="p-2.5 border space-x-1 whitespace-nowrap">
                 <button type="button" onclick="suaLuat(${idx})" class="bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1 rounded-lg">Sửa</button>
                 <button type="button" onclick="xoaLuat('${escapeHTML(l.ma_dieu_luat)}')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg">Xóa</button>
@@ -136,20 +138,22 @@ async function loadAdminData() {
     `).join('');
 }
 
-// === QUẢN LÝ & TẠO TÀI KHOẢN BỘ PHẬN TIẾP NHẬN (TIEP_NHAN) ===
+// === QUẢN LÝ & TẠO TÀI KHOẢN CÁN BỘ TIẾP NHẬN / CHUYÊN MÔN ===
 function moPopupThemTaiKhoanTN() {
     document.getElementById('formAdminTKTN').reset();
     document.getElementById('tn_ma_tk').value = '';
+    if (document.getElementById('tn_vai_tro')) document.getElementById('tn_vai_tro').value = 'TIEP_NHAN';
     document.getElementById('tn_chuc_vu').value = 'Chuyên viên Bộ phận Tiếp nhận BHYT';
+    if (document.getElementById('tn_nhiem_vu')) document.getElementById('tn_nhiem_vu').value = '';
     document.getElementById('tn_pass_hint').innerText = '(Mặc định 123456 nếu để trống)';
-    document.getElementById('titleModalTKTN').innerText = '👤 Tạo Tài Khoản Bộ Phận Tiếp Nhận Mới';
+    document.getElementById('titleModalTKTN').innerText = '👤 Tạo Tài Khoản Cán Bộ (Tiếp nhận / Chuyên môn)';
     openModal('modalAdminTaiKhoanTN');
 }
 
 function suaTaiKhoanTN(idx) {
     const tk = adminTaiKhoanTNList[idx];
     if (!tk) return;
-    document.getElementById('titleModalTKTN').innerText = `✏️ Cập Nhật Tài Khoản Tiếp Nhận: ${tk.ten_dang_nhap}`;
+    document.getElementById('titleModalTKTN').innerText = `✏️ Cập Nhật Tài Khoản Cán Bộ: ${tk.ten_dang_nhap}`;
     document.getElementById('tn_ma_tk').value = tk.ma_tk;
     document.getElementById('tn_ho_ten').value = tk.ho_ten || '';
     document.getElementById('tn_username').value = tk.ten_dang_nhap || '';
@@ -157,7 +161,9 @@ function suaTaiKhoanTN(idx) {
     document.getElementById('tn_pass_hint').innerText = '(Để trống nếu giữ mật khẩu cũ)';
     document.getElementById('tn_ma_cb').value = tk.ma_lien_ket || tk.ma_can_bo || '';
     document.getElementById('tn_sdt').value = tk.sdt || '';
-    document.getElementById('tn_chuc_vu').value = tk.chuc_vu || 'Chuyên viên Bộ phận Tiếp nhận BHYT';
+    if (document.getElementById('tn_vai_tro')) document.getElementById('tn_vai_tro').value = tk.vai_tro === 'CAN_BO' ? 'CAN_BO' : 'TIEP_NHAN';
+    document.getElementById('tn_chuc_vu').value = tk.chuc_vu || (tk.vai_tro === 'CAN_BO' ? 'Cán bộ chuyên môn BHYT' : 'Chuyên viên Bộ phận Tiếp nhận BHYT');
+    if (document.getElementById('tn_nhiem_vu')) document.getElementById('tn_nhiem_vu').value = tk.nhiem_vu || '';
     openModal('modalAdminTaiKhoanTN');
 }
 
@@ -173,13 +179,15 @@ async function luuTaiKhoanTN(e) {
             mat_khau: document.getElementById('tn_password').value.trim(),
             ma_can_bo: document.getElementById('tn_ma_cb').value.trim(),
             sdt: document.getElementById('tn_sdt').value.trim(),
-            chuc_vu: document.getElementById('tn_chuc_vu').value.trim()
+            vai_tro: document.getElementById('tn_vai_tro')?.value || 'TIEP_NHAN',
+            chuc_vu: document.getElementById('tn_chuc_vu').value.trim(),
+            nhiem_vu: document.getElementById('tn_nhiem_vu')?.value.trim() || ''
         })
     });
     const data = await res.json();
-    if (!data.success) return alert('Lỗi lưu tài khoản Tiếp nhận: ' + (data.error || ''));
+    if (!data.success) return alert('Lỗi lưu tài khoản cán bộ: ' + (data.error || ''));
     closeModal('modalAdminTaiKhoanTN');
-    alert(`Đã lưu tài khoản Bộ phận Tiếp nhận "${data.taiKhoan?.ten_dang_nhap}" thành công!`);
+    alert(`Đã lưu tài khoản "${data.taiKhoan?.ten_dang_nhap}" (${data.taiKhoan?.vai_tro === 'CAN_BO' ? 'Cán bộ Chuyên môn' : 'Bộ phận Tiếp nhận'}) thành công!`);
     loadAdminData();
 }
 

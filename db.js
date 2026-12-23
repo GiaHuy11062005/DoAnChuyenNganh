@@ -8,13 +8,11 @@ const pool = new Pool({
     port: process.env.DB_PORT,
 });
 
-// 6 nhóm chuẩn phân loại quyền lợi BHYT
+// 4 nhóm chuẩn phân loại đơn thư quyền lợi BHYT
 const NHOM_QUYEN_LOI_CHUAN = [
-    'Khiếu nại mức hưởng / Từ chối thanh toán BHYT',
     'Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)',
     'Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế',
     'Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục',
-    'Kiến nghị, phản ánh chất lượng khám chữa bệnh BHYT',
     'Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT'
 ];
 
@@ -136,6 +134,72 @@ function suyLuanTuyenBenhVien(tenBV) {
     return { tuyen_kham: 'Tuyến Quận/Huyện', ty_le_chi_tra_noi_tru: 100, ty_le_chi_tra_ngoai_tru: 100 };
 }
 
+function phanLoaiHangCoSoYTe(benhVien = {}) {
+    const normTen = normalizeText(benhVien.ten_benh_vien || '');
+    const normTuyen = normalizeText(benhVien.tuyen_kham || '');
+    const normHinhThuc = normalizeText(benhVien.hinh_thuc_to_chuc || '');
+
+    // 1. Bệnh viện Quốc tế cao cấp (tự chủ giá dịch vụ cao; BHYT chỉ trả trên phần khung công lập tương đương)
+    if (/\b(fv|vinmec|tam anh|quoc te city|cih|aih|quoc te my|hanh phuc|phuong nam|my duc|quoc te sai gon|sih)\b/.test(normTen)) {
+        return {
+            maHang: 'QUOC_TE_CAO_CAP',
+            nhanHang: 'BV Quốc tế cao cấp',
+            heSoKhungBHYT: 1.0,
+            tyLeChenhLechDichVu: 1.35,
+            moTaGia: 'Quỹ BHYT trả theo khung công lập tương đương; phần chênh lệch dịch vụ quốc tế người bệnh tự trả.'
+        };
+    }
+
+    // 2. Bệnh viện Tư nhân / Ngoài công lập (Hoàn Mỹ, Gia An 115, Quốc tế Gia Định, Xuyên Á, Vạn Hạnh, An Sinh...)
+    if (/\b(hoan my|gia an 115|quoc te gia dinh|quoc te|international|xuyen a|van hanh|an sinh|trieu an|nam sai gon|minh anh|hong duc|sai gon ito|mat sai gon|mat viet nga|viet phap|tri duc|tam duc|thao dien|tnhh|co phan|tu nhan)\b/.test(normTen)) {
+        return {
+            maHang: 'TU_NHAN_DA_KHOA',
+            nhanHang: 'BV Tư nhân',
+            heSoKhungBHYT: 1.0,
+            tyLeChenhLechDichVu: 0.6,
+            moTaGia: 'Quỹ BHYT trả theo khung giá công lập Hạng II; phần chênh lệch giá dịch vụ ngoài công lập người bệnh tự trả.'
+        };
+    }
+
+    // 3. Trung tâm Y tế / Trạm Y tế / Hạng III-IV (khung giá BHYT thấp nhất theo TT 22/2023/TT-BYT)
+    if (normTen.includes('trung tam y te') || normTen.includes('tram y te') || normHinhThuc.includes('trung tam y te') || normTuyen.includes('xa')) {
+        return {
+            maHang: 'CONG_LAP_HANG_3_TTYT',
+            nhanHang: 'TT Y tế / Hạng III',
+            heSoKhungBHYT: 0.85,
+            tyLeChenhLechDichVu: 0,
+            moTaGia: 'Áp dụng khung giá BHYT công lập Hạng III/IV theo Thông tư 22/2023/TT-BYT (chi phí thấp nhất).'
+        };
+    }
+
+    // 4. Bệnh viện Công lập Hạng Đặc biệt / Hạng I (Tuyến Trung ương, Tuyến Tỉnh/TP)
+    if (normTuyen.includes('trung uong') || normTuyen.includes('tinh') || normTuyen.includes('thanh pho')
+        || /\b(cho ray|dai hoc y duoc|nhan dan 115|nhan dan gia dinh|tu du|hung vuong|nhi dong|ung buou|binh dan|chan thuong chinh hinh|mat tp|tai mui hong|thong nhat|quan y 175|trung vuong|nguyen tri phuong|pham ngoc thach|nhiet doi|vien tim|da lieu)\b/.test(normTen)) {
+        return {
+            maHang: 'CONG_LAP_HANG_DB_1',
+            nhanHang: 'Công lập Hạng I / Đặc biệt',
+            heSoKhungBHYT: 1.15,
+            tyLeChenhLechDichVu: 0,
+            moTaGia: 'Áp dụng khung giá BHYT công lập Hạng I / Đặc biệt theo Thông tư 22/2023/TT-BYT & TT 21/2024/TT-BYT.'
+        };
+    }
+
+    // 5. Bệnh viện Công lập Hạng II (Bệnh viện Quận/Huyện, Khu vực Thủ Đức, Lê Văn Thịnh...)
+    return {
+        maHang: 'CONG_LAP_HANG_2',
+        nhanHang: 'Công lập Hạng II',
+        heSoKhungBHYT: 1.0,
+        tyLeChenhLechDichVu: 0,
+        moTaGia: 'Áp dụng khung giá BHYT công lập Hạng II theo Thông tư 22/2023/TT-BYT & TT 21/2024/TT-BYT.'
+    };
+}
+
+function lamTron10k(n) {
+    const val = Number(n) || 0;
+    if (val <= 0) return 0;
+    return Math.max(10000, Math.round(val / 10000) * 10000);
+}
+
 function tinhQuyenLoiBHYT({ hoSo, benh, benhVien, hinhThuc = 'NOI_TRU', laCapCuu = false, laws = [] }) {
     const mucHuongThe = Number(hoSo?.muc_huong_co_ban) || 80;
     const noiDkBanDau = hoSo?.noi_dang_ky_kcb || 'Chưa có thông tin nơi ĐK KCB ban đầu';
@@ -238,12 +302,20 @@ function tinhQuyenLoiBHYT({ hoSo, benh, benhVien, hinhThuc = 'NOI_TRU', laCapCuu
         congThucTyLe = '0% (Khám ngoại trú trái tuyến tại tuyến Tỉnh/Trung ương)';
     }
 
-    const chiPhiDuKien = Number(benh.chi_phi_du_kien) || 0;
-    const tienBHYTTra = Math.round((chiPhiDuKien * tyLeBHYT) / 100);
-    const tienDanTuTra = chiPhiDuKien - tienBHYTTra;
+    const hangCoSo = phanLoaiHangCoSoYTe(benhVien);
+    const chiPhiGoc = Number(benh.chi_phi_du_kien) || 0;
+    const chiPhiKhungBHYT = lamTron10k(chiPhiGoc * hangCoSo.heSoKhungBHYT);
+    const chenhLechDichVu = hangCoSo.tyLeChenhLechDichVu > 0
+        ? lamTron10k(chiPhiGoc * hangCoSo.tyLeChenhLechDichVu)
+        : 0;
+    const chiPhiDuKien = chiPhiKhungBHYT + chenhLechDichVu;
+    // Quỹ BHYT CHỈ chi trả trên phần khung giá BHYT (không trả phần chênh lệch dịch vụ tư nhân/quốc tế)
+    const tienBHYTTra = Math.round((chiPhiKhungBHYT * tyLeBHYT) / 100);
+    const tienCungChiTraBHYT = chiPhiKhungBHYT - tienBHYTTra;
+    const tienDanTuTra = tienCungChiTraBHYT + chenhLechDichVu;
 
     const canhBaoPhauThuat = (laPhauThuat && benh.duoc_chi_tra)
-        ? 'Cảnh báo ca mổ / phẫu thuật: Dự toán chi phí trên CHƯA BAO GỒM vật tư y tế tiêu hao ngoài danh mục BHYT, thuốc đặc trị ngoài danh mục hoặc dịch vụ kỹ thuật cao theo yêu cầu.'
+        ? 'Cảnh báo ca mổ / phẫu thuật: Dự toán chi phí trên CHƯA BAO GỒM thiết bị y tế tiêu hao ngoài danh mục BHYT, thuốc đặc trị ngoài danh mục hoặc dịch vụ kỹ thuật cao theo yêu cầu.'
         : null;
 
     const luatDanChung = timLuatTheoMa(laws, benh.duoc_chi_tra ? maLuatChon : 'LUAT_23');
@@ -255,7 +327,11 @@ function tinhQuyenLoiBHYT({ hoSo, benh, benhVien, hinhThuc = 'NOI_TRU', laCapCuu
         laCapCuu: Boolean(laCapCuu),
         trangThai, nhanTuyen, chiTietTuyen,
         mucHuongThe, tyLeTuyen, tyLeBHYT, congThucTyLe,
-        chiPhiDuKien, tienBHYTTra, tienDanTuTra,
+        hangCoSoYTe: hangCoSo.maHang,
+        nhanHangCoSo: hangCoSo.nhanHang,
+        moTaGiaHangCoSo: hangCoSo.moTaGia,
+        chiPhiKhungBHYT, chenhLechDichVu,
+        chiPhiDuKien, tienBHYTTra, tienCungChiTraBHYT, tienDanTuTra,
         laPhauThuat, laBenhHiemNgheo, canhBaoPhauThuat,
         aiGoiYTheoBenhVien, luatDanChung, doanBoiVang
     };

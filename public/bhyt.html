@@ -16,6 +16,9 @@
         body, .font-vn-clean {
             font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
         }
+        .font-policy-tnr, .font-policy-tnr * {
+            font-family: "Times New Roman", Times, Georgia, serif !important;
+        }
         @keyframes markFocusPulse {
             0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.85); }
             70% { box-shadow: 0 0 0 10px rgba(250, 204, 21, 0); }
@@ -93,69 +96,22 @@
 </head>
 
 <body class="bg-sky-50/60 text-slate-800 min-h-screen">
-    <!-- MÀN HÌNH ĐĂNG NHẬP / ĐĂNG KÝ -->
-    <div id="authOverlay"
+    <!-- MÀN HÌNH ĐĂNG NHẬP -->
+    <div id="authOverlay" onclick="closeOnBackdrop(event, 'authOverlay')"
         class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-sky-100">
-            <h2 class="text-xl font-bold text-sky-800 text-center mb-1">🏥 Cổng Y Tế & Quyền Lợi BHYT</h2>
-            <p class="text-xs text-slate-500 text-center mb-4">Đăng nhập theo 3 vai trò: Người dân • Tiếp nhận • Quản trị</p>
-
-            <div class="flex border-b mb-4 text-sm font-semibold">
-                <button type="button" onclick="toggleAuthMode('LOGIN')" id="btnModeLogin"
-                    class="flex-1 py-2 border-b-2 border-sky-600 text-sky-700">Đăng nhập</button>
-                <button type="button" onclick="toggleAuthMode('REGISTER')" id="btnModeRegister"
-                    class="flex-1 py-2 text-slate-400">Đăng ký (Người dân)</button>
-            </div>
+        <div class="relative bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-sky-100">
+            <button type="button" onclick="dongPopupDangNhap()" title="Đóng"
+                class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 font-bold text-lg flex items-center justify-center leading-none">&times;</button>
+            <h2 class="text-xl font-bold text-sky-800 text-center mb-1 pr-6">🏥 Cổng Y Tế & Quyền Lợi BHYT</h2>
+            <p class="text-xs text-slate-500 text-center mb-5">Đăng nhập hệ thống</p>
 
             <form id="formLogin" onsubmit="xuLyDangNhap(event)" class="space-y-3 text-sm">
-                <input type="text" id="loginUser" required placeholder="Tên đăng nhập (dan1 / tiepnhan1 / admin)"
+                <input type="text" id="loginUser" required placeholder="Tên đăng nhập"
                     class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 outline-none">
-                <input type="password" id="loginPass" required placeholder="Mật khẩu (123456)"
+                <input type="password" id="loginPass" required placeholder="Mật khẩu"
                     class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 focus:ring-2 focus:ring-sky-500 outline-none">
                 <button type="submit"
                     class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl shadow-sm">Đăng nhập</button>
-                <p class="text-xs text-slate-500 text-center">Tài khoản test: <b>dan1</b> | <b>tiepnhan1</b> |
-                    <b>admin</b> (Pass: <b>123456</b>)
-                </p>
-            </form>
-
-            <form id="formRegister" onsubmit="xuLyDangKy(event)" class="hidden space-y-2.5 text-sm">
-                <div class="grid grid-cols-2 gap-2">
-                    <input type="text" id="regName" required placeholder="Họ và tên công dân"
-                        class="w-full border rounded-lg px-3 py-2 text-xs">
-                    <input type="text" id="regCCCD" required placeholder="Số CCCD / Mã định danh"
-                        class="w-full border rounded-lg px-3 py-2 text-xs">
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <input type="text" id="regUser" required placeholder="Tên đăng nhập"
-                        class="w-full border rounded-lg px-3 py-2 text-xs">
-                    <input type="password" id="regPass" required placeholder="Mật khẩu"
-                        class="w-full border rounded-lg px-3 py-2 text-xs">
-                </div>
-                <div class="border-t pt-2 space-y-2">
-                    <div class="text-[11px] font-bold text-teal-800 uppercase">Thông tin Thẻ BHYT (Dùng đối chiếu Đúng/Trái tuyến):</div>
-                    <input type="text" id="regNoiDK" list="listGoiYBenhVien" required
-                        value="Bệnh viện Quận Bình Thạnh"
-                        placeholder="Nơi đăng ký KCB ban đầu (VD: Bệnh viện Quận Bình Thạnh)"
-                        class="w-full border rounded-lg px-3 py-2 text-xs">
-                    <div class="grid grid-cols-2 gap-2">
-                        <select id="regMaQuyenLoi" class="w-full border rounded-lg px-2.5 py-2 text-xs bg-amber-50 font-semibold">
-                            <option value="4">Mã 4 — Hưởng 80% (Phổ thông)</option>
-                            <option value="3">Mã 3 — Hưởng 95% (Cận nghèo/Hưu)</option>
-                            <option value="2">Mã 2 — Hưởng 100% (Ưu tiên)</option>
-                            <option value="1">Mã 1 — Hưởng 100% (Đặc biệt)</option>
-                        </select>
-                        <input type="text" id="regDiaChi" value="Quận Bình Thạnh, TP.HCM"
-                            placeholder="Khu vực sinh sống"
-                            class="w-full border rounded-lg px-3 py-2 text-xs">
-                    </div>
-                    <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                        <input type="checkbox" id="reg5Nam">
-                        <span>Đã tham gia BHYT đủ 5 năm liên tục</span>
-                    </label>
-                </div>
-                <button type="submit"
-                    class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2.5 rounded-lg">Tạo tài khoản & Khởi tạo Thẻ BHYT</button>
             </form>
         </div>
     </div>
@@ -172,14 +128,16 @@
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
                 <div class="flex flex-wrap bg-sky-900/35 p-1 rounded-xl text-xs gap-1 border border-white/15">
+                    <button onclick="switchTab('CA_NHAN')" id="tab-CA_NHAN"
+                        class="hidden px-3 py-1.5 rounded-lg bg-white text-sky-800 font-bold shadow-xs">🏠 Trang cá nhân</button>
                     <button onclick="switchTab('TRA_CUU')" id="tab-TRA_CUU"
-                        class="px-3 py-1.5 rounded-lg bg-white text-sky-800 font-bold shadow-xs">1. Tra Cứu BHYT</button>
+                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:bg-white/15 font-medium">1. Tra Cứu BHYT</button>
                     <button onclick="switchTab('BOI_THUONG')" id="tab-BOI_THUONG"
-                        class="px-3 py-1.5 rounded-lg text-sky-100 hover:bg-white/15 font-medium">2. Giải Quyết & Nộp Phiếu</button>
+                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:bg-white/15 font-medium">2. Gửi Đơn Thư</button>
                     <button onclick="switchTab('CAN_BO')" id="tab-CAN_BO"
-                        class="px-3 py-1.5 rounded-lg text-sky-100 hover:bg-white/15 font-medium">3. Cán Bộ</button>
+                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:bg-white/15 font-medium">Xử Lý Đơn Thư</button>
                     <button onclick="switchTab('ADMIN')" id="tab-ADMIN"
-                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:bg-white/15 font-medium">4. Quản Trị</button>
+                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:bg-white/15 font-medium">Quản Trị Hệ Thống</button>
                 </div>
                 <div class="flex items-center gap-2 text-xs bg-white/15 px-2.5 py-1.5 rounded-xl border border-white/20">
                     <button type="button" id="btnHeaderHoSo" onclick="moPopupHoSoCaNhan()"
@@ -187,8 +145,8 @@
                         🪪 Thẻ BHYT
                     </button>
                     <span id="userGreeting" class="font-semibold text-white">Chưa đăng nhập</span>
-                    <button onclick="dangXuat()"
-                        class="bg-rose-500 hover:bg-rose-600 text-white px-2.5 py-1 rounded-lg font-semibold">Thoát</button>
+                    <button id="btnHeaderAuth" onclick="xuLyNutAuthHeader()"
+                        class="bg-white hover:bg-sky-50 text-sky-800 px-2.5 py-1 rounded-lg font-semibold">Đăng nhập</button>
                 </div>
             </div>
         </div>
@@ -196,13 +154,126 @@
 
     <main class="max-w-6xl mx-auto px-4 py-5">
         <!-- ========================================================== -->
+        <!-- TRANG CÁ NHÂN CÔNG DÂN (TRANG CHỦ NGƯỜI DÂN — 2 CHỨC NĂNG) -->
+        <!-- ========================================================== -->
+        <section id="view-CA_NHAN" class="hidden space-y-5">
+            <!-- Khung chào mừng & Thẻ BHYT tóm tắt -->
+            <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                <div class="lg:col-span-7 space-y-2">
+                    <div class="inline-flex items-center gap-2 text-[11px] font-semibold bg-sky-50 text-sky-900 border border-sky-200 px-3 py-1 rounded-full">
+                        <span>🏠 Trang cá nhân công dân</span>
+                        <span>•</span>
+                        <span id="cn_cccd">CCCD: ---</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-slate-950">Xin chào, <span id="cn_hoTen" class="text-sky-800">Công dân</span></h2>
+                    <p class="text-xs text-slate-600">
+                        Chọn chức năng bên dưới để tra cứu BHYT hoặc gửi đơn thư.
+                    </p>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button type="button" onclick="moPopupHoSoCaNhan('LICH_SU')"
+                            class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3.5 py-2 rounded-xl text-xs">
+                            🪪 Thẻ BHYT & Sổ khám (VssID)
+                        </button>
+                        <button type="button" onclick="moPopupChatbox()"
+                            class="bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 font-semibold px-3.5 py-2 rounded-xl text-xs">
+                            ✨ Hỏi AI BHYT
+                        </button>
+                    </div>
+                </div>
+                <div class="lg:col-span-5 bg-sky-800 text-white rounded-2xl p-4 space-y-1.5 text-xs shadow-sm">
+                    <div class="flex justify-between items-center border-b border-white/20 pb-2">
+                        <span class="font-bold uppercase tracking-wide">Thẻ BHYT Điện Tử</span>
+                        <span id="cn_badgeMuc" class="bg-white text-slate-950 font-bold px-2.5 py-0.5 rounded-full text-[11px]">Mức 80%</span>
+                    </div>
+                    <div class="flex justify-between gap-2 pt-1">
+                        <span class="text-sky-100">Số thẻ:</span>
+                        <strong id="cn_soThe" class="font-mono">---</strong>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-sky-100 shrink-0">Nơi ĐK ban đầu:</span>
+                        <strong id="cn_noiDK" class="text-right">---</strong>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-sky-100">Khu vực:</span>
+                        <strong id="cn_khuVuc" class="text-right">---</strong>
+                    </div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-sky-100">Mốc 5 năm liên tục:</span>
+                        <strong id="cn_5nam">---</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2 CHỨC NĂNG CHÍNH DÀNH CHO NGƯỜI DÂN -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Chức năng 1: Tra cứu BHYT -->
+                <div onclick="switchTab('TRA_CUU')"
+                    class="bg-white hover:bg-sky-50/40 border-2 border-slate-200 hover:border-sky-600 rounded-2xl p-4 cursor-pointer transition-all shadow-xs flex flex-col justify-between gap-3">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="w-10 h-10 rounded-xl bg-sky-100 text-sky-800 flex items-center justify-center text-xl">🏥</span>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">Chức năng 1</span>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-950">Tra Cứu BHYT & Bản Đồ Bệnh Viện</h3>
+                        <p class="text-xs text-slate-600">
+                            Xem mức hưởng đúng/trái tuyến, ước tính chi phí và tìm bệnh viện TP.HCM gần bạn.
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                        <span class="text-slate-500">Sở Y tế TP.HCM • Luật BHYT</span>
+                        <span class="font-bold text-sky-700">Mở Tra Cứu &rarr;</span>
+                    </div>
+                </div>
+
+                <!-- Chức năng 2: Gửi đơn thư -->
+                <div onclick="switchTab('BOI_THUONG')"
+                    class="bg-white hover:bg-teal-50/40 border-2 border-slate-200 hover:border-teal-600 rounded-2xl p-4 cursor-pointer transition-all shadow-xs flex flex-col justify-between gap-3">
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="w-10 h-10 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl">📝</span>
+                            <span id="cn_hanMucPill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">Hôm nay: 0/3 đơn</span>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-950">Gửi Đơn Thư</h3>
+                        <p class="text-xs text-slate-600">
+                            Gửi đơn hoàn tiền, đối chiếu phẫu thuật/vật tư, 5 năm liên tục hoặc gia hạn thẻ (tối đa 3 đơn/ngày).
+                        </p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                        <span id="cn_donSummaryText" class="text-slate-600 font-medium">Đang tải đơn...</span>
+                        <span class="font-bold text-teal-700">Mở Gửi Đơn Thư &rarr;</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Danh mục đóng/mở: Đơn thư gần đây -->
+            <details open class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden group">
+                <summary class="px-5 py-3.5 cursor-pointer select-none flex flex-wrap justify-between items-center gap-2 hover:bg-slate-50 list-none">
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400 text-xs transition-transform group-open:rotate-90">▶</span>
+                        <h3 class="font-bold text-sm text-slate-950">Đơn Thư Gần Đây</h3>
+                        <span class="text-[11px] text-slate-500">(Bấm vào đơn để xem tiến độ)</span>
+                    </div>
+                    <button type="button" onclick="event.preventDefault(); switchTab('BOI_THUONG')"
+                        class="text-xs font-semibold text-teal-700 hover:underline">Mở Gửi Đơn Thư &rarr;</button>
+                </summary>
+                <div id="cn_recentDonList" class="px-5 pb-4 pt-2 border-t border-slate-100 divide-y divide-slate-100 text-xs">
+                    <p class="text-slate-400 py-2">Đang tải đơn của bạn...</p>
+                </div>
+            </details>
+        </section>
+
+        <!-- ========================================================== -->
         <!-- MỤC 1: TRA CỨU QUYỀN LỢI BHYT (TINH GỌN, DỄ DÙNG CHO DÂN)  -->
         <!-- ========================================================== -->
-        <section id="view-TRA_CUU" class="space-y-4">
+        <section id="view-TRA_CUU" class="hidden space-y-4">
             <!-- Thanh tóm tắt thẻ BHYT & Giờ hoạt động Việt Nam -->
             <div class="bg-white px-4 py-3 rounded-2xl shadow-xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
                 <div class="space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="switchTab('CA_NHAN')"
+                            class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-lg">
+                            &larr; Trang cá nhân
+                        </button>
                         <span class="font-bold text-slate-900 text-sm">Tra Cứu Quyền Lợi Khám Chữa Bệnh BHYT</span>
                         <span id="muc1ClockVN" class="text-[11px] bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full font-medium border border-slate-200">
                             🕐 Đang cập nhật giờ Việt Nam...
@@ -219,15 +290,15 @@
                     </button>
                     <button type="button" onclick="switchTab('BOI_THUONG')"
                         class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-3 py-1.5 rounded-xl text-xs">
-                        Cần hoàn tiền / Nộp đơn &rarr;
+                        Sang Gửi Đơn Thư &rarr;
                     </button>
                 </div>
             </div>
 
             <!-- Khung tra cứu tinh gọn 2 phần (Tương thích cả Web & App Mobile) -->
             <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                    <!-- Phần 1: Nhập bệnh & khu vực -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <!-- Phần 1: Nhập bệnh, chế độ khám & Chọn vị trí / Danh sách bệnh viện gọn -->
                     <div class="lg:col-span-7 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <label class="text-xs font-bold uppercase tracking-wide text-slate-900">
@@ -239,8 +310,9 @@
                         </div>
                         <div class="flex gap-2">
                             <input type="text" id="muc1Query"
+                                oninput="onNhapTuKhoaMuc1()"
                                 onkeydown="if(event.key==='Enter') thucHienTraCuuMuc1()"
-                                placeholder="VD: Mổ mắt ở Quận 3, gãy xương chân ở Quận 5, mổ dây chằng ở Thủ Đức..."
+                                placeholder="VD: Đau chân cần kiểm tra, mổ mắt ở Quận 3, gãy xương chân ở Quận 5..."
                                 class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-sky-600 focus:border-sky-600 outline-none bg-white">
                             <button type="button" id="btnMicMuc1" onclick="batGiongNoi('muc1Query', 'btnMicMuc1', thucHienTraCuuMuc1)"
                                 class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-3 py-2 rounded-xl text-xs shrink-0"
@@ -253,21 +325,21 @@
                             </button>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
                             <div>
                                 <select id="muc1SelectBenh" onchange="onChonBenhMuc1()"
                                     class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 bg-white outline-none">
-                                    <option value="">-- Hoặc chọn nhanh bệnh phổ biến --</option>
+                                    <option value="">-- Chọn bệnh muốn tra cứu --</option>
                                 </select>
                             </div>
                             <div class="flex items-center gap-1.5 text-xs flex-wrap">
-                                <label class="inline-flex items-center gap-1 cursor-pointer bg-slate-50 hover:bg-slate-100 text-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200">
-                                    <input type="radio" name="muc1HinhThuc" value="NOI_TRU" checked onchange="onDoiCheDoMuc1()" class="accent-sky-700">
-                                    <span>Nội trú</span>
-                                </label>
-                                <label class="inline-flex items-center gap-1 cursor-pointer bg-slate-50 hover:bg-slate-100 text-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200">
-                                    <input type="radio" name="muc1HinhThuc" value="NGOAI_TRU" onchange="onDoiCheDoMuc1()" class="accent-sky-700">
+                                <label id="muc1LabelNgoaiTru" class="inline-flex items-center gap-1 cursor-pointer bg-slate-50 hover:bg-slate-100 text-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 transition-opacity">
+                                    <input type="radio" id="muc1RadioNgoaiTru" name="muc1HinhThuc" value="NGOAI_TRU" checked onchange="onDoiCheDoMuc1()" class="accent-sky-700">
                                     <span>Ngoại trú</span>
+                                </label>
+                                <label id="muc1LabelNoiTru" class="inline-flex items-center gap-1 cursor-pointer bg-slate-50 hover:bg-slate-100 text-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 transition-opacity">
+                                    <input type="radio" id="muc1RadioNoiTru" name="muc1HinhThuc" value="NOI_TRU" onchange="onDoiCheDoMuc1()" class="accent-sky-700">
+                                    <span>Nội trú</span>
                                 </label>
                                 <label class="inline-flex items-center gap-1 cursor-pointer bg-slate-50 hover:bg-rose-50 text-slate-900 px-2.5 py-1.5 rounded-xl border border-slate-300 font-semibold">
                                     <input type="checkbox" id="muc1CapCuu" onchange="onDoiCheDoMuc1()" class="accent-rose-600">
@@ -275,21 +347,10 @@
                                 </label>
                             </div>
                         </div>
+                        <p id="muc1CheDoNote" class="hidden text-[11px] text-slate-600"></p>
 
-                        <!-- Gợi ý bấm nhanh gọn nhẹ (tối giản màu) -->
-                        <div class="flex flex-wrap gap-1.5 text-[11px]">
-                            <span class="text-slate-500 self-center">Gợi ý:</span>
-                            <button type="button" onclick="thuCauHoiMuc1('Tôi cần mổ mắt ở Quận 3')"
-                                class="bg-slate-50 hover:bg-slate-100 text-slate-800 px-2.5 py-1 rounded-full border border-slate-200 font-medium">Mổ mắt Quận 3</button>
-                            <button type="button" onclick="thuCauHoiMuc1('Gãy xương chân ở Quận 5')"
-                                class="bg-slate-50 hover:bg-slate-100 text-slate-800 px-2.5 py-1 rounded-full border border-slate-200 font-medium">Gãy xương Quận 5</button>
-                            <button type="button" onclick="thuCauHoiMuc1('Mổ dây chằng ở Thủ Đức')"
-                                class="bg-slate-50 hover:bg-slate-100 text-slate-800 px-2.5 py-1 rounded-full border border-slate-200 font-medium">Mổ dây chằng Thủ Đức</button>
-                            <button type="button" onclick="thuCauHoiMuc1('Viêm ruột thừa ở Quận Bình Thạnh')"
-                                class="bg-slate-50 hover:bg-slate-100 text-slate-800 px-2.5 py-1 rounded-full border border-slate-200 font-medium">Viêm ruột thừa</button>
-                            <button type="button" onclick="thuCauHoiMuc1('Thẩm mỹ ở Quận 1')"
-                                class="bg-slate-50 hover:bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full border border-slate-200 font-medium">Thẩm mỹ</button>
-                        </div>
+                        <!-- Khung chọn vị trí (Nơi ĐK BHYT / Vị trí tôi) & Danh sách bệnh viện gọn đặt ngay khoảng trắng dưới Mục 1 -->
+                        <div id="muc1BenhVienPanel" class="hidden pt-3 border-t border-slate-200 space-y-2.5"></div>
                     </div>
 
                     <!-- Phần 2: Bệnh viện & Khu vực khám -->
@@ -336,179 +397,233 @@
                 </div>
             </div>
 
-            <!-- Kết quả tra cứu (Chỉ hiển thị khi người dân nhập hoặc chọn bệnh cần tra cứu) -->
-            <div id="muc1KetQuaContainer" class="space-y-4"></div>
+            <!-- Kết quả tra cứu (đã chuyển gọn vào khung dưới Mục 1 & khung kết quả trong popup chính sách) -->
+            <div id="muc1KetQuaContainer" class="hidden space-y-4"></div>
         </section>
 
         <!-- ========================================================== -->
-        <!-- MỤC 2: GIẢI QUYẾT & PHÂN LOẠI QUYỀN LỢI BỒI THƯỜNG (NỘP ĐƠN)-->
+        <!-- MỤC 2: GỬI ĐƠN THƯ BHYT (DẠNG DANH MỤC ĐÓNG/MỞ + LIST GỌN) -->
         <!-- ========================================================== -->
-        <section id="view-BOI_THUONG" class="hidden space-y-5">
-            <!-- GHI CHÚ BẮT BUỘC MÀU VÀNG HIỂN THỊ NỔI BẬT TRƯỚC KHI CHỌN PHÂN LOẠI -->
-            <div class="bg-amber-50 border-2 border-amber-400 rounded-xl p-4 shadow-sm">
-                <div class="flex items-start gap-3">
-                    <div class="text-2xl shrink-0">⚠️</div>
-                    <div class="space-y-2 text-xs text-amber-950">
-                        <h3 class="font-bold text-sm uppercase text-amber-900">
-                            Ghi chú bắt buộc — 4 điều kiện được thanh toán trực tiếp (hoàn tiền BHYT) khi nộp chứng từ có đóng mộc đỏ:
-                        </h3>
-                        <ol class="list-decimal ml-4 space-y-1 leading-relaxed">
-                            <li><strong>Cấp cứu khẩn cấp:</strong> Nhập viện cấp cứu, mất ý thức nên chưa kịp xuất trình CCCD/VNeID/thẻ BHYT trước khi ra viện.</li>
-                            <li><strong>Tự mua thuốc/vật tư ngoài (Thông tư 22/2024/TT-BYT):</strong> Thuốc/vật tư thuộc danh mục BHYT nhưng bệnh viện hết hàng, không đấu thầu được, buộc người bệnh tự mua ngoài có hóa đơn hợp lệ.</li>
-                            <li><strong>Lỗi hệ thống / dữ liệu thẻ:</strong> Thẻ BHYT bị lỗi dữ liệu, tạm khóa không do lỗi người dân, hoặc thuộc diện ngân sách đóng nhưng chưa kịp cấp thẻ.</li>
-                            <li><strong>Cơ sở chưa ký hợp đồng BHYT:</strong> Khám chữa bệnh tại cơ sở chưa ký hợp đồng KCB BHYT trong các trường hợp luật định.</li>
-                        </ol>
-                        <p class="text-[11px] italic text-red-800 bg-amber-100/90 border border-amber-300 rounded px-2.5 py-1.5">
-                            * Lưu ý: Không áp dụng hoàn tiền cho trường hợp tự ý khám dịch vụ hoặc tự ý không xuất trình CCCD/VNeID dù có đầy đủ hóa đơn mộc đỏ.
-                        </p>
-                    </div>
+        <section id="view-BOI_THUONG" class="hidden space-y-4">
+            <!-- Thanh đầu trang gọn nhẹ -->
+            <div class="bg-white px-4 py-3 rounded-2xl shadow-xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="switchTab('CA_NHAN')"
+                        class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-lg">
+                        &larr; Trang cá nhân
+                    </button>
+                    <h2 class="font-bold text-slate-950 text-base">Gửi Đơn Thư BHYT</h2>
+                    <span id="muc2HanMucBadge" class="px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-900 font-bold text-[11px]">Hôm nay: 0/3 đơn</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="switchTab('TRA_CUU')"
+                        class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-3 py-1.5 rounded-xl text-xs">
+                        🏥 Tra cứu BHYT
+                    </button>
+                    <button type="button" id="btnMoPopupGuiDonMuc2" onclick="moPopupGuiDonTuMuc2()"
+                        class="bg-teal-800 hover:bg-teal-900 text-white font-bold px-4 py-1.5 rounded-xl text-xs shadow-xs">
+                        + Gửi Đơn Mới
+                    </button>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                <!-- Cột trái: AI phân loại nhanh & 6 nhóm chuẩn -->
-                <div class="lg:col-span-8 space-y-4">
-                    <div class="bg-white p-5 rounded-xl shadow-sm border border-teal-200 space-y-4">
-                        <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3">
-                            <div>
-                                <h2 class="font-bold text-teal-900 text-base">Mục 2: Giải Quyết & Phân Loại Quyền Lợi Bồi Thường</h2>
-                                <p class="text-xs text-slate-500">Hỏi nhanh để AI tự động chọn đúng loại đơn trong 6 nhóm chuẩn và đẩy hồ sơ sang Cán bộ xử lý</p>
+            <!-- Ghi chú hạn mức 1 dòng gọn -->
+            <div id="muc2HanMucBanner" class="bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2 text-xs text-slate-700 flex items-center justify-between gap-2">
+                <span id="muc2HanMucText">📌 Tối đa <strong>3 đơn/ngày</strong> • Bấm vào từng mục bên dưới để chọn loại đơn cần gửi.</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <!-- Cột trái: Các danh mục đóng/mở gọn gàng -->
+                <div class="lg:col-span-8 space-y-3">
+                    <!-- Danh mục 1: Chọn loại đơn + Lưu ý 4 điều kiện hoàn tiền (đóng/mở cùng nhau) -->
+                    <details open class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden group">
+                        <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap justify-between items-center gap-2 hover:bg-slate-50 list-none">
+                            <div class="flex items-center gap-2">
+                                <span class="text-slate-400 text-xs transition-transform group-open:rotate-90">▶</span>
+                                <span class="font-bold text-sm text-slate-950">📋 Danh mục loại đơn (4 nhóm)</span>
                             </div>
-                            <button type="button" onclick="moPopupGuiDonTuMuc2()"
-                                class="bg-teal-800 hover:bg-teal-900 text-white font-bold px-4 py-2 rounded-lg text-xs shadow">
-                                + Mở Popup Nộp Phiếu / Đơn
-                            </button>
+                            <span id="badgeSelectedNhom" class="text-[11px] font-semibold text-teal-700">Chọn 1 mục để gửi</span>
+                        </summary>
+
+                        <!-- Ô lưu ý 4 điều kiện hoàn tiền BHYT chuẩn Điều 31 (40/VBHN-VPQH) & Thông tư 22/2024/TT-BYT -->
+                        <div class="px-4 py-3 bg-amber-50/85 border-t border-b border-amber-200 text-xs text-amber-950 space-y-1">
+                            <div class="font-bold text-amber-900">⚠️ Lưu ý 4 điều kiện được thanh toán trực tiếp / hoàn tiền BHYT (Điều 31 — 40/VBHN-VPQH):</div>
+                            <ol class="list-decimal ml-4 space-y-0.5 leading-snug text-[11px]">
+                                <li><strong>Cấp cứu mất ý thức:</strong> Chưa kịp xuất trình thẻ BHYT / CCCD / VNeID trước khi kết thúc đợt điều trị.</li>
+                                <li><strong>Mua thuốc hiếm / thiết bị y tế loại C, D (TT 22/2024/TT-BYT):</strong> Bệnh viện không có sẵn do đang đấu thầu, có chỉ định bác sĩ &amp; hóa đơn hợp pháp.</li>
+                                <li><strong>Lỗi thẻ / dữ liệu:</strong> Thẻ tạm khóa hoặc lỗi không do lỗi người dân, hoặc chưa kịp cấp thẻ.</li>
+                                <li><strong>Cơ sở chưa ký hợp đồng BHYT:</strong> Thuộc các trường hợp luật định có đủ chứng từ hợp lệ.</li>
+                            </ol>
+                            <p class="text-[11px] text-rose-800 font-medium pt-0.5">
+                                * Không hoàn tiền nếu tự ý khám dịch vụ hoặc cố ý không xuất trình thẻ BHYT / CCCD / VNeID.
+                            </p>
                         </div>
 
-                        <!-- Ô hỏi nhanh với placeholder chính xác theo đặc tả -->
-                        <div class="space-y-2">
-                            <label class="text-xs font-bold text-teal-900 block">🤖 AI Tự động phân loại quyền lợi:</label>
+                        <div id="grid6Nhom" class="divide-y divide-slate-100"></div>
+                    </details>
+
+                    <!-- Danh mục 2: Nhờ AI chọn loại đơn (đóng mặc định để gọn giao diện) -->
+                    <details id="muc2AiDetails" class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden group">
+                        <summary class="px-4 py-3 cursor-pointer select-none flex justify-between items-center gap-2 hover:bg-slate-50 list-none">
+                            <div class="flex items-center gap-2">
+                                <span class="text-slate-400 text-xs transition-transform group-open:rotate-90">▶</span>
+                                <span class="font-bold text-sm text-slate-900">🤖 Chưa rõ chọn loại nào? Nhờ AI phân loại</span>
+                            </div>
+                            <span class="text-[11px] text-slate-400 group-open:hidden">Bấm để mở</span>
+                            <span class="text-[11px] text-slate-400 hidden group-open:inline">Thu gọn</span>
+                        </summary>
+                        <div class="p-4 pt-3 border-t border-slate-100 space-y-3">
                             <div class="flex flex-wrap sm:flex-nowrap gap-2">
                                 <input type="text" id="muc2AiInput"
                                     onkeydown="if(event.key==='Enter') phanLoaiQuyenLoiAI('muc2')"
-                                    placeholder="Bạn hãy hỏi mình về quyền lợi bạn cần biết"
-                                    class="flex-1 border-2 border-teal-300 rounded-lg px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-teal-600 outline-none">
+                                    placeholder="Nhập ngắn gọn việc cần giải quyết..."
+                                    class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2 text-xs focus:ring-2 focus:ring-teal-600 outline-none">
                                 <button type="button" id="btnMicMuc2"
                                     onclick="batGiongNoi('muc2AiInput', 'btnMicMuc2', () => phanLoaiQuyenLoiAI('muc2'))"
-                                    class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-400 font-semibold px-3.5 py-2 rounded-lg text-xs shrink-0">
-                                    🎤 Nói câu hỏi
+                                    class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-3 py-2 rounded-xl text-xs shrink-0">
+                                    🎤 Nói
                                 </button>
-                                <button type="button" onclick="phanLoaiQuyenLoiAI('muc2')"
-                                    class="bg-teal-700 hover:bg-teal-800 text-white font-bold px-4 py-2 rounded-lg text-xs shrink-0">
-                                    ✨ AI Phân loại
+                                <button type="button" id="btnPhanLoaiMuc2" onclick="phanLoaiQuyenLoiAI('muc2')"
+                                    class="bg-teal-700 hover:bg-teal-800 text-white font-bold px-4 py-2 rounded-xl text-xs shrink-0">
+                                    Phân loại
                                 </button>
                             </div>
 
-                            <!-- Gợi ý nhanh 6 nhóm -->
-                            <div class="flex flex-wrap gap-1.5 text-[11px]">
-                                <span class="text-slate-400 self-center">Ví dụ:</span>
-                                <button type="button" onclick="thuViDuMuc2('Bệnh viện hết thuốc trong danh mục BHYT, tôi phải tự mua ngoài có hóa đơn mộc đỏ theo Thông tư 22/2024 để xin hoàn tiền')"
-                                    class="bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded border">Hoàn tiền thuốc ngoài (TT 22)</button>
-                                <button type="button" onclick="thuViDuMuc2('Bệnh viện từ chối thanh toán BHYT khi tôi nhập viện cấp cứu')"
-                                    class="bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded border">Từ chối BHYT khi cấp cứu</button>
-                                <button type="button" onclick="thuViDuMuc2('Tôi muốn thẩm định chi phí phẫu thuật thay khớp gối và vật tư y tế tiêu hao')"
-                                    class="bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded border">Phẫu thuật & Vật tư</button>
-                                <button type="button" onclick="thuViDuMuc2('Tôi đóng BHYT đủ 5 năm liên tục và mắc bệnh hiểm nghèo muốn xác nhận hưởng 100%')"
-                                    class="bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded border">5 năm liên tục / Hiểm nghèo</button>
-                            </div>
-                        </div>
-
-                        <!-- Kết quả AI phân loại -->
-                        <div id="muc2AiResult" class="hidden bg-teal-50/70 border border-teal-300 rounded-xl p-3.5 space-y-2.5 text-xs">
-                            <div class="flex flex-wrap justify-between items-center gap-2">
-                                <div>
-                                    <span class="text-slate-500">AI đã tự động chọn nhóm quyền lợi:</span>
-                                    <strong id="muc2AiSelectedLabel" class="text-teal-900 text-sm block"></strong>
+                            <!-- Kết quả AI phân loại -->
+                            <div id="muc2AiResult" class="hidden bg-teal-50/70 border border-teal-200 rounded-xl p-3 space-y-2 text-xs">
+                                <div class="flex flex-wrap justify-between items-center gap-2">
+                                    <div class="space-y-1">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span id="muc2AiLabelHint" class="text-slate-500 text-[11px]">Loại đơn phù hợp:</span>
+                                            <span id="muc2AiConfidenceBadge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+                                        </div>
+                                        <strong id="muc2AiSelectedLabel" class="text-teal-900 text-xs block"></strong>
+                                    </div>
+                                    <div id="muc2AiActions" class="flex gap-1.5 shrink-0">
+                                        <button type="button" onclick="moPopupLuatTuMuc2()"
+                                            class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-semibold px-2.5 py-1 rounded-lg">
+                                            📄 Xem luật
+                                        </button>
+                                        <button type="button" onclick="apDungMuc2VaoPopupDon()"
+                                            class="bg-teal-800 hover:bg-teal-900 text-white font-bold px-3 py-1 rounded-lg">
+                                            Gửi đơn này &rarr;
+                                        </button>
+                                    </div>
                                 </div>
-                                <div class="flex gap-2">
-                                    <button type="button" onclick="moPopupLuatTuMuc2()"
-                                        class="bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold px-3 py-1.5 rounded-lg">
-                                        📄 Xem dẫn chứng luật
-                                    </button>
-                                    <button type="button" onclick="apDungMuc2VaoPopupDon()"
-                                        class="bg-red-700 hover:bg-red-800 text-white font-bold px-3.5 py-1.5 rounded-lg shadow">
-                                        Điền sẵn & Mở Popup Nộp Đơn &rarr;
-                                    </button>
-                                </div>
+                                <div id="muc2AiWarn" class="hidden bg-rose-50 border border-rose-200 text-rose-800 p-2 rounded font-semibold"></div>
                             </div>
-                            <p id="muc2AiReason" class="text-slate-700"></p>
-                            <div id="muc2AiWarn" class="hidden bg-red-50 border border-red-300 text-red-800 p-2 rounded font-semibold"></div>
-                            <div id="muc2AiDocs" class="text-slate-600"></div>
                         </div>
-
-                        <!-- 6 NHÓM CHUẨN (Tự động chọn & làm nổi bật khi AI phân loại) -->
-                        <div>
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="text-xs font-bold uppercase text-slate-600">6 Nhóm Quyền Lợi / Loại Đơn Chuẩn (Bấm để chọn & nộp phiếu):</span>
-                                <span id="badgeSelectedNhom" class="text-[11px] font-semibold text-teal-700"></span>
-                            </div>
-                            <div id="grid6Nhom" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
-                        </div>
-                    </div>
+                    </details>
                 </div>
 
-                <!-- Cột phải: Đơn thư đã gửi của người dân -->
+                <!-- Cột phải: Danh mục Lịch sử đơn đã gửi (đóng/mở được) -->
                 <div class="lg:col-span-4">
-                    <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-                        <div class="flex justify-between items-center border-b pb-2">
-                            <h3 class="font-bold text-sm text-teal-900">Hồ Sơ / Đơn Đã Gửi Của Bạn</h3>
-                            <span id="badgeCCCD" class="text-[11px] bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full font-medium"></span>
+                    <details open class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden group">
+                        <summary class="px-4 py-3 cursor-pointer select-none flex justify-between items-center gap-2 hover:bg-slate-50 list-none">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="text-slate-400 text-xs transition-transform group-open:rotate-90">▶</span>
+                                <h3 class="font-bold text-sm text-slate-950 truncate">Lịch Sử Đơn Đã Gửi</h3>
+                            </div>
+                            <span id="badgeCCCD" class="text-[11px] bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded-full font-medium shrink-0"></span>
+                        </summary>
+                        <div class="p-3.5 pt-2.5 border-t border-slate-100">
+                            <div id="userDonList" class="space-y-2 text-xs max-h-[540px] overflow-y-auto"></div>
                         </div>
-                        <div id="userDonList" class="space-y-2.5 text-xs max-h-[560px] overflow-y-auto"></div>
-                    </div>
+                    </details>
                 </div>
             </div>
         </section>
 
         <!-- ========================================================== -->
-        <!-- MỤC 3A: BỘ PHẬN TIẾP NHẬN / CÁN BỘ XỬ LÝ                   -->
+        <!-- MỤC 3: KHU VỰC LÀM VIỆC RIÊNG THEO VAI TRÒ (TIẾP NHẬN / CHUYÊN MÔN) -->
         <!-- ========================================================== -->
-        <section id="view-CAN_BO" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-            <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-4 mb-4">
+        <section id="view-CAN_BO" class="hidden bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3 border-b pb-4">
                 <div>
-                    <h2 class="font-bold text-teal-900 text-base">Bộ Phận Tiếp Nhận — Kiểm Duyệt AI, Bổ Sung Hồ Sơ & Xử Lý Đơn</h2>
-                    <span id="roleBadge" class="text-xs text-slate-500"></span>
+                    <h2 id="cbSectionTitle" class="font-bold text-teal-900 text-base">Bộ Phận Tiếp Nhận — Xem Đơn & Chuyển Cán Bộ Chuyên Môn</h2>
+                    <span id="roleBadge" class="text-xs text-slate-600"></span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-sm">
-                    <button type="button" onclick="moPopupBieuDo()"
+                    <!-- Chuyển đổi Danh sách đơn / Lịch xử lý tuần (CHỈ HIỆN VỚI BỘ PHẬN TIẾP NHẬN) -->
+                    <div id="tiepNhanViewSwitch" class="hidden inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200 text-xs">
+                        <button type="button" id="btnViewCbList" onclick="chuyenCheDoXemCanBo('LIST')"
+                            class="px-3 py-1 rounded-md bg-slate-900 text-white font-bold">📋 Danh sách đơn</button>
+                        <button type="button" id="btnViewCbSchedule" onclick="chuyenCheDoXemCanBo('SCHEDULE')"
+                            class="px-3 py-1 rounded-md text-slate-700 hover:bg-white font-semibold">📅 Lịch xử lý tuần</button>
+                    </div>
+                    <button type="button" id="btnCbBieuDo" onclick="moPopupBieuDo()"
                         class="bg-indigo-700 hover:bg-indigo-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold shadow">
-                        📊 Xem Biểu Đồ Thống Kê
+                        📊 Xem Thống Kê
                     </button>
-                    <input type="text" id="cbSearch" oninput="loadDonThu()" placeholder="Tìm từ khóa, mã đơn, họ tên..."
-                        class="border rounded-lg px-3 py-1.5 text-xs w-44">
-                    <select id="cbFilterLoai" onchange="loadDonThu()" class="border rounded-lg px-2.5 py-1.5 text-xs max-w-[230px]">
-                        <option value="">-- Tất cả 6 nhóm quyền lợi --</option>
-                        <option value="Khiếu nại mức hưởng / Từ chối thanh toán BHYT">1. Khiếu nại mức hưởng / Từ chối BHYT</option>
-                        <option value="Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)">2. Thanh toán trực tiếp (Hoàn tiền)</option>
-                        <option value="Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế">3. Thẩm định Phẫu thuật & Vật tư</option>
-                        <option value="Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục">4. Bệnh hiểm nghèo / 5 năm liên tục</option>
-                        <option value="Kiến nghị, phản ánh chất lượng khám chữa bệnh BHYT">5. Kiến nghị, phản ánh chất lượng KCB</option>
-                        <option value="Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT">6. Gia hạn / Chuyển đổi thẻ BHYT</option>
+                </div>
+            </div>
+
+            <!-- Thanh tóm tắt SLA & tiến độ xử lý (Gợi ý 3: cảnh báo đơn quá hạn >= 3 ngày làm việc) -->
+            <div id="cbSlaSummaryBar" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs"></div>
+
+            <!-- PANEL A: DANH SÁCH ĐƠN THƯ -->
+            <div id="cbListPanel" class="space-y-3">
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <input type="text" id="cbSearch" oninput="loadDonThu()" placeholder="Tìm mã đơn, tiêu đề, tên..."
+                        class="border rounded-lg px-3 py-1.5 text-xs w-52">
+                    <select id="cbFilterLoai" onchange="loadDonThu()" class="border rounded-lg px-2.5 py-1.5 text-xs max-w-[260px]">
+                        <option value="">-- Tất cả 4 nhóm quyền lợi --</option>
+                        <option value="Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)">1. Thanh toán trực tiếp (Hoàn tiền)</option>
+                        <option value="Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế">2. Đối chiếu Phẫu thuật & Thiết bị y tế</option>
+                        <option value="Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục">3. Bệnh hiểm nghèo / 5 năm liên tục</option>
+                        <option value="Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT">4. Gia hạn / Chuyển đổi thẻ BHYT</option>
                     </select>
                     <select id="cbFilterTrangThai" onchange="loadDonThu()" class="border rounded-lg px-2.5 py-1.5 text-xs">
                         <option value="">-- Tất cả trạng thái --</option>
                         <option value="Chờ tiếp nhận">Chờ tiếp nhận</option>
-                        <option value="Yêu cầu bổ sung hồ sơ">Yêu cầu bổ sung hồ sơ</option>
                         <option value="Đang xử lý">Đang xử lý</option>
+                        <option value="Yêu cầu bổ sung hồ sơ">Chờ bổ sung hồ sơ</option>
                         <option value="Đã hoàn thành">Đã hoàn thành</option>
+                        <option value="Từ chối tiếp nhận">Từ chối tiếp nhận</option>
                     </select>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left border-collapse">
+                        <thead class="bg-slate-100">
+                            <tr>
+                                <th class="p-2.5 border">Mã đơn & Thời hạn</th>
+                                <th class="p-2.5 border">Loại đơn & Kiểm tra</th>
+                                <th class="p-2.5 border">Người gửi</th>
+                                <th class="p-2.5 border">Tiêu đề & Nội dung</th>
+                                <th class="p-2.5 border">Trạng thái & Chuyên môn</th>
+                                <th class="p-2.5 border">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cbTableBody"></tbody>
+                    </table>
                 </div>
             </div>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-xs text-left border-collapse">
-                    <thead class="bg-slate-100">
-                        <tr>
-                            <th class="p-2.5 border">Mã đơn</th>
-                            <th class="p-2.5 border">Nhãn phân loại AI & Kiểm duyệt</th>
-                            <th class="p-2.5 border">Công dân</th>
-                            <th class="p-2.5 border">Tiêu đề & Nội dung</th>
-                            <th class="p-2.5 border">Trạng thái</th>
-                            <th class="p-2.5 border">Thao tác cán bộ</th>
-                        </tr>
-                    </thead>
-                    <tbody id="cbTableBody"></tbody>
-                </table>
+            <!-- PANEL B: LỊCH XỬ LÝ TRONG TUẦN CỦA CÁN BỘ CHUYÊN MÔN (CHỈ DÀNH CHO BỘ PHẬN TIẾP NHẬN) -->
+            <div id="cbWeeklySchedulePanel" class="hidden space-y-3">
+                <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="taiLichXuLyTuan(lichTuanOffset - 1)"
+                            class="bg-white hover:bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-lg font-semibold">&larr; Tuần trước</button>
+                        <button type="button" onclick="taiLichXuLyTuan(0)"
+                            class="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1 rounded-lg font-bold">Tuần này</button>
+                        <button type="button" onclick="taiLichXuLyTuan(lichTuanOffset + 1)"
+                            class="bg-white hover:bg-slate-100 border border-slate-300 px-2.5 py-1 rounded-lg font-semibold">Tuần sau &rarr;</button>
+                        <span id="lichTuanRangeLabel" class="font-bold text-sky-900 ml-1">Đang tải lịch tuần...</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label class="font-semibold text-slate-600">Lọc cán bộ:</label>
+                        <select id="lichTuanFilterCanBo" onchange="taiLichXuLyTuan(lichTuanOffset)"
+                            class="border border-sky-300 bg-white rounded-lg px-2.5 py-1 text-xs font-medium">
+                            <option value="">-- Tất cả Cán bộ chuyên môn --</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="text-[11px] text-slate-500">
+                    Theo dõi nhanh từng Cán bộ chuyên môn xử lý đơn nào vào <strong>ngày nào, buổi nào (Sáng / Chiều)</strong> trong tuần kèm trạng thái và cảnh báo quá hạn. Bấm trực tiếp vào thẻ đơn để xem cột mốc chi tiết.
+                </p>
+                <div id="cbWeeklyScheduleGrid" class="overflow-x-auto"></div>
             </div>
         </section>
 
@@ -668,7 +783,7 @@
                                 <th class="p-2.5 border">Thao tác</th>
                             </tr>
                         </thead>
-                        <tbody id="adminTableLuat"></tbody>
+                        <tbody id="adminTableLuat" class="font-policy-tnr text-sm"></tbody>
                     </table>
                 </div>
             </div>
@@ -691,38 +806,32 @@
         class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-50 p-4">
         <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
             <div class="bg-teal-900 text-white px-5 py-3.5 flex justify-between items-center shrink-0">
-                <h3 class="font-bold text-sm uppercase">Nộp Phiếu / Đơn Giải Quyết Quyền Lợi BHYT</h3>
+                <h3 class="font-bold text-sm uppercase">Gửi Đơn Thư BHYT</h3>
                 <button type="button" onclick="closeModal('modalGuiDon')"
                     class="text-white hover:text-amber-300 font-bold text-lg">&times;</button>
             </div>
             <form id="formDonThu" class="p-5 space-y-3 text-sm overflow-y-auto">
-                <!-- Hộp cảnh báo vàng 4 điều kiện hoàn tiền ngay đầu Popup -->
-                <div class="bg-amber-50 border border-amber-400 rounded-lg p-3 text-[11px] text-amber-950 space-y-1">
-                    <div class="font-bold text-amber-900">⚠️ 4 Điều kiện được thanh toán trực tiếp (hoàn tiền BHYT) có chứng từ đóng mộc đỏ:</div>
-                    <ul class="list-disc ml-4 space-y-0.5">
-                        <li><strong>Cấp cứu khẩn cấp:</strong> Mất ý thức chưa kịp xuất trình CCCD/VNeID/thẻ BHYT trước khi ra viện.</li>
-                        <li><strong>Tự mua thuốc/vật tư ngoài (TT 22/2024/TT-BYT):</strong> Bệnh viện hết hàng, không đấu thầu được, có hóa đơn hợp lệ.</li>
-                        <li><strong>Lỗi hệ thống / dữ liệu thẻ:</strong> Thẻ tạm khóa không do lỗi người dân hoặc ngân sách đóng chưa kịp cấp thẻ.</li>
-                        <li><strong>Cơ sở chưa ký hợp đồng BHYT:</strong> Theo các trường hợp luật định.</li>
-                    </ul>
-                    <div class="italic text-red-700">* Không áp dụng hoàn tiền cho trường hợp tự ý khám dịch vụ hoặc tự ý không xuất trình CCCD/VNeID dù có hóa đơn mộc đỏ.</div>
+                <!-- Hạn mức 1 dòng gọn -->
+                <div id="popupHanMucBox" class="bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 text-[11px] text-slate-700 flex flex-wrap justify-between items-center gap-2">
+                    <span>📌 Tối đa <strong>3 đơn/ngày</strong> • Tiếp nhận xong sẽ chuyển cán bộ chuyên môn xử lý.</span>
+                    <span id="popupHanMucBadge" class="font-bold text-sky-900">Hôm nay: 0/3 đơn</span>
                 </div>
 
-                <!-- Ô hỏi nhanh AI ngay trong Popup -->
-                <div class="bg-teal-50 border border-teal-200 rounded-lg p-2.5 space-y-1.5">
-                    <label class="text-[11px] font-bold text-teal-900 block">🤖 Hỏi nhanh để AI tự động chọn đúng Loại đơn:</label>
-                    <div class="flex gap-1.5">
-                        <input type="text" id="popupAiInput"
-                            onkeydown="if(event.key==='Enter'){event.preventDefault(); phanLoaiQuyenLoiAI('popup');}"
-                            placeholder="Bạn hãy hỏi mình về quyền lợi bạn cần biết"
-                            class="flex-1 border rounded-lg px-2.5 py-1.5 text-xs bg-white">
-                        <button type="button" id="btnMicPopup"
-                            onclick="batGiongNoi('popupAiInput', 'btnMicPopup', () => phanLoaiQuyenLoiAI('popup'))"
-                            class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-2.5 py-1 rounded text-xs font-semibold">🎤</button>
-                        <button type="button" onclick="phanLoaiQuyenLoiAI('popup')"
-                            class="bg-teal-700 hover:bg-teal-800 text-white px-3 py-1 rounded text-xs font-bold">Phân loại</button>
+                <!-- Danh mục đóng/mở: 4 điều kiện hoàn tiền -->
+                <details class="bg-amber-50 border border-amber-300 rounded-lg text-[11px] text-amber-950">
+                    <summary class="px-3 py-2 font-bold text-amber-900 cursor-pointer select-none">
+                        ⚠️ Xem 4 điều kiện hoàn tiền BHYT (Bấm để mở)
+                    </summary>
+                    <div class="px-3 pb-2.5 pt-1 border-t border-amber-200 space-y-1">
+                        <ul class="list-disc ml-4 space-y-0.5">
+                            <li><strong>Cấp cứu mất ý thức:</strong> Chưa kịp xuất trình thẻ BHYT / CCCD / VNeID trước khi kết thúc đợt điều trị.</li>
+                            <li><strong>Mua thuốc hiếm / thiết bị y tế loại C, D (TT 22/2024/TT-BYT):</strong> Bệnh viện không có sẵn do đang đấu thầu, có chỉ định &amp; hóa đơn hợp pháp.</li>
+                            <li><strong>Lỗi thẻ:</strong> Khóa/lỗi không do người dân hoặc chưa kịp cấp thẻ.</li>
+                            <li><strong>Cơ sở chưa ký HĐ BHYT:</strong> Theo các trường hợp luật định.</li>
+                        </ul>
+                        <div class="text-rose-700 font-medium">* Không hoàn tiền nếu tự ý khám dịch vụ hoặc không trình CCCD/VNeID.</div>
                     </div>
-                </div>
+                </details>
 
                 <input type="hidden" name="nhanAIGoiY" id="inputNhanAIGoiY">
                 <input type="hidden" name="linhVuc" id="inputLinhVuc" value="Bảo hiểm Y tế (BHYT)">
@@ -730,51 +839,54 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="text-xs font-semibold text-slate-600">Số CCCD</label>
-                        <input type="text" name="maDinhDanh" id="formCCCD" value="079203001234" required
-                            class="w-full border rounded-lg px-3 py-1.5 mt-1 text-xs">
+                        <input type="text" name="maDinhDanh" id="formCCCD" value="079203001234" required readonly
+                            class="w-full border border-slate-200 rounded-lg px-3 py-1.5 mt-1 text-xs bg-slate-100 text-slate-700 cursor-not-allowed font-medium">
                     </div>
                     <div>
                         <label class="text-xs font-semibold text-slate-600">Họ và tên</label>
-                        <input type="text" name="hoVaTen" id="formHoTen" value="Lê Minh Tuấn" required
-                            class="w-full border rounded-lg px-3 py-1.5 mt-1 text-xs">
+                        <input type="text" name="hoVaTen" id="formHoTen" value="Lê Minh Tuấn" required readonly
+                            class="w-full border border-slate-200 rounded-lg px-3 py-1.5 mt-1 text-xs bg-slate-100 text-slate-700 cursor-not-allowed font-medium">
                     </div>
                 </div>
 
                 <div>
-                    <div class="flex justify-between items-center">
-                        <label class="text-xs font-semibold text-slate-600">Loại đơn / Nhóm quyền lợi (6 nhóm chuẩn) *</label>
-                        <span id="popupAiBadge" class="hidden text-[11px] bg-amber-300 text-slate-900 px-2 py-0.5 rounded-full font-bold">✨ AI tự động chọn</span>
+                    <div class="flex justify-between items-center gap-2">
+                        <label class="text-xs font-semibold text-slate-600">Loại đơn</label>
+                        <span id="popupAiBadge" class="hidden text-[11px] bg-amber-300 text-slate-900 px-2 py-0.5 rounded-full font-bold">✨ AI đã chọn</span>
                     </div>
-                    <select name="loaiThu" id="inputLoaiThu" required
-                        class="w-full border-2 border-teal-400 rounded-lg px-3 py-2 mt-1 bg-amber-50 font-semibold text-xs transition-all">
-                        <option value="Khiếu nại mức hưởng / Từ chối thanh toán BHYT">1. Khiếu nại mức hưởng / Từ chối thanh toán BHYT</option>
-                        <option value="Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)">2. Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)</option>
-                        <option value="Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế">3. Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế</option>
-                        <option value="Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục">4. Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục</option>
-                        <option value="Kiến nghị, phản ánh chất lượng khám chữa bệnh BHYT">5. Kiến nghị, phản ánh chất lượng khám chữa bệnh BHYT</option>
-                        <option value="Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT">6. Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT</option>
+                    <select name="loaiThu" id="inputLoaiThu" required disabled
+                        class="appearance-none w-full border border-slate-200 rounded-lg px-3 py-2 mt-1 bg-slate-100 text-slate-900 font-semibold text-xs cursor-not-allowed">
+                        <option value="Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)">1. Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)</option>
+                        <option value="Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế">2. Đối chiếu mức chi trả BHYT Phẫu thuật & Thiết bị y tế</option>
+                        <option value="Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục">3. Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục</option>
+                        <option value="Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT">4. Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT</option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="text-xs font-semibold text-slate-600">Tiêu đề phiếu / đơn *</label>
+                    <label class="text-xs font-semibold text-slate-600">Tiêu đề *</label>
                     <input type="text" name="tieuDe" id="inputTieuDe" required placeholder="Nhập tiêu đề..."
                         class="w-full border rounded-lg px-3 py-1.5 mt-1 text-xs">
                 </div>
                 <div>
-                    <label class="text-xs font-semibold text-slate-600">Nội dung trình bày & Căn cứ *</label>
-                    <textarea name="noiDung" id="inputNoiDung" rows="4" required placeholder="Trình bày rõ sự việc, bệnh viện, thời gian khám..."
+                    <label class="text-xs font-semibold text-slate-600">Nội dung *</label>
+                    <textarea name="noiDung" id="inputNoiDung" rows="4" required placeholder="Nhập nội dung..."
                         class="w-full border rounded-lg px-3 py-1.5 mt-1 text-xs"></textarea>
                 </div>
-                <div>
-                    <label class="text-xs font-semibold text-slate-600 block mb-1">Đính kèm chứng từ (Hóa đơn mộc đỏ, Giấy ra viện, Giấy chuyển tuyến...)</label>
-                    <input type="file" name="fileDinhKem" class="text-xs">
+                <div class="space-y-2">
+                    <div class="flex flex-wrap justify-between items-center gap-1">
+                        <label class="text-xs font-semibold text-slate-700">Đính kèm từng giấy tờ riêng biệt</label>
+                        <span class="text-[10px] font-medium text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full">
+                            Ảnh (.JPG, .JPEG, .PNG, .WEBP) &amp; .PDF • Tối đa 10MB/tệp
+                        </span>
+                    </div>
+                    <div id="popupFileSlotsContainer" class="space-y-1.5"></div>
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t">
                     <button type="button" onclick="closeModal('modalGuiDon')"
                         class="px-4 py-2 rounded-lg bg-slate-200 text-xs font-semibold">Hủy</button>
-                    <button type="submit"
-                        class="px-5 py-2 rounded-lg bg-teal-800 hover:bg-teal-900 text-white text-xs font-bold shadow">Gửi hồ sơ sang Bộ phận Tiếp nhận</button>
+                    <button type="submit" id="btnSubmitFormDon"
+                        class="px-5 py-2 rounded-lg bg-teal-800 hover:bg-teal-900 text-white text-xs font-bold shadow">Gửi đơn lên Bộ phận Tiếp nhận</button>
                 </div>
             </form>
         </div>
@@ -820,18 +932,8 @@
 
             <!-- Khu vực hội thoại chính -->
             <div class="p-4 flex-1 overflow-y-auto flex flex-col space-y-3 bg-slate-50">
-                <div id="chatBox" class="h-[360px] overflow-y-auto bg-white p-4 rounded-xl border border-slate-200 space-y-3.5 text-sm">
+                <div id="chatBox" class="h-[390px] overflow-y-auto bg-white p-4 rounded-xl border border-slate-200 space-y-3.5 text-sm">
                     <!-- Tin nhắn chào mừng sẽ được nạp động theo thẻ BHYT cá nhân -->
-                </div>
-
-                <!-- Câu hỏi gợi ý thực tế (tối giản màu, tập trung nội dung) -->
-                <div id="suggestedQuestions" class="flex flex-wrap gap-1.5">
-                    <button type="button" onclick="guiChat('Tôi đang ở Quận 5, đi khám bệnh viện nào hưởng BHYT tốt nhất và chỉ đường giúp tôi?')"
-                        class="text-xs bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1 rounded-full font-medium">Gợi ý bệnh viện hưởng tốt ở Quận 5 + chỉ đường</button>
-                    <button type="button" onclick="guiChat('Tôi muốn khám tổng quát và đưa người thân nhập viện hồi sức tim mạch thì tổng chi phí dự kiến bao nhiêu?')"
-                        class="text-xs bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1 rounded-full font-medium">Khám tổng quát + người thân nhập viện hồi sức tốn bao nhiêu?</button>
-                    <button type="button" onclick="guiChat('Bệnh viện hết thuốc, tôi tự mua ngoài có hóa đơn mộc đỏ theo Thông tư 22 thì có được hoàn tiền không?')"
-                        class="text-xs bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1 rounded-full font-medium">Hoàn tiền thuốc mua ngoài (Thông tư 22)?</button>
                 </div>
 
                 <!-- Ô nhập tin nhắn + Micro vi-VN + Gửi -->
@@ -874,23 +976,21 @@
                 <button type="button" onclick="closeModal('modalLuatBHYT')"
                     class="bg-rose-500 hover:bg-rose-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold shrink-0">✕ Đóng</button>
             </div>
-            <div id="modalLuatScrollBody" class="p-6 overflow-y-auto bg-sky-50/40 text-slate-800 leading-relaxed space-y-4 text-sm">
-                <div class="text-center border-b border-sky-200 pb-3.5 space-y-1">
-                    <p class="font-bold uppercase text-xs tracking-wider text-slate-700">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</p>
-                    <p class="font-semibold text-xs text-slate-600">Độc lập - Tự do - Hạnh phúc</p>
-                    <p class="pt-1.5 font-bold text-base uppercase text-sky-900 tracking-wide">VĂN BẢN CHÍNH SÁCH Y TẾ & QUYỀN LỢI BẢO HIỂM Y TẾ</p>
-                    <p id="popupTomTatApDung" class="mt-1.5 text-xs font-semibold text-sky-900 bg-sky-100 border border-sky-200 inline-block px-3.5 py-1 rounded-full"></p>
-                    <div id="popupLocBadge" class="hidden text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 inline-block px-3 py-0.5 rounded-full font-medium mt-1"></div>
+            <div id="modalLuatScrollBody" class="p-6 overflow-y-auto bg-slate-50 text-black leading-relaxed space-y-4 text-base font-policy-tnr">
+                <div class="text-center border-b border-slate-300 pb-3.5 space-y-1">
+                    <p class="font-bold uppercase text-sm tracking-wider text-black">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</p>
+                    <p class="font-bold text-sm text-black underline underline-offset-4">Độc lập - Tự do - Hạnh phúc</p>
+                    <p class="pt-2 font-bold text-lg uppercase text-black tracking-wide">VĂN BẢN CHÍNH SÁCH Y TẾ & QUYỀN LỢI BẢO HIỂM Y TẾ</p>
                 </div>
-                <div class="bg-white p-5 rounded-2xl border border-sky-100 shadow-xs space-y-3.5">
-                    <p id="popupTenDieu" class="font-bold text-sky-900 text-base leading-snug"></p>
-                    <div id="popupNoiDungDayDu" class="text-sm leading-7 space-y-3"></div>
-                    <p class="text-slate-500 text-xs pt-2 border-t border-slate-100">Căn cứ pháp lý: <span id="popupTuKhoa" class="italic"></span></p>
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+                    <p id="popupTenDieu" class="font-bold text-black text-lg leading-snug"></p>
+                    <div id="popupNoiDungDayDu" class="text-[16px] leading-8 space-y-3.5 text-justify text-black"></div>
+                    <p class="text-black text-sm pt-2.5 border-t border-slate-200"><strong class="font-bold text-black">Căn cứ pháp lý:</strong> <span id="popupTuKhoa" class="italic text-slate-800"></span></p>
                 </div>
                 <div class="flex justify-end">
                     <button type="button" onclick="closeModal('modalLuatBHYT')"
-                        class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-5 py-2 rounded-xl text-xs shadow-xs">
-                        ✓ Đã hiểu — Quay lại danh sách bệnh viện tối ưu trong Quận
+                        class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-5 py-2 rounded-xl text-sm shadow-xs">
+                        ✓ Đã hiểu — Đóng văn bản
                     </button>
                 </div>
             </div>
@@ -912,7 +1012,7 @@
                     <div class="h-64 flex justify-center"><canvas id="chartTrangThai"></canvas></div>
                 </div>
                 <div class="bg-slate-50 p-4 rounded-xl border">
-                    <h4 class="text-xs font-bold uppercase text-slate-600 mb-3 text-center">Số lượng đơn theo 6 Nhóm Quyền Lợi BHYT</h4>
+                    <h4 class="text-xs font-bold uppercase text-slate-600 mb-3 text-center">Số lượng đơn theo 4 Nhóm Quyền Lợi BHYT</h4>
                     <div class="h-64 flex justify-center"><canvas id="chartLinhVuc"></canvas></div>
                 </div>
             </div>
@@ -964,25 +1064,11 @@
             </div>
             <form onsubmit="submitBoSungHoSo(event)" class="p-5 space-y-3 text-xs">
                 <p id="bs_labelDon" class="font-semibold text-amber-900 bg-amber-50 p-2 rounded border border-amber-200"></p>
+                <div id="bs_phamViXuLy" class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2"></div>
                 <input type="hidden" id="bs_maDon">
                 <div class="space-y-1.5">
-                    <label class="font-bold text-slate-700 block">Chọn nhanh giấy tờ còn thiếu:</label>
-                    <label class="flex items-center gap-2 p-2 border rounded hover:bg-slate-50 cursor-pointer">
-                        <input type="checkbox" class="bs-check" value="Thiếu Giấy chuyển tuyến BHYT hợp lệ">
-                        <span>Thiếu Giấy chuyển tuyến BHYT hợp lệ</span>
-                    </label>
-                    <label class="flex items-center gap-2 p-2 border rounded hover:bg-slate-50 cursor-pointer">
-                        <input type="checkbox" class="bs-check" value="Thiếu Giấy ra viện có đóng mộc đỏ của cơ sở y tế">
-                        <span>Thiếu Giấy ra viện có đóng mộc đỏ của cơ sở y tế</span>
-                    </label>
-                    <label class="flex items-center gap-2 p-2 border rounded hover:bg-slate-50 cursor-pointer">
-                        <input type="checkbox" class="bs-check" value="Thiếu Hóa đơn mua thuốc/vật tư ngoài hợp lệ & xác nhận hết hàng (TT 22/2024)">
-                        <span>Thiếu Hóa đơn mua thuốc/vật tư ngoài & xác nhận hết hàng (TT 22/2024)</span>
-                    </label>
-                    <label class="flex items-center gap-2 p-2 border rounded hover:bg-slate-50 cursor-pointer">
-                        <input type="checkbox" class="bs-check" value="Thiếu Bảng kê chi phí KCB / Bản sao CCCD & Thẻ BHYT">
-                        <span>Thiếu Bảng kê chi phí KCB / Bản sao CCCD & Thẻ BHYT</span>
-                    </label>
+                    <label class="font-bold text-slate-700 block">Chọn giấy tờ còn thiếu theo đúng loại đơn này:</label>
+                    <div id="bs_checklistContainer" class="space-y-1.5"></div>
                 </div>
                 <div>
                     <label class="font-bold text-slate-700 block mb-1">Ghi chú hướng dẫn bổ sung cho công dân:</label>
@@ -1016,14 +1102,12 @@
                     <strong id="kd_nhanAI" class="block text-amber-800 mt-0.5"></strong>
                 </div>
                 <div>
-                    <label class="font-bold text-slate-700 block mb-1">Chốt nhóm quyền lợi chuẩn (6 nhóm):</label>
+                    <label class="font-bold text-slate-700 block mb-1">Chốt nhóm quyền lợi chuẩn (4 nhóm):</label>
                     <select id="kd_loaiMoi" class="w-full border rounded-lg px-3 py-2 bg-slate-50 font-semibold">
-                        <option value="Khiếu nại mức hưởng / Từ chối thanh toán BHYT">1. Khiếu nại mức hưởng / Từ chối thanh toán BHYT</option>
-                        <option value="Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)">2. Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)</option>
-                        <option value="Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế">3. Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế</option>
-                        <option value="Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục">4. Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục</option>
-                        <option value="Kiến nghị, phản ánh chất lượng khám chữa bệnh BHYT">5. Kiến nghị, phản ánh chất lượng khám chữa bệnh BHYT</option>
-                        <option value="Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT">6. Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT</option>
+                        <option value="Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)">1. Đề nghị thanh toán trực tiếp chi phí BHYT (Hoàn tiền)</option>
+                        <option value="Yêu cầu thẩm định quyền lợi Phẫu thuật & Vật tư y tế">2. Đối chiếu mức chi trả BHYT Phẫu thuật & Thiết bị y tế</option>
+                        <option value="Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục">3. Đề nghị xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục</option>
+                        <option value="Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT">4. Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT</option>
                     </select>
                 </div>
                 <div>
@@ -1207,8 +1291,20 @@
                         class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs">
                 </div>
                 <div class="md:col-span-2">
+                    <label class="text-xs font-semibold text-slate-600 block mb-0.5">Vai trò xử lý *</label>
+                    <select id="tn_vai_tro" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-slate-50 font-semibold">
+                        <option value="TIEP_NHAN">Bộ phận Tiếp nhận (nhận đơn & chuyển chuyên môn)</option>
+                        <option value="CAN_BO">Cán bộ Chuyên môn (thụ lý, yêu cầu bổ sung & trả kết quả)</option>
+                    </select>
+                </div>
+                <div class="md:col-span-2">
                     <label class="text-xs font-semibold text-slate-600 block mb-0.5">Chức vụ / Đơn vị</label>
                     <input type="text" id="tn_chuc_vu" value="Chuyên viên Bộ phận Tiếp nhận BHYT"
+                        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="text-xs font-semibold text-slate-600 block mb-0.5">Chuyên môn / Nhiệm vụ phụ trách</label>
+                    <input type="text" id="tn_nhiem_vu" placeholder="VD: Chuyên môn: Thanh toán trực tiếp (Hoàn tiền); Đối chiếu Phẫu thuật & Vật tư"
                         class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs">
                 </div>
                 <div class="md:col-span-2 flex justify-end gap-2 pt-2 border-t">
@@ -1396,8 +1492,8 @@
                                 </h4>
                                 <span id="vssid_maQLPill" class="px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-bold text-[10px]">Mã 4 (80%)</span>
                             </div>
-                            <p id="vssid_moTaDoiTuong" class="text-xs font-medium text-slate-900 bg-slate-50 p-2.5 rounded-lg border border-slate-200"></p>
-                            <div id="vssid_listQuyenLoi" class="space-y-2 max-h-[310px] overflow-y-auto pr-1"></div>
+                            <p id="vssid_moTaDoiTuong" class="text-sm font-medium text-slate-900 bg-slate-50 p-2.5 rounded-lg border border-slate-200 font-policy-tnr"></p>
+                            <div id="vssid_listQuyenLoi" class="space-y-2 max-h-[310px] overflow-y-auto pr-1 font-policy-tnr"></div>
                         </div>
                     </div>
 
@@ -1551,8 +1647,26 @@
         <option value="Bệnh viện Ung Bướu TP.HCM"></option>
     </datalist>
 
-    <script src="js/app.js"></script>
-    <script src="js/admin.js"></script>
+    <!-- POPUP XEM TRƯỚC HÌNH ẢNH CHỨNG TỪ -->
+    <div id="modalPreviewAnh" onclick="closeOnBackdrop(event, 'modalPreviewAnh')"
+        class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center z-[60] p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-slate-900 text-white px-4 py-3 flex justify-between items-center gap-2 shrink-0">
+                <span id="previewAnhTitle" class="font-bold text-xs truncate">Xem trước hình ảnh</span>
+                <button type="button" onclick="closeModal('modalPreviewAnh')"
+                    class="text-slate-300 hover:text-white font-bold text-xl leading-none px-1">&times;</button>
+            </div>
+            <div class="p-4 bg-slate-100 overflow-auto flex items-center justify-center">
+                <img id="previewAnhImg" src="" alt="Xem trước chứng từ" class="max-h-[75vh] w-auto rounded-lg shadow border border-slate-200">
+            </div>
+        </div>
+    </div>
+
+    <!-- Tách rõ JS theo chức năng: Dùng chung -> Chức năng 1 (Tra cứu & Bản đồ) -> Chức năng 2 (Đơn thư 2 tuyến) -> Quản trị -->
+    <script src="js/core.js?v=20261220q"></script>
+    <script src="js/bhyt_tracuu.js?v=20261220q"></script>
+    <script src="js/don_thu.js?v=20261220q"></script>
+    <script src="js/admin.js?v=20261220q"></script>
 </body>
 
 </html>
