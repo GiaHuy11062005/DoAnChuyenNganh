@@ -4,9 +4,50 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IS027 - Hệ Thống Quản Lý Tiếp Công Dân & Xử Lý Đơn Thư Nhiều Cấp</title>
+    <title>Cổng Thông Tin & Quyền Lợi BHYT TP.HCM</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+        }
+        /* Đồng bộ chế độ chữ to (A+) với bhyt.html qua localStorage (bhyt_large_text_mode) */
+        html.mode-large-text {
+            font-size: 125%;
+        }
+        html.mode-large-text body {
+            color: #020617 !important;
+            background-color: #f8fafc !important;
+        }
+        html.mode-large-text .text-\[10px\] {
+            font-size: 0.82rem !important;
+            line-height: 1.35 !important;
+        }
+        html.mode-large-text .text-\[11px\] {
+            font-size: 0.88rem !important;
+            line-height: 1.4 !important;
+        }
+        html.mode-large-text .text-slate-400,
+        html.mode-large-text .text-slate-500,
+        html.mode-large-text .text-slate-600 {
+            color: #1e293b !important;
+        }
+        html.mode-large-text .text-slate-700,
+        html.mode-large-text .text-slate-800 {
+            color: #020617 !important;
+        }
+        html.mode-large-text button,
+        html.mode-large-text input,
+        html.mode-large-text select {
+            min-height: 2.4rem;
+        }
+        html.mode-large-text .border-slate-200 {
+            border-color: #94a3b8 !important;
+        }
+    </style>
 </head>
 
 <body class="bg-sky-50/60 text-slate-800 min-h-screen">
@@ -17,12 +58,13 @@
             <h2 class="text-xl font-bold text-sky-800 text-center mb-1">🏥 Cổng Y Tế & Tiếp Công Dân</h2>
             <p class="text-xs text-slate-500 text-center mb-4">Đăng nhập theo vai trò để sử dụng hệ thống</p>
 
-            <div class="flex border-b mb-4 text-sm font-semibold">
+            <div class="flex border-b mb-3 text-sm font-semibold">
                 <button type="button" onclick="toggleAuthMode('LOGIN')" id="btnModeLogin"
                     class="flex-1 py-2 border-b-2 border-sky-600 text-sky-700">Đăng nhập</button>
                 <button type="button" onclick="toggleAuthMode('REGISTER')" id="btnModeRegister"
                     class="flex-1 py-2 text-slate-400">Đăng ký (Người dân)</button>
             </div>
+            <div id="authFeedbackIndex" class="hidden mb-3 px-3 py-2 rounded-xl text-xs font-semibold leading-snug"></div>
 
             <!-- Form Đăng nhập -->
             <form id="formLogin" onsubmit="xuLyDangNhap(event)" class="space-y-3 text-sm">
@@ -58,35 +100,45 @@
     <!-- HEADER CHÍNH CỦA HỆ THỐNG (MÀU XANH Y TẾ HIỆN ĐẠI) -->
     <header class="bg-gradient-to-r from-sky-700 via-sky-600 to-cyan-600 text-white shadow-md sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
-            <div>
-                <h1 class="text-base font-bold uppercase tracking-wide">🏥 Cổng Y Tế, Quyền Lợi BHYT & Tiếp Công Dân</h1>
-                <p class="text-[11px] text-sky-100">Tra cứu quyền lợi khám chữa bệnh, đơn thư & dữ liệu bệnh viện TP.HCM</p>
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-lg shrink-0">🏥</div>
+                <div class="min-w-0">
+                    <h1 id="headerTitle" class="text-base font-bold uppercase tracking-wide leading-tight">CỔNG THÔNG TIN &amp; QUYỀN LỢI BHYT TP.HCM</h1>
+                    <p id="headerSubtitle" class="text-[11px] text-sky-100 leading-snug">Luật BHYT sửa đổi 51/2024/QH15 • Thông tư 01/2025/TT-BYT • Dữ liệu Sở Y tế TP.HCM</p>
+                </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <!-- Thanh chuyển vai trò (ẩn/hiện nghiêm ngặt theo tài khoản) -->
-                <div class="flex flex-wrap bg-sky-900/35 p-1 rounded-xl text-xs font-semibold gap-1 border border-white/15">
+                <!-- Thanh chuyển vai trò (chỉ hiện cho TIEP_NHAN / CAN_BO / ADMIN; ẩn hoàn toàn ở chế độ Công dân) -->
+                <div id="roleTabsContainer" class="hidden flex flex-wrap bg-sky-900/35 p-1 rounded-xl text-xs font-semibold gap-1 border border-white/15">
                     <button onclick="switchRole('NGUOI_DAN')" id="btn-NGUOI_DAN"
-                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:text-white">1. Người dân</button>
+                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:text-white whitespace-nowrap">1. Người dân</button>
                     <button onclick="switchRole('TIEP_NHAN')" id="btn-TIEP_NHAN"
-                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:text-white">2. Bộ phận tiếp nhận</button>
+                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:text-white whitespace-nowrap">2. Bộ phận tiếp nhận</button>
                     <button onclick="switchRole('CAN_BO')" id="btn-CAN_BO"
-                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:text-white">3. Cán bộ xử lý</button>
+                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:text-white whitespace-nowrap">3. Cán bộ xử lý</button>
                     <button onclick="switchRole('ADMIN')" id="btn-ADMIN"
-                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:text-white">4. Quản trị</button>
+                        class="hidden px-3 py-1.5 rounded-lg text-sky-100 hover:text-white whitespace-nowrap">4. Quản trị</button>
                 </div>
 
-                <!-- NÚT CHUYỂN SANG MODULE Y TẾ / BHYT -->
-                <a href="/bhyt.html"
-                    class="bg-white hover:bg-sky-50 text-sky-800 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs flex items-center gap-1">
-                    🏥 Tra cứu Y tế & BHYT &rarr;
+                <!-- Nút gạt A+ Chữ to (đồng bộ localStorage với bhyt.html) -->
+                <button type="button" id="btnToggleLargeTextIndex" onclick="toggleCheDoChuToIndex()"
+                    title="Bật/tắt chế độ chữ to (+25%) và tương phản cao cho người lớn tuổi"
+                    class="bg-white/95 hover:bg-amber-200 text-slate-900 px-2.5 py-1.5 rounded-xl text-xs font-bold shadow-2xs transition-colors whitespace-nowrap">
+                    🔍 A+ Chữ to
+                </button>
+
+                <!-- NÚT CHUYỂN SANG TRANG CHI TIẾT BHYT -->
+                <a id="headerDetailLink" href="/bhyt.html"
+                    class="bg-white hover:bg-sky-50 text-sky-800 px-3 py-1.5 rounded-xl text-xs font-bold shadow-xs flex items-center gap-1 whitespace-nowrap transition-colors">
+                    Vào trang chi tiết BHYT &rarr;
                 </a>
 
                 <!-- Thông tin tài khoản + Đăng xuất -->
-                <div class="flex items-center gap-2 text-xs bg-white/15 px-3 py-1.5 rounded-xl border border-white/20">
+                <div class="flex flex-wrap items-center gap-2 text-xs bg-white/15 px-3 py-1.5 rounded-xl border border-white/20">
                     <span id="userGreeting" class="font-semibold text-white">Chưa đăng nhập</span>
                     <button onclick="dangXuat()"
-                        class="bg-rose-500 hover:bg-rose-600 text-white px-2.5 py-0.5 rounded-lg font-semibold">Thoát</button>
+                        class="bg-rose-500 hover:bg-rose-600 text-white px-2.5 py-0.5 rounded-lg font-semibold whitespace-nowrap">Thoát</button>
                 </div>
             </div>
         </div>
@@ -108,75 +160,224 @@
         </div>
 
         <!-- ========================================================== -->
-        <!-- MÀN HÌNH CHÍNH SAU KHI ĐĂNG NHẬP (CỔNG TIỆN ÍCH CÔNG DÂN)  -->
+        <!-- MÀN HÌNH CHÍNH CÔNG DÂN: CỔNG TỔNG QUAN QUYỀN LỢI BHYT     -->
+        <!-- MÔ HÌNH: TỔNG QUAN (index.html) -> XEM CHI TIẾT (bhyt.html) -->
         <!-- ========================================================== -->
-        <section id="view-HUB_DAN" class="hidden max-w-2xl mx-auto space-y-5 py-2">
-            <!-- 1. Khung Thông tin cá nhân -->
-            <div class="bg-white rounded-2xl shadow-sm border border-sky-100 overflow-hidden">
-                <div
-                    class="bg-gradient-to-r from-sky-700 to-cyan-600 px-5 py-3 text-white flex justify-between items-center">
-                    <span class="font-bold text-sm uppercase tracking-wide">Thông tin cá nhân</span>
-                    <span class="text-[11px] bg-white text-sky-800 font-bold px-2.5 py-0.5 rounded-full">Đã định
-                        danh</span>
-                </div>
-                <div class="p-5 flex items-center gap-4">
-                    <div
-                        class="w-16 h-16 rounded-full bg-sky-50 border-2 border-sky-500 flex items-center justify-center text-2xl font-bold text-sky-700 shrink-0">
-                        👤
-                    </div>
-                    <div class="space-y-1 text-sm">
-                        <div class="font-bold text-base text-slate-900" id="hubHoTen">Đang tải...</div>
-                        <div class="text-xs text-slate-600">Số CCCD / Định danh: <strong id="hubCCCD"
-                                class="text-sky-700">---</strong></div>
-                        <div class="text-xs text-slate-500">Tài khoản: <span id="hubUsername">---</span> • Vai trò:
-                            <strong>Công dân</strong>
+        <section id="view-HUB_DAN" class="hidden max-w-6xl mx-auto space-y-6 py-1">
+            <!-- 1. KHỐI HERO TỔNG QUAN BHYT & TRẠNG THÁI THẺ CÔNG DÂN -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <!-- Cột trái: Điểm mới Luật BHYT 51/2024 + CTA chính -->
+                <div class="lg:col-span-7 bg-gradient-to-br from-sky-800 via-sky-700 to-teal-700 text-white rounded-3xl p-6 shadow-md border border-sky-600/40 flex flex-col justify-between gap-5">
+                    <div class="space-y-3">
+                        <div class="inline-flex items-center gap-2 text-[11px] font-bold bg-white/15 border border-white/25 px-3 py-1 rounded-full">
+                            <span>✨ Chính sách BHYT hiện hành tại TP.HCM</span>
+                            <span>•</span>
+                            <span>Luật 51/2024/QH15</span>
                         </div>
+                        <h2 class="text-xl sm:text-2xl font-extrabold leading-snug">
+                            Cổng Tổng Quan Quyền Lợi BHYT TP.HCM
+                        </h2>
+                        <p class="text-xs sm:text-sm text-sky-100 leading-relaxed">
+                            Nắm nhanh mức chi trả BHYT đúng/trái tuyến, tìm cơ sở y tế phù hợp và gửi đơn bảo vệ quyền lợi — mọi thông tin chi tiết đều đồng bộ trực tiếp theo hồ sơ thẻ của bạn.
+                        </p>
+
+                        <!-- 3 điểm mới nổi bật của Luật BHYT 51/2024 -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
+                            <div class="bg-white/12 border border-white/20 rounded-2xl p-3 space-y-1">
+                                <div class="font-bold text-white flex items-center gap-1.5"><span>🚑</span><span>Cấp cứu 24/7</span></div>
+                                <p class="text-[11px] text-sky-100 leading-snug">Cấp cứu thông tuyến toàn quốc (Điều 28), hưởng trọn mức thẻ như đúng tuyến.</p>
+                            </div>
+                            <div class="bg-white/12 border border-white/20 rounded-2xl p-3 space-y-1">
+                                <div class="font-bold text-white flex items-center gap-1.5"><span>🧬</span><span>62 bệnh hiếm</span></div>
+                                <p class="text-[11px] text-sky-100 leading-snug">Lên thẳng Cấp Chuyên sâu hưởng 100% mức thẻ không cần giấy chuyển viện.</p>
+                            </div>
+                            <div class="bg-white/12 border border-white/20 rounded-2xl p-3 space-y-1">
+                                <div class="font-bold text-white flex items-center gap-1.5"><span>🗺️</span><span>Khác địa giới</span></div>
+                                <p class="text-[11px] text-sky-100 leading-snug">Tạm trú, công tác, sinh viên hưởng đủ tại Cấp Ban đầu &amp; Cơ bản toàn quốc.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <a href="/bhyt.html"
+                            class="inline-flex items-center gap-2 bg-white hover:bg-amber-300 text-sky-900 font-extrabold px-5 py-3 rounded-2xl text-xs sm:text-sm shadow-sm transition-colors">
+                            <span>Xem chi tiết quyền lợi &amp; Hồ sơ BHYT</span>
+                            <span>&rarr;</span>
+                        </a>
+                        <a href="/bhyt.html?tab=tracuu"
+                            class="inline-flex items-center gap-1.5 bg-sky-900/40 hover:bg-sky-900/60 text-white border border-white/30 font-semibold px-4 py-3 rounded-2xl text-xs transition-colors">
+                            🔍 Tra cứu nhanh bệnh &amp; chi phí
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Thẻ tóm tắt trạng thái công dân (dữ liệu thật từ ho_so_bhyt) -->
+                <div class="lg:col-span-5 bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-sky-200 flex flex-col justify-between gap-4">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                            <span class="text-xs font-extrabold uppercase tracking-wide text-sky-900">🪪 Trạng Thái Thẻ BHYT Của Bạn</span>
+                            <span id="hubCardStatusBadge"
+                                class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                                Đang kiểm tra...
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-12 h-12 rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-center text-2xl shrink-0">
+                                👤
+                            </div>
+                            <div class="min-w-0">
+                                <div id="hubHoTen" class="font-extrabold text-base text-slate-950 truncate">Đang tải...</div>
+                                <div class="text-xs text-slate-600 mt-0.5">
+                                    Số CCCD: <strong id="hubCCCD" class="font-mono text-sky-800">---</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Chi tiết tóm tắt trạng thái thẻ (tự động đổi giữa Đã có thẻ vs Chưa liên kết thẻ) -->
+                        <div id="hubCardSummaryBody" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2 text-xs text-slate-700">
+                            <div class="animate-pulse text-slate-500">Đang đối chiếu dữ liệu thẻ BHYT từ hệ thống...</div>
+                        </div>
+                    </div>
+
+                    <div class="pt-1">
+                        <a id="hubCardActionLink" href="/bhyt.html"
+                            class="w-full inline-flex items-center justify-center gap-1.5 bg-sky-700 hover:bg-sky-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-2xs transition-colors">
+                            <span>Xem chi tiết thẻ</span>
+                            <span>&rarr;</span>
+                        </a>
                     </div>
                 </div>
             </div>
 
-            <!-- 2. Khung 2 Icon Chức năng + Lịch sử đơn thư -->
-            <div class="bg-white rounded-3xl shadow-md border-2 border-slate-200 p-6 space-y-6">
-                <!-- Hàng 2 Icon tròn -->
-                <div class="grid grid-cols-2 gap-6 text-center">
-                    <!-- Icon 1: Xử lý đơn thư -->
-                    <button type="button" onclick="moPhanHeDonThu()"
-                        class="group flex flex-col items-center gap-2.5 p-4 rounded-2xl hover:bg-teal-50 transition">
-                        <div
-                            class="w-20 h-20 rounded-full bg-teal-100 border-2 border-teal-600 group-hover:bg-teal-700 group-hover:text-white flex items-center justify-center text-3xl shadow-sm transition">
-                            📄
-                        </div>
-                        <span class="font-bold text-sm text-slate-800 group-hover:text-teal-900">Xử lý đơn thư</span>
-                        <span class="text-[11px] text-slate-500">Gửi khiếu nại, phản ánh & xem lịch tiếp dân</span>
-                    </button>
+            <!-- 2. 3 THẺ TRỤ CỘT ĐỀ TÀI BHYT -->
+            <div class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-extrabold uppercase tracking-wide text-slate-900">
+                        📌 Các Chuyên Mục Quyền Lợi BHYT Trọng Tâm
+                    </h3>
+                    <span class="text-xs text-slate-500">Chọn chuyên mục để mở ngay đúng màn hình chi tiết</span>
+                </div>
 
-                    <!-- Icon 2: Bảo hiểm Y tế -->
-                    <a href="/bhyt.html"
-                        class="group flex flex-col items-center gap-2.5 p-4 rounded-2xl hover:bg-emerald-50 transition">
-                        <div
-                            class="w-20 h-20 rounded-full bg-emerald-100 border-2 border-emerald-600 group-hover:bg-emerald-600 group-hover:text-white flex items-center justify-center text-3xl shadow-sm transition">
-                            🏥
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Thẻ 1 (Nổi bật chính): Tra cứu Quyền lợi & Chi phí BHYT -->
+                    <a href="/bhyt.html?tab=tracuu"
+                        class="group bg-gradient-to-b from-sky-50/90 to-white rounded-2xl p-5 border-2 border-sky-400 hover:border-sky-600 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4">
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="w-11 h-11 rounded-2xl bg-sky-600 text-white flex items-center justify-center text-xl shadow-2xs">
+                                    🩺
+                                </div>
+                                <span class="text-[10px] font-extrabold uppercase bg-sky-600 text-white px-2.5 py-0.5 rounded-full">
+                                    Nổi bật
+                                </span>
+                            </div>
+                            <h4 class="font-extrabold text-base text-slate-950 group-hover:text-sky-800">
+                                Tra cứu Quyền lợi &amp; Chi phí BHYT
+                            </h4>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                Tính % mức hưởng đúng/trái tuyến, 6 tình huống 1 chạm không cần gõ, đối chiếu danh mục BHYT chi trả &amp; tự trả thêm.
+                            </p>
                         </div>
-                        <span class="font-bold text-sm text-slate-800 group-hover:text-emerald-900">Bảo hiểm Y tế</span>
-                        <span class="text-[11px] text-slate-500">Tra cứu quyền lợi, bệnh viện & Luật BHYT</span>
+                        <div class="pt-2 border-t border-sky-100 flex items-center justify-between text-xs font-bold text-sky-800 group-hover:text-sky-950">
+                            <span>Xem chi tiết</span>
+                            <span class="transition-transform group-hover:translate-x-1">&rarr;</span>
+                        </div>
+                    </a>
+
+                    <!-- Thẻ 2: Bản đồ 145 Cơ sở Y tế TP.HCM -->
+                    <a href="/bhyt.html?tab=tracuu&focus=map"
+                        class="group bg-white rounded-2xl p-5 border border-slate-200 hover:border-teal-500 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4">
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="w-11 h-11 rounded-2xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center text-xl">
+                                    🗺️
+                                </div>
+                                <span class="text-[10px] font-bold bg-teal-50 text-teal-900 border border-teal-200 px-2.5 py-0.5 rounded-full">
+                                    22 Quận/Huyện &amp; TP. Thủ Đức
+                                </span>
+                            </div>
+                            <h4 id="hubCard2Title" class="font-extrabold text-base text-slate-950 group-hover:text-teal-800">
+                                Bản đồ 145 Cơ sở Y tế TP.HCM
+                            </h4>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                Tìm bệnh viện theo 3 cấp chuyên môn, lọc khám Thứ 7, cấp cứu 24/7 và chỉ đường đúng tuyến gần vị trí của bạn.
+                            </p>
+                        </div>
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-teal-800 group-hover:text-teal-950">
+                            <span>Xem chi tiết</span>
+                            <span class="transition-transform group-hover:translate-x-1">&rarr;</span>
+                        </div>
+                    </a>
+
+                    <!-- Thẻ 3: Đơn thư Bảo vệ Quyền lợi BHYT -->
+                    <a href="/bhyt.html?tab=donthu"
+                        class="group bg-white rounded-2xl p-5 border border-slate-200 hover:border-indigo-500 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4">
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center text-xl">
+                                    📋
+                                </div>
+                                <span id="hubDonBadge"
+                                    class="text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full">
+                                    Đang tải...
+                                </span>
+                            </div>
+                            <h4 class="font-extrabold text-base text-slate-950 group-hover:text-indigo-800">
+                                Đơn thư Bảo vệ Quyền lợi BHYT
+                            </h4>
+                            <p class="text-xs text-slate-600 leading-relaxed">
+                                Hoàn tiền BHYT trực tiếp, khiếu nại từ chối thanh toán, xác nhận 5 năm liên tục &amp; gia hạn, liên kết thẻ BHYT.
+                            </p>
+                        </div>
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-indigo-800 group-hover:text-indigo-950">
+                            <span>Xem chi tiết</span>
+                            <span class="transition-transform group-hover:translate-x-1">&rarr;</span>
+                        </div>
                     </a>
                 </div>
+            </div>
 
-                <!-- Mục Lịch sử đơn thư (có nút mũi tên đóng/mở như phác thảo) -->
-                <div class="border-t pt-4">
-                    <button type="button" onclick="toggleLichSuHub()"
-                        class="w-full flex justify-between items-center text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border">
-                        <div class="flex items-center gap-2">
-                            <span class="font-bold text-sm text-teal-900">Lịch sử đơn thư</span>
-                            <span id="hubCountDon"
-                                class="text-xs bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded-full">0</span>
-                        </div>
-                        <span id="hubArrow"
-                            class="text-xs font-bold text-slate-600 border rounded px-2 py-0.5 bg-white">▼ Xem</span>
-                    </button>
-
-                    <div id="hubLichSuList" class="hidden mt-3 space-y-2 text-xs max-h-60 overflow-y-auto"></div>
+            <!-- 3. THANH SỐ LIỆU QUY MÔ HỆ THỐNG (KPI STRIP) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-lg shrink-0">🏥</div>
+                    <div>
+                        <div id="kpiCoSoYTe" class="text-lg font-extrabold text-sky-900 leading-tight">145+</div>
+                        <div class="text-[11px] font-semibold text-slate-600">Cơ sở Y tế TP.HCM</div>
+                    </div>
                 </div>
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-lg shrink-0">🩺</div>
+                    <div>
+                        <div id="kpiBenhDichVu" class="text-lg font-extrabold text-teal-900 leading-tight">136+</div>
+                        <div class="text-[11px] font-semibold text-slate-600">Danh mục Bệnh &amp; Dịch vụ</div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-lg shrink-0">⚖️</div>
+                    <div>
+                        <div id="kpiQuyDinhLuat" class="text-lg font-extrabold text-amber-900 leading-tight">112+</div>
+                        <div class="text-[11px] font-semibold text-slate-600">Quy định Luật BHYT</div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-lg shrink-0">✨</div>
+                    <div>
+                        <div class="text-lg font-extrabold text-indigo-900 leading-tight">24/7</div>
+                        <div class="text-[11px] font-semibold text-slate-600">Trợ lý Hồ sơ AI 24/7</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. THANH TÓM TẮT 1 DÒNG: ĐƠN THƯ QUYỀN LỢI GẦN ĐÂY (CHỈ HIỆN KHI CÔNG DÂN CÓ ĐƠN) -->
+            <div id="hubRecentDonBar"
+                class="hidden bg-white rounded-2xl px-4 py-3 border border-indigo-200 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div id="hubRecentDonText" class="flex flex-wrap items-center gap-2 min-w-0"></div>
+                <a href="/bhyt.html?tab=donthu"
+                    class="text-indigo-800 hover:text-indigo-950 font-bold whitespace-nowrap shrink-0">
+                    Xem chi tiết &rarr;
+                </a>
             </div>
         </section>
 
@@ -527,9 +728,54 @@
         let danhSachCanBo = [];
         let currentUser = JSON.parse(localStorage.getItem('user_is027')) || null;
         let chartTT = null, chartLV = null;
+        const LARGE_TEXT_STORAGE_KEY = 'bhyt_large_text_mode';
+
+        function escapeHTMLIndex(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function apDungCheDoChuToIndex(enabled) {
+            const isOn = Boolean(enabled);
+            document.documentElement.classList.toggle('mode-large-text', isOn);
+            try { localStorage.setItem(LARGE_TEXT_STORAGE_KEY, isOn ? '1' : '0'); } catch {}
+            const btn = document.getElementById('btnToggleLargeTextIndex');
+            if (btn) {
+                btn.innerText = isOn ? '🔍 A+ Chữ to: BẬT' : '🔍 A+ Chữ to';
+                btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+                btn.className = isOn
+                    ? 'bg-amber-300 hover:bg-amber-400 text-slate-950 px-2.5 py-1.5 rounded-xl text-xs font-extrabold shadow-xs ring-2 ring-white transition-colors whitespace-nowrap'
+                    : 'bg-white/95 hover:bg-amber-200 text-slate-900 px-2.5 py-1.5 rounded-xl text-xs font-bold shadow-2xs transition-colors whitespace-nowrap';
+            }
+        }
+
+        function toggleCheDoChuToIndex() {
+            apDungCheDoChuToIndex(!document.documentElement.classList.contains('mode-large-text'));
+        }
+
+        try {
+            if (localStorage.getItem(LARGE_TEXT_STORAGE_KEY) === '1') {
+                apDungCheDoChuToIndex(true);
+            }
+        } catch {}
+
+        function hienLoiAuthIndex(msg, isSuccess = false) {
+            const el = document.getElementById('authFeedbackIndex');
+            if (!el) return;
+            el.innerText = msg || 'Đăng nhập thất bại, vui lòng kiểm tra lại tài khoản/mật khẩu.';
+            el.className = isSuccess
+                ? 'mb-3 px-3 py-2 rounded-xl text-xs font-semibold leading-snug bg-emerald-50 border border-emerald-300 text-emerald-900'
+                : 'mb-3 px-3 py-2 rounded-xl text-xs font-semibold leading-snug bg-rose-50 border border-rose-300 text-rose-800';
+            el.classList.remove('hidden');
+        }
 
         // === ĐĂNG NHẬP / ĐĂNG KÝ / PHÂN QUYỀN ===
         function toggleAuthMode(mode) {
+            document.getElementById('authFeedbackIndex')?.classList.add('hidden');
             document.getElementById('formLogin').classList.toggle('hidden', mode !== 'LOGIN');
             document.getElementById('formRegister').classList.toggle('hidden', mode !== 'REGISTER');
             document.getElementById('btnModeLogin').className = mode === 'LOGIN' ? 'flex-1 py-2 border-b-2 border-teal-700 text-teal-800' : 'flex-1 py-2 text-slate-400';
@@ -538,37 +784,54 @@
 
         async function xuLyDangNhap(e) {
             e.preventDefault();
-            const res = await fetch('/api/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    tenDangNhap: document.getElementById('loginUser').value,
-                    matKhau: document.getElementById('loginPass').value
-                })
-            });
-            const data = await res.json();
-            if (!data.success) return alert(data.message);
+            document.getElementById('authFeedbackIndex')?.classList.add('hidden');
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        tenDangNhap: document.getElementById('loginUser').value.trim(),
+                        matKhau: document.getElementById('loginPass').value
+                    })
+                });
+                let data = null;
+                try { data = await res.json(); } catch {}
+                if (!res.ok || !data?.success || !data?.user) {
+                    return hienLoiAuthIndex(data?.error || data?.message || 'Đăng nhập thất bại, vui lòng kiểm tra lại tài khoản/mật khẩu.', false);
+                }
 
-            currentUser = data.user;
-            localStorage.setItem('user_is027', JSON.stringify(currentUser));
-            apDungPhanQuyen();
+                currentUser = data.user;
+                localStorage.setItem('user_is027', JSON.stringify(currentUser));
+                apDungPhanQuyen();
+            } catch (err) {
+                hienLoiAuthIndex(err?.message || 'Không thể kết nối máy chủ để đăng nhập.', false);
+            }
         }
 
         async function xuLyDangKy(e) {
             e.preventDefault();
-            const res = await fetch('/api/register', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    hoTen: document.getElementById('regName').value,
-                    maDinhDanh: document.getElementById('regCCCD').value,
-                    tenDangNhap: document.getElementById('regUser').value,
-                    matKhau: document.getElementById('regPass').value
-                })
-            });
-            const data = await res.json();
-            alert(data.message);
-            if (data.success) toggleAuthMode('LOGIN');
+            document.getElementById('authFeedbackIndex')?.classList.add('hidden');
+            try {
+                const res = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        hoTen: document.getElementById('regName').value.trim(),
+                        maDinhDanh: document.getElementById('regCCCD').value.trim(),
+                        tenDangNhap: document.getElementById('regUser').value.trim(),
+                        matKhau: document.getElementById('regPass').value
+                    })
+                });
+                let data = null;
+                try { data = await res.json(); } catch {}
+                if (!res.ok || !data?.success) {
+                    return hienLoiAuthIndex(data?.error || data?.message || 'Đăng ký thất bại, vui lòng kiểm tra lại thông tin.', false);
+                }
+                toggleAuthMode('LOGIN');
+                hienLoiAuthIndex(data.message || 'Đăng ký thành công! Bạn hãy đăng nhập.', true);
+            } catch (err) {
+                hienLoiAuthIndex(err?.message || 'Không thể kết nối máy chủ để đăng ký.', false);
+            }
         }
 
         function dangXuat() {
@@ -582,24 +845,51 @@
                 return;
             }
             document.getElementById('authOverlay').classList.add('hidden');
-            document.getElementById('userGreeting').innerText = `${currentUser.ho_ten} (${currentUser.vai_tro})`;
 
             const role = currentUser.vai_tro;
-            document.getElementById('btn-NGUOI_DAN').classList.toggle('hidden', role !== 'NGUOI_DAN');
-            // Tách biệt quyền: ADMIN chỉ dùng tab Quản trị CRUD, KHÔNG hiện tab Tiếp nhận / Cán bộ
-            document.getElementById('btn-TIEP_NHAN').classList.toggle('hidden', role === 'NGUOI_DAN' || role === 'ADMIN');
-            document.getElementById('btn-CAN_BO').classList.toggle('hidden', role === 'NGUOI_DAN' || role === 'ADMIN');
-            document.getElementById('btn-ADMIN').classList.toggle('hidden', role !== 'ADMIN');
-            document.getElementById('bannerBHYT').classList.add('hidden');
+            const isCitizen = role === 'NGUOI_DAN';
+
+            // Header gọn chuẩn BHYT cho Công dân; giữ nguyên tiêu đề & tab điều phối cho TIEP_NHAN / CAN_BO / ADMIN
+            const titleEl = document.getElementById('headerTitle');
+            const subEl = document.getElementById('headerSubtitle');
+            const detailLink = document.getElementById('headerDetailLink');
+            const roleTabsWrap = document.getElementById('roleTabsContainer');
+
+            if (isCitizen) {
+                if (titleEl) titleEl.innerText = 'CỔNG THÔNG TIN & QUYỀN LỢI BHYT TP.HCM';
+                if (subEl) subEl.innerText = 'Luật BHYT sửa đổi 51/2024/QH15 • Thông tư 01/2025/TT-BYT • Dữ liệu Sở Y tế TP.HCM';
+                if (detailLink) detailLink.innerHTML = 'Vào trang chi tiết BHYT &rarr;';
+                roleTabsWrap?.classList.add('hidden');
+                document.getElementById('userGreeting').innerText = currentUser.ho_ten || 'Công dân';
+            } else {
+                if (titleEl) titleEl.innerText = 'CỔNG Y TẾ, QUYỀN LỢI BHYT & TIẾP CÔNG DÂN';
+                if (subEl) subEl.innerText = 'Quản lý tiếp nhận, xử lý đơn thư & dữ liệu bệnh viện TP.HCM';
+                if (detailLink) detailLink.innerHTML = '🏥 Tra cứu Y tế &amp; BHYT &rarr;';
+                roleTabsWrap?.classList.remove('hidden');
+                document.getElementById('userGreeting').innerText = `${currentUser.ho_ten} (${currentUser.vai_tro})`;
+            }
+
+            // Ẩn tuyệt đối nút "1. Người dân" ở chế độ Công dân; giữ nguyên phân quyền TIEP_NHAN / CAN_BO / ADMIN
+            document.getElementById('btn-NGUOI_DAN')?.classList.add('hidden');
+            document.getElementById('btn-TIEP_NHAN')?.classList.toggle('hidden', isCitizen || role === 'ADMIN');
+            document.getElementById('btn-CAN_BO')?.classList.toggle('hidden', isCitizen || role === 'ADMIN');
+            document.getElementById('btn-ADMIN')?.classList.toggle('hidden', role !== 'ADMIN');
+            document.getElementById('bannerBHYT')?.classList.add('hidden');
 
             // 1. Hiển thị giao diện ngay lập tức (không chờ API)
-            if (role === 'NGUOI_DAN') {
-                document.getElementById('hubHoTen').innerText = currentUser.ho_ten || 'Công dân';
-                document.getElementById('hubCCCD').innerText = currentUser.ma_lien_ket || 'Chưa cập nhật';
-                document.getElementById('hubUsername').innerText = currentUser.ten_dang_nhap || '';
-                document.getElementById('ndCCCD').value = currentUser.ma_lien_ket || '';
-                document.getElementById('ndHoTen').value = currentUser.ho_ten || '';
+            if (isCitizen) {
+                const cccd = currentUser.ma_lien_ket || '';
+                const hubHoTen = document.getElementById('hubHoTen');
+                const hubCCCD = document.getElementById('hubCCCD');
+                if (hubHoTen) hubHoTen.innerText = currentUser.ho_ten || 'Công dân';
+                if (hubCCCD) hubCCCD.innerText = cccd || 'Chưa cập nhật';
+                const ndCccd = document.getElementById('ndCCCD');
+                const ndHoTen = document.getElementById('ndHoTen');
+                if (ndCccd) ndCccd.value = cccd;
+                if (ndHoTen) ndHoTen.value = currentUser.ho_ten || '';
                 switchRole('HUB_DAN');
+                // Nạp song song hồ sơ thẻ BHYT thật + số liệu KPI quy mô hệ thống
+                taiTongQuanCongDan(cccd);
             } else if (role === 'ADMIN') {
                 switchRole('ADMIN');
             } else {
@@ -607,7 +897,92 @@
             }
 
             // 2. Tải dữ liệu nền sau (có try/catch chống crash)
-            await loadCanBoVaLich();
+            if (!isCitizen) {
+                await loadCanBoVaLich();
+            }
+        }
+
+        async function taiTongQuanCongDan(cccd) {
+            try {
+                const [kpiRes, hoSoRes] = await Promise.all([
+                    fetch('/api/tong-quan-he-thong').then(r => r.json()).catch(() => null),
+                    cccd ? fetch(`/api/ca-nhan/${encodeURIComponent(cccd)}`).then(r => r.json()).catch(() => null) : Promise.resolve(null)
+                ]);
+
+                // Cập nhật KPI Strip + tiêu đề Thẻ 2 từ dữ liệu DB thật
+                if (kpiRes && kpiRes.success) {
+                    const bv = Number(kpiRes.soCoSoYTe) || 145;
+                    const benh = Number(kpiRes.soBenhDichVu) || 136;
+                    const qd = Number(kpiRes.soQuyDinhLuat) || 112;
+                    const elBV = document.getElementById('kpiCoSoYTe');
+                    const elBenh = document.getElementById('kpiBenhDichVu');
+                    const elQD = document.getElementById('kpiQuyDinhLuat');
+                    const elCard2 = document.getElementById('hubCard2Title');
+                    if (elBV) elBV.innerText = `${bv}+`;
+                    if (elBenh) elBenh.innerText = `${benh}+`;
+                    if (elQD) elQD.innerText = `${qd}+`;
+                    if (elCard2) elCard2.innerText = `Bản đồ ${bv} Cơ sở Y tế TP.HCM`;
+                }
+
+                // Cập nhật Thẻ tóm tắt trạng thái công dân (có thẻ vs chưa liên kết thẻ)
+                const badgeEl = document.getElementById('hubCardStatusBadge');
+                const bodyEl = document.getElementById('hubCardSummaryBody');
+                const actionEl = document.getElementById('hubCardActionLink');
+                const hoTenEl = document.getElementById('hubHoTen');
+
+                const hoSo = hoSoRes?.hoSo || null;
+                const nguoiDan = hoSoRes?.nguoiDan || null;
+                if (nguoiDan?.ho_va_ten && hoTenEl) {
+                    hoTenEl.innerText = nguoiDan.ho_va_ten;
+                }
+
+                if (hoSo && hoSo.ma_the_bhyt) {
+                    const muc = Number(hoSo.muc_huong_co_ban ?? 80);
+                    const noiDK = hoSo.noi_dang_ky_kcb || 'Chưa cập nhật';
+                    const du5Nam = Boolean(hoSo.du_5_nam_lien_tuc);
+                    if (badgeEl) {
+                        badgeEl.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300';
+                        badgeEl.innerText = `Đang hiệu lực • Hưởng ${muc}%`;
+                    }
+                    if (bodyEl) {
+                        bodyEl.className = 'bg-emerald-50/60 border border-emerald-200 rounded-2xl p-3.5 space-y-2 text-xs text-slate-800';
+                        bodyEl.innerHTML = `
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="text-slate-600 shrink-0">Nơi ĐK ban đầu:</span>
+                                <strong class="text-slate-950 text-right">${escapeHTMLIndex(noiDK)}</strong>
+                            </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-slate-600">Mốc 5 năm liên tục:</span>
+                                <span class="font-bold ${du5Nam ? 'text-emerald-800' : 'text-slate-700'}">
+                                    ${du5Nam ? '✓ Đã đủ 5 năm liên tục' : 'Chưa đủ 5 năm liên tục'}
+                                </span>
+                            </div>
+                        `;
+                    }
+                    if (actionEl) {
+                        actionEl.className = 'w-full inline-flex items-center justify-center gap-1.5 bg-sky-700 hover:bg-sky-800 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-2xs transition-colors';
+                        actionEl.innerHTML = '<span>Xem chi tiết thẻ</span><span>&rarr;</span>';
+                    }
+                } else {
+                    if (badgeEl) {
+                        badgeEl.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-950 border border-amber-300';
+                        badgeEl.innerText = 'Chưa liên kết thẻ BHYT';
+                    }
+                    if (bodyEl) {
+                        bodyEl.className = 'bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5 space-y-1.5 text-xs text-amber-950';
+                        bodyEl.innerHTML = `
+                            <div class="font-bold">Tài khoản chưa có dữ liệu thẻ BHYT trên hệ thống.</div>
+                            <p class="text-[11px] text-amber-900 leading-relaxed">Bạn có thể vào trang chi tiết để liên kết thẻ BHYT với cơ quan BHXH hoặc tra cứu ước tính theo chế độ giả lập.</p>
+                        `;
+                    }
+                    if (actionEl) {
+                        actionEl.className = 'w-full inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold px-4 py-2.5 rounded-xl text-xs shadow-2xs transition-colors';
+                        actionEl.innerHTML = '<span>Liên kết / Xem chi tiết</span><span>&rarr;</span>';
+                    }
+                }
+            } catch (err) {
+                console.error('Lỗi tải tổng quan công dân:', err);
+            }
         }
 
         async function loadCanBoVaLich() {
@@ -695,19 +1070,56 @@
                 ? list.filter(d => d.ma_dinh_danh === currentUser.ma_lien_ket)
                 : list;
 
-            document.getElementById('listDonNguoiDan').innerHTML = donCuaDan.map(d => `
-                <div onclick="xemChiTietModal('${d.ma_don_thu}')" class="p-3 border rounded-lg hover:bg-teal-50 cursor-pointer">
-                    <div class="flex justify-between font-bold">
-                        <span class="text-teal-800">${d.ma_don_thu}</span>
-                        <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900">${d.trang_thai_hien_tai}</span>
+            const listDonNdEl = document.getElementById('listDonNguoiDan');
+            if (listDonNdEl) {
+                listDonNdEl.innerHTML = donCuaDan.map(d => `
+                    <div onclick="xemChiTietModal('${escapeHTMLIndex(d.ma_don_thu)}')" class="p-3 border rounded-lg hover:bg-teal-50 cursor-pointer">
+                        <div class="flex justify-between font-bold">
+                            <span class="text-teal-800">${escapeHTMLIndex(d.ma_don_thu)}</span>
+                            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900">${escapeHTMLIndex(d.trang_thai_hien_tai)}</span>
+                        </div>
+                        <div class="font-medium text-slate-800 mt-1">${escapeHTMLIndex(d.tieu_de)}</div>
+                        <div class="text-slate-500 mt-0.5">${escapeHTMLIndex(d.loai_thu)} • ${escapeHTMLIndex(d.linh_vuc || 'Hành chính')} (Bấm xem chi tiết)</div>
                     </div>
-                    <div class="font-medium text-slate-800 mt-1">${d.tieu_de}</div>
-                    <div class="text-slate-500 mt-0.5">${d.loai_thu} • ${d.linh_vuc || 'Hành chính'} (Bấm xem chi tiết)</div>
-                </div>
-            `).join('') || '<p class="text-slate-400">Bạn chưa gửi đơn thư nào.</p>';
+                `).join('') || '<p class="text-slate-400">Bạn chưa gửi đơn thư nào.</p>';
+            }
 
-            document.getElementById('hubCountDon').innerText = donCuaDan.length;
-            document.getElementById('hubLichSuList').innerHTML = document.getElementById('listDonNguoiDan').innerHTML;
+            // Cập nhật badge số đơn trên Thẻ 3 & thanh tóm tắt 1 dòng "Đơn thư quyền lợi gần đây"
+            const badgeDon = document.getElementById('hubDonBadge');
+            if (badgeDon) {
+                const dangMo = donCuaDan.filter(d => {
+                    const st = String(d.trang_thai_hien_tai || '');
+                    return st !== 'Đã hoàn thành' && !st.includes('Từ chối');
+                }).length;
+                if (dangMo > 0) {
+                    badgeDon.className = 'text-[11px] font-bold bg-amber-100 text-amber-950 border border-amber-300 px-2.5 py-0.5 rounded-full';
+                    badgeDon.innerText = `${dangMo} đơn đang xử lý`;
+                } else if (donCuaDan.length > 0) {
+                    badgeDon.className = 'text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-0.5 rounded-full';
+                    badgeDon.innerText = `${donCuaDan.length} đơn đã gửi`;
+                } else {
+                    badgeDon.className = 'text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 px-2.5 py-0.5 rounded-full';
+                    badgeDon.innerText = 'Chưa có đơn';
+                }
+            }
+
+            const recentBar = document.getElementById('hubRecentDonBar');
+            const recentText = document.getElementById('hubRecentDonText');
+            if (recentBar && recentText) {
+                if (donCuaDan.length > 0) {
+                    const latest = donCuaDan[0];
+                    recentText.innerHTML = `
+                        <span class="font-extrabold text-indigo-950 shrink-0">📨 Đơn thư quyền lợi gần đây:</span>
+                        <span class="font-mono font-bold text-sky-900 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-lg">${escapeHTMLIndex(latest.ma_don_thu)}</span>
+                        <span class="text-slate-800 font-medium truncate max-w-md">${escapeHTMLIndex(latest.tieu_de)}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-950 border border-amber-200 shrink-0">${escapeHTMLIndex(latest.trang_thai_hien_tai)}</span>
+                        ${donCuaDan.length > 1 ? `<span class="text-[11px] text-slate-500 shrink-0">(+${donCuaDan.length - 1} đơn khác)</span>` : ''}
+                    `;
+                    recentBar.classList.remove('hidden');
+                } else {
+                    recentBar.classList.add('hidden');
+                }
+            }
 
             const cbOpts = danhSachCanBo.map(c => `<option value="${c.ma_can_bo}">${c.ten_can_bo}</option>`).join('');
             document.getElementById('tableTiepNhan').innerHTML = list.map(d => `

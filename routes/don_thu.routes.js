@@ -109,7 +109,7 @@ const CHUYEN_MON_MAC_DINH = [
         ten_can_bo: 'Nguyễn Thị Lan',
         ten_dang_nhap: 'chuyenmon1',
         chuc_vu: 'Cán bộ chuyên môn BHYT',
-        nhiem_vu: 'Chuyên môn: Thanh toán trực tiếp chi phí BHYT (Hoàn tiền)',
+        nhiem_vu: 'Chuyên môn: Thanh toán trực tiếp chi phí BHYT (Hoàn tiền); Khiếu nại mức hưởng / Từ chối thanh toán BHYT',
         sdt: '0903112201'
     },
     {
@@ -594,8 +594,33 @@ router.post(
 
         await client.query('BEGIN');
 
-        // RÀNG BUỘC 1: Giới hạn tối đa 3 đơn thư / ngày cho mỗi tài khoản người dân
-        const daGuiHomNay = await demDonGuiHomNay(client, maDinhDanh);
+        // Khóa giao dịch theo mã định danh công dân để chống gửi song song vượt hạn mức
+        await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [maDinhDanh]);
+
+        // RÀNG BUỘC 0 (Bảo vệ phân vùng tài khoản chưa có thẻ BHYT):
+        // Với các nhóm đòi hỏi thẻ BHYT đang hiệu lực (Hoàn tiền BHYT, Xác nhận quyền lợi Bệnh hiểm nghèo / 5 năm liên tục) -> kiểm tra HO_SO_BHYT ở Backend!
+        const nhomYeuCauTheHieuLuc = [
+            NHOM_QUYEN_LOI_CHUAN[0], // Hoàn tiền BHYT
+            NHOM_QUYEN_LOI_CHUAN[2]  // Xác nhận 5 năm liên tục / Bệnh hiểm nghèo
+        ];
+        if (nhomYeuCauTheHieuLuc.includes(loaiChuan)) {
+            const hsCheck = await client.query(`SELECT MA_THE_BHYT FROM HO_SO_BHYT WHERE MA_DINH_DANH = $1 LIMIT 1`, [maDinhDanh]);
+            if (hsCheck.rows.length === 0) {
+                await client.query('ROLLBACK');
+                return res.status(400).json({
+                    success: false,
+                    code: 'CHUA_LIEN_KET_THE_BHYT',
+                    error: `Tài khoản của bạn chưa liên kết thẻ BHYT nên chưa thể nộp nhóm đơn "${loaiChuan}". Vui lòng gửi yêu cầu liên kết thẻ BHYT ở Trang cá nhân hoặc chọn Nhóm 4 (Gia hạn / Chuyển đổi / Liên kết thông tin thẻ BHYT) trước.`
+                });
+            }
+        }
+
+        // RÀNG BUỘC 1 (Bắt buộc ở Backend): Giới hạn tối đa 3 đơn thư / ngày trực tiếp bằng PostgreSQL
+        const countTodayRes = await client.query(
+            `SELECT COUNT(*)::int AS total FROM DON_THU WHERE MA_DINH_DANH = $1 AND NGAY_GUI::date = CURRENT_DATE`,
+            [maDinhDanh]
+        );
+        const daGuiHomNay = Number(countTodayRes.rows[0]?.total || 0);
         if (daGuiHomNay >= GIOI_HAN_DON_MOI_NGAY) {
             await client.query('ROLLBACK');
             return res.status(429).json({
@@ -671,12 +696,67 @@ router.post(
     }
 });
 
+// Người dân rút đơn khi đơn thuộc chính mình và đang ở trạng thái "Chờ tiếp nhận"
+router.delete('/api/don-thu/:id/rut-don', async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const maDon = String(req.params.id || '').trim();
+        const maDinhDanh = String(req.body?.maDinhDanh || req.query?.maDinhDanh || '').trim();
+        if (!maDinhDanh) {
+            return res.status(400).json({ success: false, error: 'Thiếu thông tin CCCD/Mã định danh người gửi đơn để xác thực quyền rút đơn.' });
+        }
+
+        await client.query('BEGIN');
+        const donRes = await client.query(`SELECT * FROM DON_THU WHERE MA_DON_THU = $1 FOR UPDATE`, [maDon]);
+        if (donRes.rows.length === 0) {
+            await client.query('ROLLBACK');
+            return res.status(404).json({ success: false, error: 'Không tìm thấy đơn thư cần rút.' });
+        }
+        const don = donRes.rows[0];
+        if (String(don.ma_dinh_danh || '').trim() !== maDinhDanh) {
+            await client.query('ROLLBACK');
+            return res.status(403).json({ success: false, error: 'Bạn chỉ có quyền rút đơn thư do chính mình gửi.' });
+        }
+        if (don.trang_thai_hien_tai !== 'Chờ tiếp nhận') {
+            await client.query('ROLLBACK');
+            return res.status(400).json({
+                success: false,
+                error: `Không thể rút đơn vì hồ sơ đang ở trạng thái "${don.trang_thai_hien_tai}". Chỉ được rút khi đơn đang "Chờ tiếp nhận".`
+            });
+        }
+
+        await client.query(`DELETE FROM PHIEU_PHAN_HOI WHERE MA_DON_THU = $1`, [maDon]);
+        await client.query(`DELETE FROM CHI_TIET_XU_LY_DON_THU WHERE MA_DON_THU = $1`, [maDon]);
+        await client.query(`DELETE FROM DON_THU WHERE MA_DON_THU = $1`, [maDon]);
+
+        const daGuiHomNay = await demDonGuiHomNay(client, maDinhDanh);
+        await client.query('COMMIT');
+
+        res.json({
+            success: true,
+            maDonThu: maDon,
+            message: `Đã rút và hủy đơn ${maDon} thành công.`,
+            hanMuc: {
+                daGuiHomNay,
+                gioiHanNgay: GIOI_HAN_DON_MOI_NGAY,
+                conLai: Math.max(0, GIOI_HAN_DON_MOI_NGAY - daGuiHomNay),
+                coTheGui: daGuiHomNay < GIOI_HAN_DON_MOI_NGAY
+            }
+        });
+    } catch (err) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ success: false, error: err.message });
+    } finally {
+        client.release();
+    }
+});
+
 // Bộ phận Tiếp nhận kiểm tra & chỉnh lại loại đơn nếu chưa đúng nhóm (chỉ khi đơn đang Chờ tiếp nhận)
 router.patch('/api/don-thu/:id/kiem-duyet-ai', async (req, res) => {
     try {
         const { loaiThuMoi, maCanBo, ghiChu } = req.body || {};
         if (!NHOM_QUYEN_LOI_CHUAN.includes(loaiThuMoi)) {
-            return res.status(400).json({ success: false, error: 'Loại đơn phải thuộc 1 trong 4 nhóm BHYT chuẩn.' });
+            return res.status(400).json({ success: false, error: 'Loại đơn phải thuộc 1 trong 5 nhóm BHYT chuẩn.' });
         }
         const donRes = await pool.query(`SELECT TRANG_THAI_HIEN_TAI FROM DON_THU WHERE MA_DON_THU = $1`, [req.params.id]);
         if (donRes.rows.length === 0) return res.status(404).json({ success: false, error: 'Không tìm thấy đơn.' });

@@ -5,6 +5,7 @@ const fs = require('fs');
 
 // Dịch vụ nền & các cụm Router theo từng chức năng
 const { taiToanBoBenhVienOpenData } = require('./opendata_tphcm');
+const { damBaoBangLichSuTraCuu } = require('./db');
 const chatboxRouter = require('./chatbox');
 const bhytTraCuuRouter = require('./routes/bhyt_tracuu.routes');
 const { router: donThuRouter, damBaoTaiKhoanChuyenMon } = require('./routes/don_thu.routes');
@@ -41,8 +42,9 @@ app.use(authAdminRouter);    // Tài khoản (Đăng nhập/Đăng ký) & Quản
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
     console.log(`Server chạy thành công tại: http://localhost:${PORT}`);
-    // Đảm bảo có sẵn 3 tài khoản Cán bộ chuyên môn BHYT (chuyenmon1..3) trong bảng CAN_BO & TAI_KHOAN hiện có
+    // Đảm bảo có sẵn 3 tài khoản Cán bộ chuyên môn BHYT (chuyenmon1..3) và bảng Lịch sử tra cứu AI ngữ cảnh
     damBaoTaiKhoanChuyenMon().catch(() => {});
+    damBaoBangLichSuTraCuu().catch(() => {});
     // Làm ấm bộ nhớ đệm danh sách bệnh viện từ Cổng Dữ Liệu Mở TP.HCM ngay khi khởi động
     taiToanBoBenhVienOpenData().then(od => {
         if (od.sourceOnline) {

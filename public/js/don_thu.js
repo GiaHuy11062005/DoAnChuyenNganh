@@ -2,7 +2,7 @@
 // CHỨC NĂNG 2: QUY TRÌNH ĐƠN THƯ (NGƯỜI DÂN -> TIẾP NHẬN -> CHUYÊN MÔN)
 // ==========================================================
 // ==========================================================
-// MỤC 2: GỬI ĐƠN THƯ & PHÂN LOẠI QUYỀN LỢI BHYT (4 NHÓM CHUẨN)
+// MỤC 2: GỬI ĐƠN THƯ & PHÂN LOẠI QUYỀN LỢI BHYT (5 NHÓM CHUẨN BHXH)
 // ==========================================================
 const ALLOWED_UPLOAD_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf';
 const ALLOWED_UPLOAD_EXT_RE = /\.(jpe?g|png|webp|pdf)$/i;
@@ -158,34 +158,95 @@ async function moVanBanChinhSachTheoNhom(idx) {
     }
 }
 
+function taoHtmlDieuKienHoanTienVang() {
+    return `
+        <div class="p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-950 space-y-1">
+            <div class="font-bold text-amber-900 text-[11px]">⚠️ Lưu ý 4 điều kiện được thanh toán trực tiếp / hoàn tiền BHYT (Điều 31 — 40/VBHN-VPQH):</div>
+            <ol class="list-decimal ml-4 space-y-0.5 leading-snug text-[11px]">
+                <li><strong>Cấp cứu mất ý thức:</strong> Chưa kịp xuất trình thẻ BHYT / CCCD / VNeID trước khi kết thúc đợt điều trị.</li>
+                <li><strong>Mua thuốc hiếm / thiết bị y tế loại C, D (TT 22/2024/TT-BYT):</strong> Bệnh viện không có sẵn do đang đấu thầu, có chỉ định bác sĩ &amp; hóa đơn hợp pháp.</li>
+                <li><strong>Lỗi thẻ / dữ liệu:</strong> Thẻ tạm khóa hoặc lỗi không do lỗi người dân, hoặc chưa kịp cấp thẻ.</li>
+                <li><strong>Cơ sở chưa ký hợp đồng BHYT:</strong> Thuộc các trường hợp luật định có đủ chứng từ hợp lệ.</li>
+            </ol>
+            <p class="text-[11px] text-rose-800 font-semibold pt-0.5">
+                * Không hoàn tiền nếu tự ý khám dịch vụ hoặc cố ý không xuất trình thẻ BHYT / CCCD / VNeID dù có hóa đơn mộc đỏ.
+            </p>
+        </div>
+    `;
+}
+
 function render6NhomGrid() {
     const grid = document.getElementById('grid6Nhom');
     if (!grid) return;
+    const coThe = typeof taiKhoanDaCoTheBHYT === 'function' ? taiKhoanDaCoTheBHYT() : Boolean(muc1HoSo);
 
     grid.innerHTML = NHOM_QUYEN_LOI_6.map((nhom, idx) => {
         const isSelected = idx === muc2SelectedIndex;
         const tenShow = nhom.tenHienThi || nhom.ten;
+        const checklist = nhom.checklistChuanBi || (nhom.giayToCanNop || []).map(x => x.replace(/^Thiếu\s+/i, ''));
+        const canLienKetTheTruoc = !coThe && (idx === 0 || idx === 2);
+
+        const expandedDetailHtml = isSelected ? `
+            <div class="mt-2.5 pt-2.5 border-t border-teal-200/80 space-y-2.5 text-xs" onclick="event.stopPropagation()">
+                ${canLienKetTheTruoc ? `
+                    <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span>🔒 <strong>Tài khoản chưa liên kết thẻ BHYT:</strong> Nhóm đơn này yêu cầu thẻ BHYT đang có hiệu lực. Hãy liên kết thẻ trước hoặc dùng Nhóm 4.</span>
+                        <button type="button" onclick="moPopupLienKetTheBHYT()" class="bg-teal-700 hover:bg-teal-800 text-white font-bold px-3 py-1 rounded-lg shrink-0">🔗 Liên kết thẻ ngay</button>
+                    </div>
+                ` : ''}
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-950 border border-sky-300 text-[11px] font-bold">
+                        ⏱️ Thời hạn giải quyết (SLA): ${escapeHTML(nhom.sla || 'Theo quy định BHXH')}
+                    </span>
+                </div>
+
+                ${nhom.coDieuKienHoanTien
+                    ? taoHtmlDieuKienHoanTienVang()
+                    : `<div class="p-2.5 bg-sky-50/80 border border-sky-200 rounded-xl text-[11px] text-slate-700 leading-relaxed">
+                        <strong class="text-sky-950">📌 Lưu ý nghiệp vụ:</strong> ${escapeHTML(nhom.luuYNgan || nhom.moTa || '')}
+                       </div>`
+                }
+
+                <div class="p-2.5 bg-white border border-slate-200 rounded-xl space-y-1">
+                    <div class="text-[11px] font-bold text-slate-900">📋 Checklist chứng từ cần chuẩn bị:</div>
+                    <ul class="space-y-1 text-[11px] text-slate-700">
+                        ${checklist.map(item => `
+                            <li class="flex items-start gap-1.5">
+                                <span class="text-teal-700 font-bold shrink-0">✓</span>
+                                <span>${escapeHTML(item)}</span>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            </div>
+        ` : '';
+
         return `
-            <div onclick="chonNhomQuyenLoi(${idx}, false)"
-                class="px-4 py-3 cursor-pointer transition-colors flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 ${isSelected
+            <div id="muc2NhomCard_${idx}" onclick="chonNhomQuyenLoi(${idx}, false)"
+                class="px-4 py-3 cursor-pointer transition-colors ${isSelected
                     ? 'bg-teal-50/90 border-l-4 border-l-teal-700'
                     : 'bg-white hover:bg-slate-50'}">
-                <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                    <span class="text-base leading-none shrink-0">${nhom.icon}</span>
-                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <span class="font-bold text-xs text-slate-900">${idx + 1}. ${escapeHTML(tenShow)}</span>
-                        <button type="button" onclick="event.stopPropagation(); moVanBanChinhSachTheoNhom(${idx})"
-                            title="Xem văn bản chính sách & quyền lợi của mục này"
-                            class="w-5 h-5 rounded-full border border-sky-400 bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white font-bold text-[11px] inline-flex items-center justify-center shrink-0 transition-colors leading-none">
-                            !
-                        </button>
-                        ${isSelected ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${muc2IsAISelected ? 'bg-amber-300 text-slate-950' : 'bg-teal-700 text-white'}">${muc2IsAISelected ? '✨ AI chọn' : '✓ Đang chọn'}</span>` : ''}
+                <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <span class="text-base leading-none shrink-0">${nhom.icon}</span>
+                        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span class="font-bold text-xs text-slate-900">${idx + 1}. ${escapeHTML(tenShow)}</span>
+                            <button type="button" onclick="event.stopPropagation(); moVanBanChinhSachTheoNhom(${idx})"
+                                title="Xem văn bản chính sách & quyền lợi của mục này"
+                                class="w-5 h-5 rounded-full border border-sky-400 bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white font-bold text-[11px] inline-flex items-center justify-center shrink-0 transition-colors leading-none">
+                                !
+                            </button>
+                            ${canLienKetTheTruoc ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-950 border border-amber-300">🔒 Cần liên kết thẻ</span>' : ''}
+                            ${!isSelected && nhom.sla ? `<span class="text-[10px] text-slate-500 hidden md:inline">• ⏱️ ${escapeHTML(nhom.sla.split('(')[0].trim())}</span>` : ''}
+                            ${isSelected ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${muc2IsAISelected ? 'bg-amber-300 text-slate-950' : 'bg-teal-700 text-white'}">${muc2IsAISelected ? '✨ AI chọn' : '✓ Đang chọn'}</span>` : ''}
+                        </div>
                     </div>
+                    <button type="button" onclick="event.stopPropagation(); ${canLienKetTheTruoc ? 'moPopupLienKetTheBHYT()' : `chonNhomVaMoPopup(${idx})`}"
+                        class="text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0 ${canLienKetTheTruoc ? 'bg-amber-100 text-amber-950 hover:bg-amber-200 border border-amber-300' : (isSelected ? 'bg-teal-800 text-white hover:bg-teal-900' : 'bg-slate-100 text-teal-800 hover:bg-teal-100')}">
+                        ${canLienKetTheTruoc ? '🔗 Liên kết thẻ' : 'Gửi đơn &rarr;'}
+                    </button>
                 </div>
-                <button type="button" onclick="event.stopPropagation(); chonNhomVaMoPopup(${idx})"
-                    class="text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0 ${isSelected ? 'bg-teal-800 text-white hover:bg-teal-900' : 'bg-slate-100 text-teal-800 hover:bg-teal-100'}">
-                    Gửi đơn &rarr;
-                </button>
+                ${expandedDetailHtml}
             </div>
         `;
     }).join('');
@@ -201,9 +262,42 @@ function render6NhomGrid() {
 function capNhatHuongDanLoaiDonPopup() {
     const slotsEl = document.getElementById('popupFileSlotsContainer');
     const selectEl = document.getElementById('inputLoaiThu');
+    const noticeBox = document.getElementById('popupGroupNoticeBox');
     if (!selectEl || !slotsEl) return;
     const nhom = timNhomQuyenLoiTheoTen(selectEl.value);
-    const docs = (nhom.giayToCanNop || []).map(x => x.replace(/^Thiếu\s+/i, ''));
+
+    if (noticeBox) {
+        if (nhom.coDieuKienHoanTien) {
+            noticeBox.innerHTML = `
+                <details class="bg-amber-50 border border-amber-300 rounded-lg text-[11px] text-amber-950">
+                    <summary class="px-3 py-2 font-bold text-amber-900 cursor-pointer select-none flex flex-wrap justify-between items-center gap-1">
+                        <span>⚠️ Xem 4 điều kiện hoàn tiền BHYT (Bấm để mở)</span>
+                        <span class="font-semibold text-sky-900">⏱️ SLA: ${escapeHTML(nhom.sla || '')}</span>
+                    </summary>
+                    <div class="px-3 pb-2.5 pt-1 border-t border-amber-200 space-y-1">
+                        <ul class="list-disc ml-4 space-y-0.5">
+                            <li><strong>Cấp cứu mất ý thức:</strong> Chưa kịp xuất trình thẻ BHYT / CCCD / VNeID trước khi kết thúc đợt điều trị.</li>
+                            <li><strong>Mua thuốc hiếm / thiết bị y tế loại C, D (TT 22/2024/TT-BYT):</strong> Bệnh viện không có sẵn do đang đấu thầu, có chỉ định &amp; hóa đơn hợp pháp.</li>
+                            <li><strong>Lỗi thẻ:</strong> Khóa/lỗi không do người dân hoặc chưa kịp cấp thẻ.</li>
+                            <li><strong>Cơ sở chưa ký HĐ BHYT:</strong> Theo các trường hợp luật định.</li>
+                        </ul>
+                        <div class="text-rose-700 font-medium">* Không hoàn tiền nếu tự ý khám dịch vụ hoặc không trình CCCD/VNeID.</div>
+                    </div>
+                </details>
+            `;
+        } else {
+            noticeBox.innerHTML = `
+                <div class="bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 text-[11px] text-slate-700 space-y-1">
+                    <div class="font-bold text-sky-950">⏱️ Thời hạn giải quyết (SLA): ${escapeHTML(nhom.sla || 'Theo quy định BHXH')}</div>
+                    <div>${escapeHTML(nhom.luuYNgan || nhom.moTa || '')}</div>
+                </div>
+            `;
+        }
+    }
+
+    const docs = (nhom.checklistChuanBi && nhom.checklistChuanBi.length > 0)
+        ? nhom.checklistChuanBi
+        : (nhom.giayToCanNop || []).map(x => x.replace(/^Thiếu\s+/i, ''));
 
     const allSlots = [...docs, 'Giấy tờ bổ sung khác (nếu có)'];
     slotsEl.innerHTML = allSlots.map((docLabel, i) => {
@@ -251,13 +345,13 @@ function chonNhomQuyenLoi(idx, isAI = false) {
     if (aiBadge) aiBadge.classList.toggle('hidden', !isAI);
 }
 
-function chuanBiFormGuiDonSach(loaiThuChon, isAI = false) {
+function chuanBiFormGuiDonSach(loaiThuChon, isAI = false, prefill = null) {
     const selectEl = document.getElementById('inputLoaiThu');
     if (selectEl && loaiThuChon) selectEl.value = loaiThuChon;
     if (selectEl) selectEl.disabled = true;
     document.getElementById('inputNhanAIGoiY').value = loaiThuChon || (selectEl ? selectEl.value : '');
-    document.getElementById('inputTieuDe').value = '';
-    document.getElementById('inputNoiDung').value = '';
+    document.getElementById('inputTieuDe').value = prefill?.tieuDe ? String(prefill.tieuDe).trim() : '';
+    document.getElementById('inputNoiDung').value = prefill?.noiDung ? String(prefill.noiDung).trim() : '';
     if (currentUser) {
         document.getElementById('formCCCD').value = currentUser.ma_lien_ket || '079203001234';
         document.getElementById('formHoTen').value = currentUser.ho_ten || '';
@@ -310,14 +404,19 @@ async function capNhatHanMucDonNgay() {
         popBadge.innerText = coTheGui ? `Hôm nay: ${daGuiHomNay}/${gioiHanNgay} đơn (còn ${conLai} lượt)` : `Đã đủ ${gioiHanNgay}/${gioiHanNgay} đơn hôm nay`;
         popBadge.className = coTheGui ? 'font-bold text-sky-900' : 'font-bold text-rose-700';
     }
-    if (banner && txt) {
+    if (txt) {
         if (coTheGui) {
-            banner.className = 'bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2 text-xs text-slate-700 flex items-center justify-between gap-2';
-            txt.innerHTML = `📌 Tối đa <strong>${gioiHanNgay} đơn/ngày</strong> — Hôm nay bạn còn <strong>${conLai} lượt gửi</strong>.`;
+            txt.className = 'text-xs text-slate-600';
+            txt.innerHTML = `📌 Tối đa <strong>${gioiHanNgay} đơn/ngày</strong> — Hôm nay bạn còn <strong class="text-teal-800">${conLai} lượt gửi</strong>.`;
         } else {
-            banner.className = 'bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2 text-xs text-rose-900 flex items-center justify-between gap-2';
+            txt.className = 'text-xs text-rose-700 font-semibold';
             txt.innerHTML = `⛔ Đã đủ <strong>${gioiHanNgay}/${gioiHanNgay} đơn</strong> hôm nay. Vui lòng gửi tiếp vào ngày mai.`;
         }
+    }
+    if (banner) {
+        banner.className = coTheGui
+            ? 'bg-sky-50 border border-sky-200 rounded-xl px-3.5 py-2 text-xs text-slate-700 flex items-center justify-between gap-2'
+            : 'bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2 text-xs text-rose-900 flex items-center justify-between gap-2';
     }
     if (btnOpen) {
         btnOpen.disabled = !coTheGui;
@@ -338,7 +437,7 @@ function moPopupGuiDonTuMuc2() {
         return alert(`Bạn đã gửi đủ ${hanMucDonHomNay.gioiHanNgay}/${hanMucDonHomNay.gioiHanNgay} đơn trong hôm nay. Vui lòng quay lại gửi tiếp vào ngày mai nhé.`);
     }
     if (muc2SelectedIndex < 0) {
-        return alert('Vui lòng chọn 1 loại đơn trong Danh mục loại đơn (4 nhóm) hoặc nhờ AI phân loại trước khi gửi đơn!');
+        return alert('Vui lòng chọn 1 loại đơn trong Danh mục loại đơn (5 nhóm) hoặc nhờ AI phân loại trước khi gửi đơn!');
     }
     chuanBiFormGuiDonSach(NHOM_QUYEN_LOI_6[muc2SelectedIndex].ten, muc2IsAISelected);
     openModal('modalGuiDon');
@@ -387,6 +486,8 @@ async function phanLoaiQuyenLoiAI() {
     const actionsEl = document.getElementById('muc2AiActions');
     const warnEl = document.getElementById('muc2AiWarn');
 
+    const reasonEl = document.getElementById('muc2AiReason');
+
     // Trường hợp câu hỏi NGOÀI PHẠM VI BHYT / đơn thư -> Chặn rõ, KHÔNG ép chọn bừa
     if (data.laNgoaiPhamVi || data.nhomIndex < 0) {
         muc2LastAIData = null;
@@ -395,6 +496,10 @@ async function phanLoaiQuyenLoiAI() {
             box.className = 'bg-amber-50/80 border border-amber-300 rounded-xl p-3 space-y-2 text-xs';
             document.getElementById('muc2AiLabelHint').innerText = 'Không thể phân loại:';
             document.getElementById('muc2AiSelectedLabel').innerText = '⚠️ Nội dung ngoài phạm vi đơn thư BHYT';
+            if (reasonEl) {
+                reasonEl.classList.remove('hidden');
+                reasonEl.innerText = data.lyDoPhanLoai || 'Vui lòng mô tả rõ vướng mắc về quyền lợi BHYT để hệ thống phân loại.';
+            }
             if (confBadge) {
                 confBadge.classList.remove('hidden');
                 confBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-950';
@@ -406,14 +511,16 @@ async function phanLoaiQuyenLoiAI() {
         return;
     }
 
-    muc2LastAIData = data;
+    muc2LastAIData = { ...data, promptGoc: prompt };
     const nhomInfo = NHOM_QUYEN_LOI_6[data.nhomIndex] || timNhomQuyenLoiTheoTen(data.nhomQuyenLoi);
     const tenShow = nhomInfo?.tenHienThi || data.nhomQuyenLoi;
 
-    // Tự động chọn (auto-select) & làm nổi bật đúng nhóm trong 4 nhóm chuẩn
+    // Tự động mở danh mục 5 nhóm, chọn (auto-select) & làm nổi bật đúng nhóm tương ứng
+    const listDet = document.getElementById('muc2ListDetails');
+    if (listDet) listDet.open = true;
     chonNhomQuyenLoi(data.nhomIndex, true);
 
-    // Đồng bộ loại đơn (KHÔNG tự điền sẵn Tiêu đề & Nội dung để công dân tự nhập)
+    // Đồng bộ loại đơn
     document.getElementById('inputLoaiThu').value = data.nhomQuyenLoi;
     document.getElementById('inputNhanAIGoiY').value = data.nhomQuyenLoi;
     capNhatHuongDanLoaiDonPopup();
@@ -424,12 +531,20 @@ async function phanLoaiQuyenLoiAI() {
         ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
         : (conf >= 65 ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-slate-200 text-slate-800 border border-slate-300');
 
-    // Hiển thị panel kết quả gọn ở Mục 2 (không hiện các dòng note nhỏ rườm rà)
+    // Hiển thị panel kết quả gọn ở Mục 2 + nút mở form điền sẵn tiêu đề & nội dung
     if (box) {
         box.classList.remove('hidden');
         box.className = 'bg-teal-50/70 border border-teal-200 rounded-xl p-3 space-y-2 text-xs';
-        document.getElementById('muc2AiLabelHint').innerText = 'Loại đơn phù hợp:';
+        document.getElementById('muc2AiLabelHint').innerText = 'AI đã chọn & làm nổi bật bên dưới:';
         document.getElementById('muc2AiSelectedLabel').innerText = `${data.nhomIndex + 1}. ${tenShow}`;
+        if (reasonEl) {
+            if (data.lyDoPhanLoai) {
+                reasonEl.classList.remove('hidden');
+                reasonEl.innerText = data.lyDoPhanLoai;
+            } else {
+                reasonEl.classList.add('hidden');
+            }
+        }
         if (actionsEl) actionsEl.classList.remove('hidden');
 
         if (confBadge) {
@@ -454,12 +569,18 @@ function moPopupLuatTuMuc2() {
     moPopupLuatTheoObj(muc2LastAIData.luatKhop, muc2LastAIData.doanBoiVang);
 }
 
-function apDungMuc2VaoPopupDon() {
+function apDungMuc2VaoPopupDon(prefillContent = true) {
     if (!hanMucDonHomNay.coTheGui) {
         return alert(`Bạn đã gửi đủ ${hanMucDonHomNay.gioiHanNgay}/${hanMucDonHomNay.gioiHanNgay} đơn trong hôm nay. Vui lòng quay lại gửi tiếp vào ngày mai nhé.`);
     }
     const loai = muc2LastAIData?.nhomQuyenLoi || (muc2SelectedIndex >= 0 ? NHOM_QUYEN_LOI_6[muc2SelectedIndex].ten : NHOM_QUYEN_LOI_6[0].ten);
-    chuanBiFormGuiDonSach(loai, true);
+    const prefill = (prefillContent && muc2LastAIData)
+        ? {
+            tieuDe: muc2LastAIData.tieuDeDeXuat || `${loai}`,
+            noiDung: muc2LastAIData.noiDungDeXuat || `Trình bày sự việc: ${muc2LastAIData.promptGoc || ''}`
+        }
+        : null;
+    chuanBiFormGuiDonSach(loai, true, prefill);
     openModal('modalGuiDon');
 }
 
@@ -567,39 +688,167 @@ function renderBadgeSLA(sla) {
     return `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">🟢 ${escapeHTML(sla.nhanSLA)}</span>`;
 }
 
-// Trang cá nhân công dân (hiển thị Thẻ BHYT tóm tắt, 2 lối tắt chức năng chính & các đơn gần đây)
+function hienThongBaoLienKetThe(msg, isSuccess = false) {
+    const el = document.getElementById('lk_statusMsg');
+    if (!el) return;
+    el.innerText = msg || 'Có lỗi xảy ra, vui lòng thử lại.';
+    el.className = isSuccess
+        ? 'px-3 py-2 rounded-xl text-xs font-semibold leading-snug bg-emerald-50 border border-emerald-300 text-emerald-900'
+        : 'px-3 py-2 rounded-xl text-xs font-semibold leading-snug bg-rose-50 border border-rose-300 text-rose-800';
+    el.classList.remove('hidden');
+}
+
+function anThongBaoLienKetThe() {
+    const el = document.getElementById('lk_statusMsg');
+    if (el) {
+        el.innerText = '';
+        el.classList.add('hidden');
+    }
+}
+
+function moPopupLienKetTheBHYT() {
+    document.getElementById('formLienKetThe')?.reset();
+    anThongBaoLienKetThe();
+    const btn = document.getElementById('btnSubmitLienKetThe');
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = 'Gửi yêu cầu liên kết &rarr;';
+    }
+    openModal('modalLienKetTheBHYT');
+    setTimeout(() => document.getElementById('lk_soThe')?.focus(), 80);
+}
+
+function dongPopupLienKetTheBHYT() {
+    anThongBaoLienKetThe();
+    const btn = document.getElementById('btnSubmitLienKetThe');
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = 'Gửi yêu cầu liên kết &rarr;';
+    }
+    closeModal('modalLienKetTheBHYT');
+}
+
+async function guiYeuCauLienKetTheBHYT(e) {
+    e.preventDefault();
+    anThongBaoLienKetThe();
+    const btn = document.getElementById('btnSubmitLienKetThe');
+    const cccd = String(currentUser?.ma_lien_ket || '').trim();
+    const hoVaTen = String(currentUser?.ho_ten || 'Công dân').trim();
+    const soTheBHYT = String(document.getElementById('lk_soThe')?.value || '').trim().toUpperCase().replace(/\s+/g, '');
+    const noiDangKyKcb = String(document.getElementById('lk_noiDK')?.value || '').trim();
+
+    if (!cccd) {
+        return hienThongBaoLienKetThe('Phiên đăng nhập chưa có số CCCD hợp lệ. Vui lòng đăng nhập lại.', false);
+    }
+    if (!soTheBHYT || soTheBHYT.length < 10 || !/^[A-Z0-9]+$/.test(soTheBHYT)) {
+        return hienThongBaoLienKetThe('Số thẻ BHYT chưa hợp lệ (cần tối thiểu 10 ký tự chữ/số không dấu, VD: GD4790123456789).', false);
+    }
+    if (!noiDangKyKcb || noiDangKyKcb.length < 4) {
+        return hienThongBaoLienKetThe('Vui lòng nhập đầy đủ tên Nơi đăng ký KCB ban đầu ghi trên thẻ.', false);
+    }
+
+    if (btn) {
+        btn.disabled = true;
+        btn.innerText = '⏳ Đang gửi yêu cầu...';
+    }
+    try {
+        const res = await fetch('/api/ca-nhan/yeu-cau-lien-ket-the', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ maDinhDanh: cccd, hoVaTen, soTheBHYT, noiDangKyKcb })
+        });
+        let data = null;
+        try { data = await res.json(); } catch {}
+        if (!res.ok || !data?.success) {
+            return hienThongBaoLienKetThe(data?.error || data?.message || 'Không thể gửi yêu cầu liên kết thẻ lúc này. Vui lòng thử lại.', false);
+        }
+        hienThongBaoLienKetThe(`✅ ${data.message || 'Đã gửi yêu cầu xác thực & liên kết thẻ BHYT thành công!'}`, true);
+        if (typeof khoiTaoTrangCaNhan === 'function') khoiTaoTrangCaNhan();
+        if (typeof loadDonThu === 'function') loadDonThu();
+        setTimeout(() => {
+            if (!document.getElementById('modalLienKetTheBHYT')?.classList.contains('hidden')) {
+                dongPopupLienKetTheBHYT();
+            }
+        }, 2200);
+    } catch (err) {
+        hienThongBaoLienKetThe(err?.message || 'Lỗi kết nối máy chủ khi gửi yêu cầu liên kết thẻ.', false);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = 'Gửi yêu cầu liên kết &rarr;';
+        }
+    }
+}
+
+function xemHuongDanMuaBHYTDieu16() {
+    switchTab('TRA_CUU');
+    setTimeout(() => {
+        if (typeof chonTinhHuongNhanhMuc1 === 'function') {
+            chonTinhHuongNhanhMuc1('Mua BHYT lần đầu hôm nay thì ngày mai có sử dụng liền được không?', 'NGOAI_TRU', false, null);
+        }
+    }, 150);
+}
+
+// Trang cá nhân công dân (hiển thị Thẻ BHYT tóm tắt hoặc trạng thái chưa liên kết thẻ, 2 lối tắt chức năng & các đơn gần đây)
 async function khoiTaoTrangCaNhan() {
     if (currentUser?.vai_tro !== 'NGUOI_DAN') return;
     const cccd = currentUser.ma_lien_ket || '079203001234';
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+    const warnEl = document.getElementById('cn_dataWarn');
+    if (warnEl) warnEl.classList.add('hidden');
     setT('cn_hoTen', currentUser.ho_ten || 'Công dân');
     setT('cn_cccd', `CCCD: ${cccd}`);
 
+    const cardCoThe = document.getElementById('cn_theBHYT_coThe');
+    const cardChuaCoThe = document.getElementById('cn_theBHYT_chuaCoThe');
+
+    // Tải độc lập từng API để 1 API lỗi không làm mất dữ liệu các phần còn lại
+    let apiErrorMsg = '';
     try {
-        const [caNhanRes, hanMucRes, donRes] = await Promise.all([
-            fetch(`/api/ca-nhan/${encodeURIComponent(cccd)}`),
-            fetch(`/api/don-thu/han-muc-ngay?maDinhDanh=${encodeURIComponent(cccd)}`),
-            fetch(`/api/don-thu?maDinhDanh=${encodeURIComponent(cccd)}`)
-        ]);
+        const caNhanRes = await fetch(`/api/ca-nhan/${encodeURIComponent(cccd)}`);
         const caNhan = await caNhanRes.json();
-        const hanMuc = await hanMucRes.json();
-        const donList = await donRes.json();
+        if (!caNhanRes.ok || caNhan?.error) {
+            apiErrorMsg = caNhan?.error || 'Không kết nối được cơ sở dữ liệu hồ sơ BHYT.';
+        } else {
+            const hs = caNhan?.hoSo || null;
+            const coThe = Boolean(caNhan?.coTheBHYT && hs && hs.ma_the_bhyt);
+            currentUser.coTheBHYT = coThe;
+            localStorage.setItem('user_is027', JSON.stringify(currentUser));
 
-        const hs = caNhan?.hoSo || null;
-        if (hs) {
-            muc1HoSo = hs;
-            setT('cn_badgeMuc', `Mã ${hs.ma_quyen_loi || 4} • ${hs.muc_huong_co_ban || 80}%`);
-            setT('cn_soThe', hs.ma_the_bhyt || 'Chưa cập nhật');
-            setT('cn_noiDK', hs.noi_dang_ky_kcb || 'Chưa đăng ký');
-            setT('cn_khuVuc', hs.khu_vuc_sinh_song || caNhan?.nguoiDan?.dia_chi || 'TP. Hồ Chí Minh');
-            setT('cn_5nam', hs.du_5_nam_lien_tuc ? 'Đã đủ 5 năm liên tục' : 'Chưa đủ 5 năm liên tục');
+            if (coThe) {
+                muc1HoSo = hs;
+                cardCoThe?.classList.remove('hidden');
+                cardChuaCoThe?.classList.add('hidden');
+                setT('cn_badgeMuc', `Mã ${hs.ma_quyen_loi || 4} • ${hs.muc_huong_co_ban || 80}%`);
+                setT('cn_soThe', hs.ma_the_bhyt);
+                setT('cn_noiDK', hs.noi_dang_ky_kcb || 'Đang cập nhật');
+                setT('cn_khuVuc', hs.khu_vuc_sinh_song || caNhan?.nguoiDan?.dia_chi || 'TP. Hồ Chí Minh');
+                setT('cn_5nam', hs.du_5_nam_lien_tuc ? 'Đã đủ 5 năm liên tục' : 'Chưa đủ 5 năm liên tục');
+            } else {
+                muc1HoSo = null;
+                cardCoThe?.classList.add('hidden');
+                cardChuaCoThe?.classList.remove('hidden');
+            }
+            if (typeof render6NhomGrid === 'function') render6NhomGrid();
         }
+    } catch (err) {
+        apiErrorMsg = err.message;
+    }
 
-        if (hanMuc && typeof hanMuc.daGuiHomNay === 'number') {
-            hanMucDonHomNay = hanMuc;
-            setT('cn_hanMucPill', `Hôm nay: ${hanMuc.daGuiHomNay}/${hanMuc.gioiHanNgay} đơn`);
+    try {
+        const hanMucRes = await fetch(`/api/don-thu/han-muc-ngay?maDinhDanh=${encodeURIComponent(cccd)}`);
+        if (hanMucRes.ok) {
+            const hanMuc = await hanMucRes.json();
+            if (hanMuc && typeof hanMuc.daGuiHomNay === 'number') {
+                hanMucDonHomNay = hanMuc;
+                setT('cn_hanMucPill', `Hôm nay: ${hanMuc.daGuiHomNay}/${hanMuc.gioiHanNgay} đơn`);
+            }
         }
+    } catch {}
 
+    try {
+        const donRes = await fetch(`/api/don-thu?maDinhDanh=${encodeURIComponent(cccd)}`);
+        const donList = donRes.ok ? await donRes.json() : [];
         const listArr = Array.isArray(donList) ? donList : [];
         const dangXL = listArr.filter(d => d.trang_thai_hien_tai === 'Đang xử lý').length;
         const canBS = listArr.filter(d => d.trang_thai_hien_tai === 'Yêu cầu bổ sung hồ sơ').length;
@@ -611,13 +860,12 @@ async function khoiTaoTrangCaNhan() {
             recentEl.innerHTML = listArr.slice(0, 4).map(d => {
                 const nhomInfo = timNhomQuyenLoiTheoTen(d.loai_thu);
                 const loaiShow = nhomInfo?.tenHienThi || d.loai_thu;
-                const maBHYT = d.ma_the_bhyt || hs?.ma_the_bhyt || d.ma_dinh_danh || '---';
                 return `
                     <div onclick="moPopupChiTietDon('${escapeHTML(d.ma_don_thu)}')"
                         class="py-2.5 hover:bg-slate-50 cursor-pointer transition-colors flex flex-wrap items-center justify-between gap-2">
                         <div class="min-w-0 flex-1 space-y-0.5">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-mono font-bold text-teal-900">🪪 ${escapeHTML(maBHYT)}</span>
+                                <span class="font-mono font-bold text-teal-900">📄 ${escapeHTML(d.ma_don_thu || '---')}</span>
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeTrangThai(d.trang_thai_hien_tai)}">
                                     ${escapeHTML(nhanTrangThaiDonGian(d.trang_thai_hien_tai))}
                                 </span>
@@ -631,6 +879,11 @@ async function khoiTaoTrangCaNhan() {
             }).join('') || '<p class="text-slate-400 text-center py-3">Chưa có đơn thư nào. Chọn mục "Gửi Đơn Thư" để tạo đơn mới.</p>';
         }
     } catch {}
+
+    if (apiErrorMsg && warnEl) {
+        warnEl.innerText = `⚠️ Không thể nạp hồ sơ BHYT từ máy chủ (${apiErrorMsg}). Vui lòng kiểm tra dịch vụ PostgreSQL đang chạy.`;
+        warnEl.classList.remove('hidden');
+    }
 }
 
 let lichTuanOffset = 0;
@@ -860,35 +1113,9 @@ async function loadDonThu() {
         : rawList;
 
     donThuCacheList = list;
+    userDonHistoryCache = list;
     renderCbSlaSummaryBar(list, role);
-
-    // Danh sách lịch sử đơn phía Người dân — tinh giản gọn: Mã BHYT, Loại thư, Ngày gửi, Trạng thái
-    const userDonList = document.getElementById('userDonList');
-    if (userDonList) {
-        userDonList.innerHTML = list.map(d => {
-            const ngayGuiStr = d.ngay_gui ? new Date(d.ngay_gui).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '---';
-            const nhomInfo = timNhomQuyenLoiTheoTen(d.loai_thu);
-            const loaiShow = nhomInfo?.tenHienThi || d.loai_thu;
-            const maBHYT = d.ma_the_bhyt || muc1HoSo?.ma_the_bhyt || d.ma_dinh_danh || '---';
-
-            return `
-                <div onclick="moPopupChiTietDon('${escapeHTML(d.ma_don_thu)}')"
-                    class="p-3 border border-slate-200 hover:border-teal-500 rounded-xl bg-white hover:bg-slate-50/70 transition-all cursor-pointer space-y-1.5 shadow-2xs">
-                    <div class="flex justify-between items-center gap-2">
-                        <span class="font-mono font-bold text-teal-900 text-xs">🪪 ${escapeHTML(maBHYT)}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${badgeTrangThai(d.trang_thai_hien_tai)}">
-                            ${escapeHTML(nhanTrangThaiDonGian(d.trang_thai_hien_tai))}
-                        </span>
-                    </div>
-                    <div class="font-semibold text-slate-900 text-xs leading-snug">${escapeHTML(loaiShow)}</div>
-                    <div class="flex justify-between items-center text-[11px] text-slate-500 pt-0.5">
-                        <span>📅 ${escapeHTML(ngayGuiStr)}</span>
-                        <span class="font-semibold text-teal-700">${d.trang_thai_hien_tai === 'Yêu cầu bổ sung hồ sơ' ? 'Bổ sung hồ sơ &rarr;' : 'Xem lịch sử duyệt &rarr;'}</span>
-                    </div>
-                </div>
-            `;
-        }).join('') || '<p class="text-slate-400 text-center py-6">Bạn chưa gửi đơn nào.</p>';
-    }
+    renderLichSuDonNguoiDan();
 
     // Danh sách Cán bộ chuyên môn (lọc riêng vai trò CAN_BO để Bộ phận Tiếp nhận chuyển đúng người)
     const specialistOfficers = danhSachCanBo.filter(c => c.vai_tro_tk === 'CAN_BO' || String(c.ma_can_bo || '').startsWith('CB_CM'));
@@ -1071,6 +1298,119 @@ async function submitKiemDuyetAI(e) {
 }
 
 let donThuCacheList = [];
+let userDonHistoryCache = [];
+let userDonStatusFilter = 'ALL';
+
+function locLichSuDonNguoiDan(statusKey = 'ALL') {
+    userDonStatusFilter = statusKey;
+    renderLichSuDonNguoiDan();
+}
+
+function renderLichSuDonNguoiDan() {
+    const filterBar = document.getElementById('userDonFilterBar');
+    const userDonList = document.getElementById('userDonList');
+    const list = Array.isArray(userDonHistoryCache) ? userDonHistoryCache : [];
+
+    const filters = [
+        { key: 'ALL', label: 'Tất cả', match: () => true },
+        { key: 'Chờ tiếp nhận', label: 'Chờ tiếp nhận', match: d => d.trang_thai_hien_tai === 'Chờ tiếp nhận' },
+        { key: 'Đang xử lý', label: 'Đang xử lý', match: d => d.trang_thai_hien_tai === 'Đang xử lý' },
+        { key: 'Yêu cầu bổ sung hồ sơ', label: 'Yêu cầu bổ sung', match: d => d.trang_thai_hien_tai === 'Yêu cầu bổ sung hồ sơ' },
+        { key: 'Đã hoàn thành', label: 'Hoàn thành', match: d => d.trang_thai_hien_tai === 'Đã hoàn thành' }
+    ];
+
+    if (filterBar) {
+        filterBar.innerHTML = filters.map(f => {
+            const count = list.filter(f.match).length;
+            const active = userDonStatusFilter === f.key;
+            return `
+                <button type="button" onclick="locLichSuDonNguoiDan('${escapeHTML(f.key)}')"
+                    class="px-2 py-1 rounded-full font-semibold border transition-colors ${active
+                        ? 'bg-teal-800 text-white border-teal-800 shadow-2xs'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                    ${escapeHTML(f.label)} <span class="opacity-80">(${count})</span>
+                </button>
+            `;
+        }).join('');
+    }
+
+    if (!userDonList) return;
+    const activeFilter = filters.find(f => f.key === userDonStatusFilter) || filters[0];
+    const filtered = list.filter(activeFilter.match);
+
+    if (filtered.length === 0) {
+        userDonList.innerHTML = list.length === 0
+            ? '<p class="text-slate-400 text-center py-6">Bạn chưa gửi đơn nào.</p>'
+            : `<p class="text-slate-400 text-center py-6">Không có đơn nào ở trạng thái "${escapeHTML(activeFilter.label)}".</p>`;
+        return;
+    }
+
+    userDonList.innerHTML = filtered.map(d => {
+        const ngayGuiStr = d.ngay_gui ? new Date(d.ngay_gui).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '---';
+        const nhomInfo = timNhomQuyenLoiTheoTen(d.loai_thu);
+        const loaiShow = nhomInfo?.tenHienThi || d.loai_thu;
+        const canRutDon = d.trang_thai_hien_tai === 'Chờ tiếp nhận';
+        const canBoSung = d.trang_thai_hien_tai === 'Yêu cầu bổ sung hồ sơ';
+
+        return `
+            <div onclick="moPopupChiTietDon('${escapeHTML(d.ma_don_thu)}')"
+                class="p-3 border border-slate-200 hover:border-teal-500 rounded-xl bg-white hover:bg-slate-50/70 transition-all cursor-pointer space-y-1.5 shadow-2xs">
+                <div class="flex justify-between items-center gap-2">
+                    <span class="font-mono font-bold text-teal-900 text-xs">📄 ${escapeHTML(d.ma_don_thu || '---')}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${badgeTrangThai(d.trang_thai_hien_tai)}">
+                        ${escapeHTML(nhanTrangThaiDonGian(d.trang_thai_hien_tai))}
+                    </span>
+                </div>
+                <div class="font-semibold text-slate-900 text-xs leading-snug">${escapeHTML(loaiShow)}</div>
+                ${d.tieu_de ? `<div class="text-[11px] text-slate-600 line-clamp-1">${escapeHTML(d.tieu_de)}</div>` : ''}
+                <div class="flex flex-wrap justify-between items-center gap-1.5 text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                    <span>📅 ${escapeHTML(ngayGuiStr)}</span>
+                    <div class="flex items-center gap-1.5">
+                        ${canRutDon ? `
+                            <button type="button" onclick="event.stopPropagation(); rutDonThu('${escapeHTML(d.ma_don_thu)}')"
+                                class="px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[10px]">
+                                🗑️ Rút đơn
+                            </button>
+                        ` : ''}
+                        ${canBoSung ? `
+                            <button type="button" onclick="event.stopPropagation(); moPopupChiTietDon('${escapeHTML(d.ma_don_thu)}', true)"
+                                class="px-2 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px]">
+                                📎 Bổ sung hồ sơ
+                            </button>
+                        ` : ''}
+                        <span class="font-semibold text-teal-700">Chi tiết &rarr;</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+async function rutDonThu(maDon) {
+    if (!maDon) return;
+    if (!confirm(`Bạn có chắc chắn muốn rút và hủy đơn ${maDon} không?\n(Chỉ rút được khi Bộ phận Tiếp nhận chưa tiếp nhận hồ sơ.)`)) return;
+    const cccd = currentUser?.ma_lien_ket || document.getElementById('formCCCD')?.value || '';
+    try {
+        const res = await fetch(`/api/don-thu/${encodeURIComponent(maDon)}/rut-don`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ maDinhDanh: cccd })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            return alert(data.error || 'Không thể rút đơn lúc này.');
+        }
+        if (data.hanMuc) hanMucDonHomNay = data.hanMuc;
+        alert(data.message || `Đã rút đơn ${maDon} thành công.`);
+        await capNhatHanMucDonNgay();
+        await loadDonThu();
+        if (!document.getElementById('view-CA_NHAN')?.classList.contains('hidden')) {
+            khoiTaoTrangCaNhan();
+        }
+    } catch (err) {
+        alert('Lỗi kết nối máy chủ khi rút đơn: ' + err.message);
+    }
+}
 
 function moPopupBoSung(maDon, loaiThuParam = '') {
     const found = donThuCacheList.find(x => x.ma_don_thu === maDon);
@@ -1179,7 +1519,7 @@ async function guiBoSungTuNguoiDan(e, maDon) {
     }
 }
 
-async function moPopupChiTietDon(maDon) {
+async function moPopupChiTietDon(maDon, focusBoSung = false) {
     const qParams = new URLSearchParams();
     if (currentUser?.vai_tro) qParams.set('vaiTro', currentUser.vai_tro);
     if (currentUser?.ma_lien_ket) qParams.set('maCanBo', currentUser.ma_lien_ket);
@@ -1417,6 +1757,15 @@ async function moPopupChiTietDon(maDon) {
         </div>
     `;
     openModal('modalChiTietDon');
+    if (focusBoSung) {
+        setTimeout(() => {
+            const formBS = document.getElementById('formNguoiDanBoSung');
+            if (formBS) {
+                formBS.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                formBS.querySelector('textarea[name="ghiChuBoSung"]')?.focus();
+            }
+        }, 80);
+    }
 }
 
 async function moPopupBieuDo() {

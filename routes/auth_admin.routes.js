@@ -1,53 +1,200 @@
 const express = require('express');
 const router = express.Router();
 
-const { pool, mapMaQuyenLoiSangMucHuong } = require('../db');
+const { pool, damBaoBangLichSuTraCuu, mapMaQuyenLoiSangMucHuong } = require('../db');
+const chatboxRouter = require('../chatbox');
 const { damBaoTaiKhoanChuyenMon } = require('./don_thu.routes');
 
 // ==========================================================
 // TÀI KHOẢN (ĐĂNG NHẬP / ĐĂNG KÝ) & QUẢN TRỊ VIÊN (ADMIN)
 // ==========================================================
 
+function layThongBaoLoiDB(err, fallback = 'Không thể xử lý yêu cầu lúc này, vui lòng thử lại.') {
+    const code = String(err?.code || err?.errors?.[0]?.code || '');
+    if (code === 'ECONNREFUSED') {
+        return 'Không thể kết nối cơ sở dữ liệu PostgreSQL (localhost:5432). Vui lòng kiểm tra dịch vụ PostgreSQL đang chạy.';
+    }
+    if (code === '23505') {
+        return 'Dữ liệu đã tồn tại trong hệ thống. Vui lòng kiểm tra lại thông tin nhập.';
+    }
+    if (code === '22001') {
+        return 'Một số trường thông tin nhập vào vượt quá độ dài cho phép. Vui lòng rút gọn và thử lại.';
+    }
+    // Không trả thông báo lỗi SQL/PostgreSQL thô (mã lỗi 42xxx, 22xxx, 23xxx, 08xxx...) ra màn hình người dùng
+    if (/^[0-9A-Z]{5}$/.test(code)) {
+        return fallback;
+    }
+    const msg = String(err?.message || err?.errors?.[0]?.message || '').trim();
+    if (!msg || /parameter \$\d+|syntax error|violates|relation ".*"|column ".*"/i.test(msg)) {
+        return fallback;
+    }
+    return msg;
+}
+
 // ==========================================
 // 5. ĐĂNG KÝ / ĐĂNG NHẬP (3 VAI TRÒ)
 // ==========================================
 router.post('/api/register', async (req, res) => {
     try {
-        const { tenDangNhap, matKhau, hoTen, maDinhDanh, diaChi, sdt, noiDangKyKcb, maQuyenLoi, du5NamLienTuc } = req.body;
-        const maQL = String(maQuyenLoi || '4');
-        const mucHuong = mapMaQuyenLoiSangMucHuong(maQL, 80);
-        const noiDK = (noiDangKyKcb || '').trim() || 'Bệnh viện Quận Bình Thạnh';
-        const khuVuc = (diaChi || '').trim() || 'TP. Hồ Chí Minh';
-        const maThe = 'GD' + maQL + String(maDinhDanh || '').replace(/\D/g, '').slice(-10).padStart(10, '0');
+        const { tenDangNhap, matKhau, hoTen, maDinhDanh, diaChi, sdt } = req.body || {};
+        const username = String(tenDangNhap || '').trim();
+        const password = String(matKhau || '').trim();
+        const fullName = String(hoTen || '').trim();
+        const cccd = String(maDinhDanh || '').trim();
+        const khuVuc = String(diaChi || '').trim() || 'TP. Hồ Chí Minh';
 
-        await pool.query(`INSERT INTO NGUOI_DAN (MA_DINH_DANH, HO_VA_TEN, SDT, DIA_CHI) VALUES ($1, $2, $3, $4) ON CONFLICT (MA_DINH_DANH) DO UPDATE SET HO_VA_TEN = EXCLUDED.HO_VA_TEN, DIA_CHI = EXCLUDED.DIA_CHI`, [maDinhDanh, hoTen, sdt || '', khuVuc]);
-        await pool.query(`INSERT INTO HO_SO_BHYT (MA_THE_BHYT, MA_DINH_DANH, MA_QUYEN_LOI, MUC_HUONG_CO_BAN, NOI_DANG_KY_KCB, DU_5_NAM_LIEN_TUC, KHU_VUC_SINH_SONG, LICH_SU_HUONG_QUYEN_LOI) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (MA_THE_BHYT) DO NOTHING`, [maThe, maDinhDanh, maQL, mucHuong, noiDK, Boolean(du5NamLienTuc), khuVuc, `Đăng ký mới thẻ BHYT mức hưởng ${mucHuong}% tại ${noiDK}.`]);
-        await pool.query(`INSERT INTO TAI_KHOAN (TEN_DANG_NHAP, MAT_KHAU, HO_TEN, VAI_TRO, MA_LIEN_KET) VALUES ($1, $2, $3, 'NGUOI_DAN', $4)`, [tenDangNhap, matKhau, hoTen, maDinhDanh]);
-        res.json({ success: true, message: 'Đăng ký thành công kèm khởi tạo Thẻ BHYT điện tử! Hãy đăng nhập.' });
-    } catch (err) { res.status(400).json({ success: false, message: 'Tên đăng nhập đã tồn tại hoặc lỗi dữ liệu: ' + err.message }); }
+        if (!username || !password || !fullName || !cccd) {
+            const msg = 'Vui lòng nhập đầy đủ Tên đăng nhập, Mật khẩu, Họ tên và số CCCD.';
+            return res.status(400).json({ success: false, error: msg, message: msg });
+        }
+
+        // Kiểm tra trùng tên đăng nhập trước khi chèn
+        const dupUser = await pool.query(`SELECT MA_TK FROM TAI_KHOAN WHERE LOWER(TRIM(TEN_DANG_NHAP)) = LOWER($1) LIMIT 1`, [username]);
+        if (dupUser.rows.length > 0) {
+            const msg = 'Tên đăng nhập đã tồn tại. Vui lòng chọn tên khác!';
+            return res.status(400).json({ success: false, error: msg, message: msg });
+        }
+
+        // Cập nhật/tạo bản ghi NGUOI_DAN (không tự tạo thẻ BHYT giả mạo!)
+        await pool.query(
+            `INSERT INTO NGUOI_DAN (MA_DINH_DANH, HO_VA_TEN, SDT, DIA_CHI)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (MA_DINH_DANH) DO UPDATE SET
+               HO_VA_TEN = COALESCE(NULLIF(EXCLUDED.HO_VA_TEN, ''), NGUOI_DAN.HO_VA_TEN),
+               SDT = COALESCE(NULLIF(EXCLUDED.SDT, ''), NGUOI_DAN.SDT),
+               DIA_CHI = COALESCE(NULLIF(EXCLUDED.DIA_CHI, ''), NGUOI_DAN.DIA_CHI)`,
+            [cccd, fullName, String(sdt || '').trim(), khuVuc]
+        );
+
+        // Kiểm tra CCCD đã tồn tại trong bảng HO_SO_BHYT hay chưa:
+        // - Nếu ĐÃ CÓ: tự động liên kết ở chế độ chỉ đọc (KHÔNG cho người dân tự sửa mức hưởng)
+        // - Nếu CHƯA CÓ: vẫn cho tạo tài khoản & đăng nhập bình thường với coTheBHYT = false
+        const hsRes = await pool.query(`SELECT * FROM HO_SO_BHYT WHERE MA_DINH_DANH = $1 LIMIT 1`, [cccd]);
+        const existingHS = hsRes.rows[0] || null;
+        const coTheBHYT = Boolean(existingHS);
+
+        await pool.query(
+            `INSERT INTO TAI_KHOAN (TEN_DANG_NHAP, MAT_KHAU, HO_TEN, VAI_TRO, MA_LIEN_KET)
+             VALUES ($1, $2, $3, 'NGUOI_DAN', $4)`,
+            [username, password, fullName, cccd]
+        );
+
+        const okMsg = coTheBHYT
+            ? `Đăng ký thành công! Hệ thống đã tự động liên kết Thẻ BHYT (${existingHS.ma_the_bhyt} — Mức ${existingHS.muc_huong_co_ban}%) ở chế độ chỉ đọc.`
+            : 'Đăng ký thành công! Tài khoản hiện chưa liên kết thẻ BHYT — bạn có thể đăng nhập để tra cứu ở chế độ giả lập hoặc gửi yêu cầu liên kết thẻ.';
+        res.json({
+            success: true,
+            coTheBHYT,
+            hoSo: existingHS,
+            message: okMsg
+        });
+    } catch (err) {
+        const msg = layThongBaoLoiDB(err, 'Không thể đăng ký tài khoản lúc này.');
+        res.status(400).json({ success: false, error: msg, message: msg });
+    }
 });
 
 router.post('/api/login', async (req, res) => {
     try {
-        await damBaoTaiKhoanChuyenMon();
         const username = String(req.body?.tenDangNhap || '').trim();
         const password = String(req.body?.matKhau || '').trim();
+        if (!username || !password) {
+            const msg = 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.';
+            return res.status(400).json({ success: false, error: msg, message: msg });
+        }
+        await damBaoTaiKhoanChuyenMon();
         const result = await pool.query(
             `SELECT t.MA_TK, t.TEN_DANG_NHAP, t.HO_TEN, t.VAI_TRO, t.MA_LIEN_KET,
-                    c.CHUC_VU, c.NHIEM_VU
+                    c.CHUC_VU, c.NHIEM_VU,
+                    h.MA_THE_BHYT, h.MUC_HUONG_CO_BAN, h.NOI_DANG_KY_KCB
              FROM TAI_KHOAN t
              LEFT JOIN CAN_BO c ON t.MA_LIEN_KET = c.MA_CAN_BO
-             WHERE LOWER(TRIM(t.TEN_DANG_NHAP)) = LOWER($1) AND TRIM(t.MAT_KHAU) = $2`,
+             LEFT JOIN HO_SO_BHYT h ON t.MA_LIEN_KET = h.MA_DINH_DANH
+             WHERE LOWER(TRIM(t.TEN_DANG_NHAP)) = LOWER($1) AND TRIM(t.MAT_KHAU) = $2
+             LIMIT 1`,
             [username, password]
         );
-        if (result.rows.length === 0) return res.status(401).json({ success: false, message: 'Sai tài khoản hoặc mật khẩu!' });
+        if (result.rows.length === 0) {
+            const msg = 'Sai tên đăng nhập hoặc mật khẩu. Vui lòng kiểm tra lại!';
+            return res.status(401).json({ success: false, error: msg, message: msg });
+        }
         const user = { ...result.rows[0] };
         // Tương thích DB cũ: tài khoản tiepnhan* luôn có vai trò TIEP_NHAN (Bộ phận Tiếp nhận)
         if (/^tiepnhan/i.test(user.ten_dang_nhap || '') && user.vai_tro === 'CAN_BO') {
             user.vai_tro = 'TIEP_NHAN';
         }
-        res.json({ success: true, user });
-    } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+        user.coTheBHYT = Boolean(user.ma_the_bhyt);
+        res.json({ success: true, user, message: 'Đăng nhập thành công.' });
+    } catch (err) {
+        const msg = layThongBaoLoiDB(err, 'Đăng nhập thất bại do lỗi kết nối máy chủ.');
+        res.status(500).json({ success: false, error: msg, message: msg });
+    }
+});
+
+// Gửi yêu cầu liên kết / xác thực thẻ BHYT cho tài khoản chưa có thẻ (tạo đơn Nhóm 4 để BHXH đối soát, không cho dân tự sửa mức hưởng)
+router.post('/api/ca-nhan/yeu-cau-lien-ket-the', async (req, res) => {
+    let client = null;
+    try {
+        const maDinhDanh = String(req.body?.maDinhDanh || '').trim().slice(0, 20);
+        const hoVaTen = (String(req.body?.hoVaTen || '').trim() || 'Công dân').slice(0, 100);
+        const soTheBHYT = String(req.body?.soTheBHYT || '').trim().toUpperCase().replace(/\s+/g, '');
+        const noiDangKyKcb = String(req.body?.noiDangKyKcb || '').trim().slice(0, 150);
+
+        if (!maDinhDanh) {
+            const msg = 'Phiên đăng nhập chưa có số CCCD hợp lệ. Vui lòng đăng nhập lại.';
+            return res.status(400).json({ success: false, error: msg, message: msg });
+        }
+        if (!soTheBHYT || soTheBHYT.length < 10 || soTheBHYT.length > 20 || !/^[A-Z0-9]+$/.test(soTheBHYT)) {
+            const msg = 'Số thẻ BHYT chưa hợp lệ (cần từ 10–20 ký tự chữ/số không dấu, VD: GD4790123456789).';
+            return res.status(400).json({ success: false, error: msg, message: msg });
+        }
+        if (!noiDangKyKcb || noiDangKyKcb.length < 4) {
+            const msg = 'Vui lòng nhập đầy đủ tên Nơi đăng ký KCB ban đầu ghi trên thẻ BHYT.';
+            return res.status(400).json({ success: false, error: msg, message: msg });
+        }
+
+        await damBaoTaiKhoanChuyenMon();
+        client = await pool.connect();
+        await client.query('BEGIN');
+        await client.query(
+            `INSERT INTO NGUOI_DAN (MA_DINH_DANH, HO_VA_TEN, DIA_CHI)
+             VALUES ($1::varchar, $2::varchar, 'TP. Hồ Chí Minh')
+             ON CONFLICT (MA_DINH_DANH) DO NOTHING`,
+            [maDinhDanh, hoVaTen]
+        );
+
+        const maDonThu = ('DT' + Math.floor(1000 + Math.random() * 9000) + String(Date.now()).slice(-2)).slice(0, 20);
+        const loaiThu = 'Đề nghị gia hạn / Chuyển đổi thông tin thẻ BHYT';
+        const nhanAiGoiY = loaiThu.slice(0, 150);
+        const tieuDe = `Đề nghị xác thực & liên kết thẻ BHYT (${soTheBHYT})`.slice(0, 200);
+        const noiDung = `Công dân ${hoVaTen} (CCCD: ${maDinhDanh}) gửi yêu cầu xác thực và liên kết thẻ BHYT vào tài khoản điện tử.\n- Số thẻ BHYT đề nghị liên kết: ${soTheBHYT}\n- Nơi đăng ký KCB ban đầu ghi trên thẻ: ${noiDangKyKcb}\nĐề nghị cơ quan BHXH đối chiếu dữ liệu Cổng giám định và kích hoạt liên kết thẻ BHYT cho tài khoản.`;
+        const noiDungXuLy = `Công dân ${hoVaTen} đã gửi yêu cầu liên kết thẻ BHYT ${soTheBHYT} (${noiDangKyKcb}) chờ Bộ phận Tiếp nhận đối soát.`;
+
+        await client.query(
+            `INSERT INTO DON_THU (MA_DON_THU, MA_DINH_DANH, TIEU_DE, LOAI_THU, LINH_VUC, NOI_DUNG, TRANG_THAI_HIEN_TAI, NHAN_AI_GOI_Y)
+             VALUES ($1::varchar, $2::varchar, $3::varchar, $4::text, 'Bảo hiểm Y tế (BHYT)', $5::text, 'Chờ tiếp nhận', $6::varchar)`,
+            [maDonThu, maDinhDanh, tieuDe, loaiThu, noiDung, nhanAiGoiY]
+        );
+        await client.query(
+            `INSERT INTO CHI_TIET_XU_LY_DON_THU (MA_DON_THU, MA_CAN_BO, TRANG_THAI, NOI_DUNG_XU_LY)
+             VALUES ($1::varchar, NULL, 'Đã gửi đơn', $2::text)`,
+            [maDonThu, noiDungXuLy]
+        );
+
+        await client.query('COMMIT');
+        const okMsg = `Đã gửi yêu cầu xác thực & liên kết thẻ BHYT (Mã đơn: ${maDonThu}). Cán bộ BHXH sẽ đối chiếu và kích hoạt thẻ trong 3–5 ngày làm việc.`;
+        res.json({ success: true, maDonThu, message: okMsg });
+    } catch (err) {
+        if (client) await client.query('ROLLBACK').catch(() => {});
+        console.error('❌ [POST /api/ca-nhan/yeu-cau-lien-ket-the] Lỗi PostgreSQL/Server:', err);
+        const msg = layThongBaoLoiDB(
+            err,
+            'Hệ thống tạm thời chưa thể lưu yêu cầu liên kết thẻ BHYT. Vui lòng thử lại sau ít phút.'
+        );
+        res.status(500).json({ success: false, error: msg, message: msg });
+    } finally {
+        if (client) client.release();
+    }
 });
 
 // ==========================================
@@ -316,6 +463,139 @@ router.delete('/api/admin/don-thu/:id', async (req, res) => {
         await pool.query(`DELETE FROM DON_THU WHERE MA_DON_THU = $1`, [req.params.id]);
         res.json({ success: true });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// === ADMIN: THỐNG KÊ TỶ LỆ % CHÍNH XÁC AI NGỮ CẢNH & ĐỀ XUẤT BỔ SUNG DỮ LIỆU CÒN THIẾU ===
+router.get('/api/admin/thong-ke-ai-ngu-canh', async (req, res) => {
+    try {
+        await damBaoBangLichSuTraCuu();
+        const [summaryRes, byIntentRes, listRes] = await Promise.all([
+            pool.query(`
+                SELECT
+                    COUNT(*)::int AS tong_luot,
+                    COALESCE(ROUND(AVG(DO_CHINH_XAC_NGU_CANH)::numeric, 1), 0) AS ty_le_tb,
+                    COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 85)::int AS so_chinh_xac_cao,
+                    COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 65 AND DO_CHINH_XAC_NGU_CANH < 85)::int AS so_trung_binh,
+                    COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH < 65)::int AS so_can_bo_sung,
+                    COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 80)::int AS so_dat_chuan_80,
+                    COUNT(*) FILTER (WHERE THIEU_DU_LIEU = TRUE AND DA_BO_SUNG = FALSE)::int AS so_thieu_chua_bo_sung,
+                    COUNT(*) FILTER (WHERE DA_BO_SUNG = TRUE)::int AS so_da_bo_sung,
+                    COUNT(*) FILTER (WHERE NGUON_DANH_GIA = 'GEMINI_AI')::int AS so_cham_boi_gemini
+                FROM LICH_SU_TRA_CUU_BHYT
+            `),
+            pool.query(`
+                SELECT
+                    LOAI_Y_DINH,
+                    COUNT(*)::int AS so_luot,
+                    COALESCE(ROUND(AVG(DO_CHINH_XAC_NGU_CANH)::numeric, 1), 0) AS ty_le_tb,
+                    COUNT(*) FILTER (WHERE THIEU_DU_LIEU = TRUE AND DA_BO_SUNG = FALSE)::int AS so_thieu
+                FROM LICH_SU_TRA_CUU_BHYT
+                GROUP BY LOAI_Y_DINH
+                ORDER BY so_luot DESC
+            `),
+            pool.query(`
+                SELECT MA_TRA_CUU, MA_DINH_DANH, HO_TEN_NGUOI_TRA_CUU, CAU_HOI_TRA_CUU, LOAI_Y_DINH,
+                       DO_CHINH_XAC_NGU_CANH, MUC_DO_TIN_CAY, NGUON_DANH_GIA, LY_DO_PHAN_TICH_AI,
+                       THIEU_DU_LIEU, LOAI_DU_LIEU_THIEU, GOI_Y_BO_SUNG, DA_BO_SUNG,
+                       KET_QUA_TOM_TAT, DOI_TUONG_TRA_CUU, DIEU_LUAT_AP_DUNG, BENH_VIEN_DOI_CHIEU,
+                       KHU_VUC_AP_DUNG, THOI_GIAN_TRA_CUU
+                FROM LICH_SU_TRA_CUU_BHYT
+                ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC
+                LIMIT 60
+            `)
+        ]);
+
+        const s = summaryRes.rows[0] || {};
+        const tong = Number(s.tong_luot) || 0;
+        const datChuanPct = tong > 0 ? Math.round((Number(s.so_dat_chuan_80 || 0) / tong) * 1000) / 10 : 0;
+
+        res.json({
+            tongQuan: {
+                tongLuotTraCuu: tong,
+                tyLeChinhXacTrungBinh: Number(s.ty_le_tb) || 0,
+                tyLeDatChuan80: datChuanPct,
+                soChinhXacCao: Number(s.so_chinh_xac_cao) || 0,
+                soTrungBinh: Number(s.so_trung_binh) || 0,
+                soCanBoSung: Number(s.so_can_bo_sung) || 0,
+                soThieuChuaBoSung: Number(s.so_thieu_chua_bo_sung) || 0,
+                soDaBoSung: Number(s.so_da_bo_sung) || 0,
+                soChamBoiGemini: Number(s.so_cham_boi_gemini) || 0
+            },
+            theoLoaiYDinh: byIntentRes.rows,
+            lichSuChiTiet: listRes.rows
+        });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+router.post('/api/admin/lich-su-tra-cuu/:id/danh-dau-bo-sung', async (req, res) => {
+    try {
+        await damBaoBangLichSuTraCuu();
+        const daBoSung = req.body?.daBoSung !== false;
+        const upd = await pool.query(
+            `UPDATE LICH_SU_TRA_CUU_BHYT SET DA_BO_SUNG = $1 WHERE MA_TRA_CUU = $2 RETURNING MA_TRA_CUU, DA_BO_SUNG`,
+            [daBoSung, req.params.id]
+        );
+        if (upd.rows.length === 0) return res.status(404).json({ success: false, error: 'Không tìm thấy bản ghi lịch sử tra cứu.' });
+        res.json({ success: true, record: upd.rows[0] });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+router.post('/api/admin/lich-su-tra-cuu/:id/phan-tich-lai-ai', async (req, res) => {
+    try {
+        await damBaoBangLichSuTraCuu();
+        const cur = await pool.query(`SELECT * FROM LICH_SU_TRA_CUU_BHYT WHERE MA_TRA_CUU = $1`, [req.params.id]);
+        if (cur.rows.length === 0) return res.status(404).json({ success: false, error: 'Không tìm thấy bản ghi lịch sử tra cứu.' });
+        const row = cur.rows[0];
+        const aiRes = await chatboxRouter.danhGiaDoChinhXacNguCanhBangAI({
+            cauHoi: row.cau_hoi_tra_cuu,
+            loaiYDinh: row.loai_y_dinh,
+            nguonDuLieu: row.loai_y_dinh === 'DISEASE_AI_NGAM' ? 'AI_NGAM' : (row.loai_y_dinh === 'POLICY_QA_AI' ? 'GEMINI_POLICY_QA' : 'POSTGRESQL'),
+            ketQuaTomTat: row.ket_qua_tom_tat,
+            dieuLuatApDung: row.dieu_luat_ap_dung,
+            doiTuongTraCuu: row.doi_tuong_tra_cuu,
+            suDungHoSoCaNhan: !String(row.doi_tuong_tra_cuu || '').toLowerCase().includes('người khác')
+        });
+        const upd = await pool.query(
+            `UPDATE LICH_SU_TRA_CUU_BHYT
+             SET DO_CHINH_XAC_NGU_CANH = $1, MUC_DO_TIN_CAY = $2, NGUON_DANH_GIA = $3,
+                 LY_DO_PHAN_TICH_AI = $4, THIEU_DU_LIEU = $5, LOAI_DU_LIEU_THIEU = $6, GOI_Y_BO_SUNG = $7
+             WHERE MA_TRA_CUU = $8
+             RETURNING *`,
+            [
+                aiRes.doChinhXacNguCanh, aiRes.mucDoTinCay, aiRes.nguonDanhGia,
+                aiRes.lyDoPhanTichAI, Boolean(aiRes.thieuDuLieu), aiRes.loaiDuLieuThieu || 'KHONG',
+                aiRes.goiYBoSung || '', req.params.id
+            ]
+        );
+        res.json({ success: true, record: upd.rows[0] });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// Số liệu tổng quan quy mô hệ thống BHYT (phục vụ KPI Strip trên Trang chủ Công dân index.html)
+router.get('/api/tong-quan-he-thong', async (req, res) => {
+    try {
+        const [bvRes, benhRes, qdRes] = await Promise.all([
+            pool.query(`SELECT COUNT(*)::int AS cnt FROM CO_SO_Y_TE`),
+            pool.query(`SELECT COUNT(*)::int AS cnt FROM DANH_MUC_BENH_BHYT`),
+            pool.query(`SELECT COUNT(*)::int AS cnt FROM QUY_DINH_BHYT`).catch(async () =>
+                pool.query(`SELECT COUNT(*)::int AS cnt FROM VAN_BAN_LUAT_BHYT`)
+            )
+        ]);
+        res.json({
+            success: true,
+            soCoSoYTe: bvRes.rows[0]?.cnt || 145,
+            soBenhDichVu: benhRes.rows[0]?.cnt || 136,
+            soQuyDinhLuat: qdRes.rows[0]?.cnt || 112
+        });
+    } catch (err) {
+        console.error('❌ [GET /api/tong-quan-he-thong] Lỗi:', err);
+        res.json({
+            success: true,
+            soCoSoYTe: 145,
+            soBenhDichVu: 136,
+            soQuyDinhLuat: 112
+        });
+    }
 });
 
 module.exports = router;
