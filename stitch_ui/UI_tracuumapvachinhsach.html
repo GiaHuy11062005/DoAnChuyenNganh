@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Danh Sách Bệnh Viện &amp; Chi Phí Ước Tính BHYT</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config" data-stitch-original-src="23fd58c3117f0280===../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+        globalThis.tailwind = globalThis.tailwind || {};
+        globalThis.tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'light-primary': '#004E8B',
+                        'light-on-primary': '#FFFFFF',
+                        'light-primary-container': '#0066B3',
+                        'light-on-primary-container': '#D2E3FF',
+                        'light-secondary': '#006A61',
+                        'light-on-secondary': '#FFFFFF',
+                        'light-secondary-container': '#86F2E4',
+                        'light-on-secondary-container': '#006F66',
+                        'light-tertiary': '#7C3900',
+                        'light-on-tertiary': '#FFFFFF',
+                        'light-tertiary-container': '#A04C01',
+                        'light-on-tertiary-container': '#FFDAC6',
+                        'light-error': '#BA1A1A',
+                        'light-on-error': '#FFFFFF',
+                        'light-error-container': '#FFDAD6',
+                        'light-on-error-container': '#93000A',
+                        'light-background': '#F8F9FF',
+                        'light-on-background': '#191C21',
+                        'light-surface': '#F8F9FF',
+                        'light-surface-dim': '#D8DAE1',
+                        'light-surface-bright': '#F8F9FF',
+                        'light-surface-container-lowest': '#FFFFFF',
+                        'light-surface-container-low': '#F2F3FA',
+                        'light-surface-container': '#ECEEF5',
+                        'light-surface-container-high': '#E6E8EF',
+                        'light-surface-container-highest': '#E1E2E9',
+                        'light-on-surface': '#191C21',
+                        'light-surface-variant': '#DDE3EF',
+                        'light-on-surface-variant': '#414751',
+                        'light-outline': '#717782',
+                        'light-outline-variant': '#C1C7D3',
+                        'light-inverse-surface': '#2D3136',
+                        'light-inverse-on-surface': '#EFF0F8',
+                        'light-inverse-primary': '#A2C9FF',
+                        'dark-primary': '#A2C9FF',
+                        'dark-on-primary': '#00315B',
+                        'dark-primary-container': '#0066B3',
+                        'dark-on-primary-container': '#D2E3FF',
+                        'dark-secondary': '#6BD8CB',
+                        'dark-on-secondary': '#003732',
+                        'dark-secondary-container': '#29A195',
+                        'dark-on-secondary-container': '#001D1A',
+                        'dark-tertiary': '#FFB689',
+                        'dark-on-tertiary': '#512300',
+                        'dark-tertiary-container': '#A04C01',
+                        'dark-on-tertiary-container': '#FFDAC6',
+                        'dark-error': '#FFB4AB',
+                        'dark-on-error': '#690005',
+                        'dark-error-container': '#93000A',
+                        'dark-on-error-container': '#FFDAD6',
+                        'dark-background': '#101418',
+                        'dark-on-background': '#E1E2E9',
+                        'dark-surface': '#101418',
+                        'dark-surface-dim': '#101418',
+                        'dark-surface-bright': '#36393F',
+                        'dark-surface-container-lowest': '#0B0E13',
+                        'dark-surface-container-low': '#191C21',
+                        'dark-surface-container': '#1D2025',
+                        'dark-surface-container-high': '#272A2F',
+                        'dark-surface-container-highest': '#32353A',
+                        'dark-on-surface': '#E1E2E9',
+                        'dark-surface-variant': '#414751',
+                        'dark-on-surface-variant': '#C1C7D3',
+                        'dark-outline': '#8B919C',
+                        'dark-outline-variant': '#414751',
+                        'dark-inverse-surface': '#E1E2E9',
+                        'dark-inverse-on-surface': '#2D3136',
+                        'dark-inverse-primary': '#0060A9',
+                    },
+                    borderRadius: {
+                        'sm': '6px',
+                        'DEFAULT': '10px',
+                        'md': '12px',
+                        'lg': '16px',
+                        'xl': '20px',
+                        'full': '9999px',
+                    },
+                    spacing: {
+                        'gutter-xs': '4px',
+                        'gutter-sm': '8px',
+                        'gutter-md': '16px',
+                        'gutter-lg': '24px',
+                        'gutter-xl': '32px',
+                        'section': '32px',
+                        'page-margin': '24px',
+                    },
+                    fontFamily: {
+                        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+                        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+                        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+                        'body': ['"Be Vietnam Pro"', 'sans-serif'],
+                        'label': ['"Be Vietnam Pro"', 'sans-serif'],
+                        'mono': ['"Fira Code"', 'monospace'],
+                    },
+                    fontSize: {
+                        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+                        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+                        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+                        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+                        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+                        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+                        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+                        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+                        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+                        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+                        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+                    },
+                    transitionDuration: {
+                        'state-change': '120ms',
+                        'surface-enter': '200ms',
+                    },
+                    transitionDelay: {
+                        'state-change': '0ms',
+                        'surface-enter': '0ms',
+                    },
+                    transitionTimingFunction: {
+                        'state-change': 'ease-out',
+                        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+                    },
+                },
+            },
+        };
+        if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap"
+        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap"
+        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600&amp;display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block"
+        rel="stylesheet">
+    <style>
+        .material-symbols-outlined {
+            display: inline-block;
+            width: 1em;
+            height: 1em;
+            line-height: 1 !important;
+            box-sizing: content-box;
+            overflow: hidden;
+            white-space: nowrap;
+            direction: ltr;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+
+<body class="bg-transparent font-body text-light-on-surface antialiased">
+
+    <section aria-label="Danh sách bệnh viện và chi phí ước tính BHYT"
+        class="w-full bg-light-surface-container-lowest border border-light-outline-variant rounded-xl shadow-md overflow-hidden">
+
+        <!-- Top Control & Location Header -->
+        <header
+            class="px-gutter-lg py-gutter-md bg-light-surface-container-low border-b border-light-outline-variant flex flex-col gap-gutter-md">
+            <!-- Top Action Row -->
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <button type="button"
+                    class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-lowest hover:bg-light-surface-container-high border border-light-outline-variant font-label text-label-sm text-light-on-surface transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                    <span>Quay lại chọn Có / Không</span>
+                </button>
+
+                <button type="button"
+                    class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md hover:bg-light-error-container/30 font-label text-label-sm text-light-on-surface-variant hover:text-light-error transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+                    <span>Tắt danh sách bệnh viện</span>
+                </button>
+            </div>
+
+            <!-- Location Mode Switcher -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm" role="tablist" aria-label="Chế độ tìm bệnh viện">
+                <button type="button" role="tab" aria-selected="true" onclick="setLocationMode(this)"
+                    class="loc-tab inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-lg bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">my_location</span>
+                    <span>Vị trí hiện tại của tôi</span>
+                </button>
+                <button type="button" role="tab" aria-selected="false" onclick="setLocationMode(this)"
+                    class="loc-tab inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-lowest hover:bg-light-surface-container-high border border-light-outline-variant text-light-on-surface font-label text-label-lg transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[18px] text-light-primary"
+                        aria-hidden="true">local_hospital</span>
+                    <span>Theo nơi ĐK BHYT ban đầu</span>
+                </button>
+            </div>
+
+            <!-- Address & Sort Context -->
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-start gap-gutter-xs min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-light-error mt-0.5 shrink-0"
+                        aria-hidden="true">location_on</span>
+                    <h1 class="font-headline text-title-md text-light-on-surface leading-snug">
+                        Danh sách bệnh viện gần Đường Anh Đào 2, Phường Long Bình, Thành phố Thủ Đức, TP. Hồ Chí Minh
+                        (41/41 cơ sở)
+                    </h1>
+                </div>
+                <span class="font-body text-body-sm text-light-on-surface-variant shrink-0">
+                    Ưu tiên đúng tuyến • Chất lượng Sở Y tế &amp; chi phí tối ưu
+                </span>
+            </div>
+
+            <!-- Ownership Filter Pills -->
+            <div class="flex flex-wrap items-center gap-gutter-sm" role="group"
+                aria-label="Lọc theo loại hình bệnh viện">
+                <button type="button" onclick="setFilterTab(this)"
+                    class="filter-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-on-surface text-light-surface-container-lowest font-label text-label-sm shadow-sm transition-colors duration-state-change">
+                    <span>Tất cả (41)</span>
+                </button>
+                <button type="button" onclick="setFilterTab(this)"
+                    class="filter-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest hover:bg-light-surface-variant/50 border border-light-outline-variant text-light-primary font-label text-label-sm transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">account_balance</span>
+                    <span>Nhà nước / Công lập (33)</span>
+                </button>
+                <button type="button" onclick="setFilterTab(this)"
+                    class="filter-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest hover:bg-light-surface-variant/50 border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">apartment</span>
+                    <span>Tư nhân / Quốc tế (8)</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Hospital Cards List -->
+        <div class="p-gutter-lg bg-light-surface flex flex-col gap-gutter-md">
+
+            <!-- Hospital #1 -->
+            <article
+                class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-primary/50 p-gutter-md shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-gutter-md transition-colors duration-state-change">
+                <div class="min-w-0 flex-1 flex flex-col gap-gutter-sm">
+                    <!-- Row 1: Rank + Name + Status -->
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-variant text-light-primary font-mono text-[12px] font-semibold">
+                            #1
+                        </span>
+                        <h2 class="font-headline text-title-md text-light-on-surface">
+                            Bệnh viện Thành phố Thủ Đức
+                        </h2>
+                        <span
+                            class="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#92400E] font-label text-[11px]">
+                            <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
+                            <span>Hết giờ khám • Trực Cấp cứu 24/7</span>
+                        </span>
+                    </div>
+
+                    <!-- Row 2: Attributes & Rating -->
+                    <div class="flex flex-wrap items-center gap-gutter-xs">
+                        <span
+                            class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-[11px] text-light-primary">
+                            <span class="material-symbols-outlined text-[13px]"
+                                aria-hidden="true">account_balance</span>
+                            <span>Nhà nước • Công lập Hạng II</span>
+                        </span>
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-[11px] text-light-on-surface-variant">
+                            Cấp Cơ bản (Tuyến Quận/Huyện cũ)
+                        </span>
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-[11px]">
+                            Đúng tuyến • BHYT 0%
+                        </span>
+                        <span
+                            class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-md bg-[#FEF3C7]/70 border border-[#F59E0B]/30 text-[#92400E] font-label text-[11px] tabular-nums">
+                            <span class="material-symbols-outlined text-[13px]"
+                                style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+                            <span>4.64/5 Sở Y tế</span>
+                        </span>
+                        <span
+                            class="inline-flex items-center gap-1 font-mono text-[12px] text-light-on-surface-variant ml-gutter-xs tabular-nums">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">near_me</span>
+                            <span>10.2 km</span>
+                        </span>
+                    </div>
+                    <p class="flex items-center gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
+                        <span class="material-symbols-outlined text-[15px] text-light-outline shrink-0"
+                            aria-hidden="true">location_on</span>
+                        <span>29 Phú Châu, Phường Tam Phú, TP. Thủ Đức, TP.HCM</span>
+                    </p>
+                </div>
+
+                <!-- Right Cost & Actions -->
+                <div
+                    class="flex flex-col items-start md:items-end gap-gutter-sm shrink-0 md:border-l md:border-light-surface-container md:pl-gutter-md">
+                    <div class="flex flex-col items-start md:items-end gap-1 tabular-nums">
+                        <div class="flex flex-wrap items-center md:justify-end gap-gutter-xs">
+                            <div
+                                class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-secondary-container/45 border border-light-secondary/25">
+                                <span class="font-body text-body-sm text-light-on-secondary-container">Quỹ BHYT
+                                    trả:</span>
+                                <strong class="font-mono text-body-lg font-bold text-light-secondary">0 đ</strong>
+                            </div>
+                            <div
+                                class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-error-container/45 border border-light-error/30">
+                                <span class="font-body text-body-sm text-light-on-error-container">Tự trả:</span>
+                                <strong class="font-mono text-body-lg font-bold text-light-error">2.000.000 đ</strong>
+                            </div>
+                        </div>
+                        <span class="font-body text-[11px] text-light-on-surface-variant md:text-right">(khung giá Nhà
+                            nước, không chênh lệch tư nhân)</span>
+                    </div>
+                    <div class="flex flex-wrap items-center md:justify-end gap-gutter-xs w-full md:w-auto">
+                        <button type="button"
+                            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-primary hover:bg-light-primary-container text-light-on-primary font-label text-label-sm shadow-sm transition-colors duration-state-change">
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">description</span>
+                            <span>Xem chính sách chi trả</span>
+                        </button>
+                        <button type="button"
+                            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-lowest hover:bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm transition-colors duration-state-change">
+                            <span class="material-symbols-outlined text-[16px] text-light-error"
+                                aria-hidden="true">location_on</span>
+                            <span>Xem Google Maps</span>
+                        </button>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Hospital #2 -->
+            <article
+                class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-primary/50 p-gutter-md shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-gutter-md transition-colors duration-state-change">
+                <div class="min-w-0 flex-1 flex flex-col gap-gutter-sm">
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-variant text-light-primary font-mono text-[12px] font-semibold">
+                            #2
+                        </span>
+                        <h2 class="font-headline text-title-md text-light-on-surface">
+                            Bệnh viện Lê Văn Việt
+                        </h2>
+                        <span
+                            class="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#92400E] font-label text-[11px]">
+                            <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
+                            <span>Hết giờ khám • Trực Cấp cứu 24/7</span>
+                        </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-gutter-xs">
+                        <span
+                            class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-[11px] text-light-primary">
+                            <span class="material-symbols-outlined text-[13px]"
+                                aria-hidden="true">account_balance</span>
+                            <span>Nhà nước • Công lập Hạng II</span>
+                        </span>
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-[11px] text-light-on-surface-variant">
+                            Cấp Cơ bản (Tuyến Quận/Huyện cũ)
+                        </span>
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-[11px]">
+                            Đúng tuyến • BHYT 0%
+                        </span>
+                        <span
+                            class="inline-flex items-center gap-1 font-mono text-[12px] text-light-on-surface-variant ml-gutter-xs tabular-nums">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">near_me</span>
+                            <span>5.2 km</span>
+                        </span>
+                    </div>
+                    <p class="flex items-center gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
+                        <span class="material-symbols-outlined text-[15px] text-light-outline shrink-0"
+                            aria-hidden="true">location_on</span>
+                        <span>387 Lê Văn Việt, Phường Tăng Nhơn Phú A, TP. Thủ Đức, TP.HCM</span>
+                    </p>
+                </div>
+
+                <!-- Right Cost & Actions -->
+                <div
+                    class="flex flex-col items-start md:items-end gap-gutter-sm shrink-0 md:border-l md:border-light-surface-container md:pl-gutter-md">
+                    <div class="flex flex-col items-start md:items-end gap-1 tabular-nums">
+                        <div class="flex flex-wrap items-center md:justify-end gap-gutter-xs">
+                            <div
+                                class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-secondary-container/45 border border-light-secondary/25">
+                                <span class="font-body text-body-sm text-light-on-secondary-container">Quỹ BHYT
+                                    trả:</span>
+                                <strong class="font-mono text-body-lg font-bold text-light-secondary">0 đ</strong>
+                            </div>
+                            <div
+                                class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-error-container/45 border border-light-error/30">
+                                <span class="font-body text-body-sm text-light-on-error-container">Tự trả:</span>
+                                <strong class="font-mono text-body-lg font-bold text-light-error">2.000.000 đ</strong>
+                            </div>
+                        </div>
+                        <span class="font-body text-[11px] text-light-on-surface-variant md:text-right">(khung giá Nhà
+                            nước, không chênh lệch tư nhân)</span>
+                    </div>
+                    <div class="flex flex-wrap items-center md:justify-end gap-gutter-xs w-full md:w-auto">
+                        <button type="button"
+                            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-primary hover:bg-light-primary-container text-light-on-primary font-label text-label-sm shadow-sm transition-colors duration-state-change">
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">description</span>
+                            <span>Xem chính sách chi trả</span>
+                        </button>
+                        <button type="button"
+                            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-lowest hover:bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm transition-colors duration-state-change">
+                            <span class="material-symbols-outlined text-[16px] text-light-error"
+                                aria-hidden="true">location_on</span>
+                            <span>Xem Google Maps</span>
+                        </button>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Hospital #3 -->
+            <article
+                class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-primary/50 p-gutter-md shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-gutter-md transition-colors duration-state-change">
+                <div class="min-w-0 flex-1 flex flex-col gap-gutter-sm">
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-variant text-light-primary font-mono text-[12px] font-semibold">
+                            #3
+                        </span>
+                        <h2 class="font-headline text-title-md text-light-on-surface">
+                            Bệnh viện Quân dân Y Miền Đông
+                        </h2>
+                        <span
+                            class="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#92400E] font-label text-[11px]">
+                            <span class="w-2 h-2 rounded-full bg-[#F59E0B]"></span>
+                            <span>Hết giờ khám • Trực Cấp cứu 24/7</span>
+                        </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-gutter-xs">
+                        <span
+                            class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-[11px] text-light-primary">
+                            <span class="material-symbols-outlined text-[13px]"
+                                aria-hidden="true">account_balance</span>
+                            <span>Nhà nước • Công lập Hạng II</span>
+                        </span>
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-[11px] text-light-on-surface-variant">
+                            Cấp Cơ bản (Tuyến Quận/Huyện cũ)
+                        </span>
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-[11px]">
+                            Đúng tuyến • BHYT 0%
+                        </span>
+                        <span
+                            class="inline-flex items-center gap-1 font-mono text-[12px] text-light-on-surface-variant ml-gutter-xs tabular-nums">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">near_me</span>
+                            <span>6.6 km</span>
+                        </span>
+                    </div>
+                    <p class="flex items-center gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
+                        <span class="material-symbols-outlined text-[15px] text-light-outline shrink-0"
+                            aria-hidden="true">location_on</span>
+                        <span>50 Lê Văn Việt, Phường Hiệp Phú, TP. Thủ Đức, TP.HCM</span>
+                    </p>
+                </div>
+
+                <!-- Right Cost & Actions -->
+                <div
+                    class="flex flex-col items-start md:items-end gap-gutter-sm shrink-0 md:border-l md:border-light-surface-container md:pl-gutter-md">
+                    <div class="flex flex-col items-start md:items-end gap-1 tabular-nums">
+                        <div class="flex flex-wrap items-center md:justify-end gap-gutter-xs">
+                            <div
+                                class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-secondary-container/45 border border-light-secondary/25">
+                                <span class="font-body text-body-sm text-light-on-secondary-container">Quỹ BHYT
+                                    trả:</span>
+                                <strong class="font-mono text-body-lg font-bold text-light-secondary">0 đ</strong>
+                            </div>
+                            <div
+                                class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-error-container/45 border border-light-error/30">
+                                <span class="font-body text-body-sm text-light-on-error-container">Tự trả:</span>
+                                <strong class="font-mono text-body-lg font-bold text-light-error">2.000.000 đ</strong>
+                            </div>
+                        </div>
+                        <span class="font-body text-[11px] text-light-on-surface-variant md:text-right">(khung giá Nhà
+                            nước, không chênh lệch tư nhân)</span>
+                    </div>
+                    <div class="flex flex-wrap items-center md:justify-end gap-gutter-xs w-full md:w-auto">
+                        <button type="button"
+                            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-primary hover:bg-light-primary-container text-light-on-primary font-label text-label-sm shadow-sm transition-colors duration-state-change">
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">description</span>
+                            <span>Xem chính sách chi trả</span>
+                        </button>
+                        <button type="button"
+                            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-lowest hover:bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm transition-colors duration-state-change">
+                            <span class="material-symbols-outlined text-[16px] text-light-error"
+                                aria-hidden="true">location_on</span>
+                            <span>Xem Google Maps</span>
+                        </button>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Hospital #4 -->
+            <article
+                class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-primary/50 p-gutter-md shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-gutter-md transition-colors duration-state-change">
+                <div class="min-w-0 flex-1 flex flex-col gap-gutter-sm">
+                    <div class="flex flex-wrap items-center gap-gutter-sm">
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-variant text-light-primary font-mono text-[12px] font-semibold">
+                            #4
+                        </span>
+                        <h2 class="font-headline text-title-md text-light-on-surface">
+                            Trung tâm Y tế Thành phố Thủ Đức
+                        </h2>
+                        <span
+                            class="inline-flex items-center gap-1.5 px-gutter-sm py-0.5 rounded-full bg-light-error-container text-light-on-error-container font-label text-[11px]">
+                            <span class="w-2 h-2 rounded-full bg-light-error"></span>
+                            <span>Đã đóng cửa</span>
+                        </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-gutter-xs">
+                        <span
+                            class="inline-flex items-center gap-1 px-gutter-sm py-0.5 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-[11px] text-light-primary">
+                            <span class="material-symbols-outlined text-[13px]"
+                                aria-hidden="true">account_balance</span>
+                            <span>Nhà nước • TT Y tế / Hạng III</span>
+                        </span>
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-[11px] text-light-on-surface-variant">
+                            Cấp Cơ bản (Tuyến Quận/Huyện cũ)
+                        </span>
+                        <span
+                            class="inline-flex items-center px-gutter-sm py-0.5 rounded-md bg-light-secondary-container text-light-on-secondary-container font-label text-[11px]">
+                            Đúng tuyến • BHYT 0%
+                        </span>
+                        <span
+                            class="inline-flex items-center gap-1 font-mono text-[12px] text-light-on-surface-variant ml-gutter-xs tabular-nums">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">near_me</span>
+                            <span>6.9 km</span>
+                        </span>
+                    </div>
+                    <p class="flex items-center gap-gutter-xs font-body text-body-sm text-light-on-surface-variant">
+                        <span class="material-symbols-outlined text-[15px] text-light-outline shrink-0"
+                            aria-hidden="true">location_on</span>
+                        <span>48A Tăng Nhơn Phú, Phường Tăng Nhơn Phú B, TP. Thủ Đức, TP.HCM</span>
+                    </p>
+                </div>
+
+                <!-- Right Cost & Actions -->
+                <div
+                    class="flex flex-col items-start md:items-end gap-gutter-sm shrink-0 md:border-l md:border-light-surface-container md:pl-gutter-md">
+                    <div class="flex flex-col items-start md:items-end gap-1 tabular-nums">
+                        <div class="flex flex-wrap items-center md:justify-end gap-gutter-xs">
+                            <div
+                                class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-secondary-container/45 border border-light-secondary/25">
+                                <span class="font-body text-body-sm text-light-on-secondary-container">Quỹ BHYT
+                                    trả:</span>
+                                <strong class="font-mono text-body-lg font-bold text-light-secondary">0 đ</strong>
+                            </div>
+                            <div
+                                class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-error-container/45 border border-light-error/30">
+                                <span class="font-body text-body-sm text-light-on-error-container">Tự trả:</span>
+                                <strong class="font-mono text-body-lg font-bold text-light-error">1.700.000 đ</strong>
+                            </div>
+                        </div>
+                        <span class="font-body text-[11px] text-light-on-surface-variant md:text-right">(khung giá Nhà
+                            nước, không chênh lệch tư nhân)</span>
+                    </div>
+                    <div class="flex flex-wrap items-center md:justify-end gap-gutter-xs w-full md:w-auto">
+                        <button type="button"
+                            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-primary hover:bg-light-primary-container text-light-on-primary font-label text-label-sm shadow-sm transition-colors duration-state-change">
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">description</span>
+                            <span>Xem chính sách chi trả</span>
+                        </button>
+                        <button type="button"
+                            class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-lowest hover:bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-sm transition-colors duration-state-change">
+                            <span class="material-symbols-outlined text-[16px] text-light-error"
+                                aria-hidden="true">location_on</span>
+                            <span>Xem Google Maps</span>
+                        </button>
+                    </div>
+                </div>
+            </article>
+
+        </div>
+    </section>
+
+    <script>
+        function setLocationMode(activeBtn) {
+            document.querySelectorAll('.loc-tab').forEach(btn => {
+                const isActive = btn === activeBtn;
+                btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                btn.className = isActive
+                    ? 'loc-tab inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-lg bg-light-primary text-light-on-primary font-label text-label-lg shadow-sm transition-colors duration-state-change'
+                    : 'loc-tab inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-lowest hover:bg-light-surface-container-high border border-light-outline-variant text-light-on-surface font-label text-label-lg transition-colors duration-state-change';
+            });
+        }
+
+        function setFilterTab(activeBtn) {
+            document.querySelectorAll('.filter-tab').forEach(btn => {
+                const isActive = btn === activeBtn;
+                btn.className = isActive
+                    ? 'filter-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-on-surface text-light-surface-container-lowest font-label text-label-sm shadow-sm transition-colors duration-state-change'
+                    : 'filter-tab inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest hover:bg-light-surface-variant/50 border border-light-outline-variant text-light-on-surface-variant font-label text-label-sm transition-colors duration-state-change';
+            });
+        }
+    </script>
+
+
+
+</body>
+
+</html>

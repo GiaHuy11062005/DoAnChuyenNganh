@@ -425,13 +425,13 @@ function apDungPhanQuyen() {
 
     const tabCanBoBtn = document.getElementById('tab-CAN_BO');
     if (role === 'NGUOI_DAN') {
-        const cccd = currentUser.ma_lien_ket || '079203001234';
+        const cccd = currentUser.ma_lien_ket || '';
         const badgeCccd = document.getElementById('badgeCCCD');
-        if (badgeCccd) badgeCccd.innerText = `CCCD: ${cccd}`;
+        if (badgeCccd) badgeCccd.innerText = `CCCD: ${cccd || 'Chưa cập nhật'}`;
         const fCccd = document.getElementById('formCCCD');
         if (fCccd) fCccd.value = cccd;
         const fHoTen = document.getElementById('formHoTen');
-        if (fHoTen) fHoTen.value = currentUser.ho_ten;
+        if (fHoTen) fHoTen.value = currentUser.ho_ten || '';
         // Đọc tham số URL (?tab=tracuu | ?tab=donthu)
         let targetTab = 'CA_NHAN';
         try {
@@ -543,6 +543,6 @@ window.addEventListener('DOMContentLoaded', () => {
     } catch { }
     apDungPhanQuyen();
     capNhatDongHoVietNam();
-    setInterval(() => capNhatDongHoVietNam(), 30000);
+    setInterval(() => capNhatDongHoVietNam(), 1000);
 });
 

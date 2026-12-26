@@ -3134,30 +3134,40 @@ router.get('/api/muc1/lich-su-tra-cuu', async (req, res) => {
     try {
         await damBaoBangLichSuTraCuu();
         const maDinhDanh = String(req.query.maDinhDanh || '').trim();
-        const limit = Math.min(30, Math.max(1, Number(req.query.limit) || 12));
-        const rowsRes = maDinhDanh
-            ? await pool.query(
-                `SELECT MA_TRA_CUU, CAU_HOI_TRA_CUU, LOAI_Y_DINH, DO_CHINH_XAC_NGU_CANH, MUC_DO_TIN_CAY,
-                        NGUON_DANH_GIA, LY_DO_PHAN_TICH_AI, THIEU_DU_LIEU, LOAI_DU_LIEU_THIEU, GOI_Y_BO_SUNG,
-                        DA_BO_SUNG, KET_QUA_TOM_TAT, DOI_TUONG_TRA_CUU, DIEU_LUAT_AP_DUNG, BENH_VIEN_DOI_CHIEU,
-                        KHU_VUC_AP_DUNG, THOI_GIAN_TRA_CUU
-                 FROM LICH_SU_TRA_CUU_BHYT
-                 WHERE MA_DINH_DANH = $1
-                 ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC
-                 LIMIT $2`,
-                [maDinhDanh, limit]
-            )
-            : await pool.query(
-                `SELECT MA_TRA_CUU, CAU_HOI_TRA_CUU, LOAI_Y_DINH, DO_CHINH_XAC_NGU_CANH, MUC_DO_TIN_CAY,
-                        NGUON_DANH_GIA, LY_DO_PHAN_TICH_AI, THIEU_DU_LIEU, LOAI_DU_LIEU_THIEU, GOI_Y_BO_SUNG,
-                        DA_BO_SUNG, KET_QUA_TOM_TAT, DOI_TUONG_TRA_CUU, DIEU_LUAT_AP_DUNG, BENH_VIEN_DOI_CHIEU,
-                        KHU_VUC_AP_DUNG, THOI_GIAN_TRA_CUU
-                 FROM LICH_SU_TRA_CUU_BHYT
-                 ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC
-                 LIMIT $1`,
-                [limit]
-            );
-        res.json({ lichSu: rowsRes.rows });
+        const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 12));
+        const [rowsRes, countRes] = maDinhDanh
+            ? await Promise.all([
+                pool.query(
+                    `SELECT MA_TRA_CUU, CAU_HOI_TRA_CUU, LOAI_Y_DINH, DO_CHINH_XAC_NGU_CANH, MUC_DO_TIN_CAY,
+                            NGUON_DANH_GIA, LY_DO_PHAN_TICH_AI, THIEU_DU_LIEU, LOAI_DU_LIEU_THIEU, GOI_Y_BO_SUNG,
+                            DA_BO_SUNG, KET_QUA_TOM_TAT, DOI_TUONG_TRA_CUU, DIEU_LUAT_AP_DUNG, BENH_VIEN_DOI_CHIEU,
+                            KHU_VUC_AP_DUNG, THOI_GIAN_TRA_CUU
+                     FROM LICH_SU_TRA_CUU_BHYT
+                     WHERE MA_DINH_DANH = $1
+                     ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC
+                     LIMIT $2`,
+                    [maDinhDanh, limit]
+                ),
+                pool.query(
+                    `SELECT COUNT(*)::int AS tong FROM LICH_SU_TRA_CUU_BHYT WHERE MA_DINH_DANH = $1`,
+                    [maDinhDanh]
+                )
+            ])
+            : await Promise.all([
+                pool.query(
+                    `SELECT MA_TRA_CUU, CAU_HOI_TRA_CUU, LOAI_Y_DINH, DO_CHINH_XAC_NGU_CANH, MUC_DO_TIN_CAY,
+                            NGUON_DANH_GIA, LY_DO_PHAN_TICH_AI, THIEU_DU_LIEU, LOAI_DU_LIEU_THIEU, GOI_Y_BO_SUNG,
+                            DA_BO_SUNG, KET_QUA_TOM_TAT, DOI_TUONG_TRA_CUU, DIEU_LUAT_AP_DUNG, BENH_VIEN_DOI_CHIEU,
+                            KHU_VUC_AP_DUNG, THOI_GIAN_TRA_CUU
+                     FROM LICH_SU_TRA_CUU_BHYT
+                     ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC
+                     LIMIT $1`,
+                    [limit]
+                ),
+                pool.query(`SELECT COUNT(*)::int AS tong FROM LICH_SU_TRA_CUU_BHYT`)
+            ]);
+        const tongSoLuot = Number(countRes.rows[0]?.tong) || rowsRes.rows.length;
+        res.json({ lichSu: rowsRes.rows, tongSoLuot, limit });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 

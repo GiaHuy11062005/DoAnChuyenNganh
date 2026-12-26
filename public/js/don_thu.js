@@ -738,7 +738,7 @@ function chuanBiFormGuiDonSach(loaiThuChon, isAI = false, prefill = null) {
     document.getElementById('inputTieuDe').value = prefill?.tieuDe ? String(prefill.tieuDe).trim() : '';
     document.getElementById('inputNoiDung').value = prefill?.noiDung ? String(prefill.noiDung).trim() : '';
     if (currentUser) {
-        document.getElementById('formCCCD').value = currentUser.ma_lien_ket || '079203001234';
+        document.getElementById('formCCCD').value = currentUser.ma_lien_ket || '';
         document.getElementById('formHoTen').value = currentUser.ho_ten || '';
     }
     const aiBadge = document.getElementById('popupAiBadge');
@@ -848,7 +848,7 @@ async function phanLoaiQuyenLoiAI() {
 
     let data;
     try {
-        const cccd = currentUser?.ma_lien_ket || '079203001234';
+        const cccd = currentUser?.ma_lien_ket || '';
         const res = await fetch('/api/ai-phan-loai-quyen-loi', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1003,8 +1003,8 @@ document.getElementById('formDonThu').addEventListener('submit', async (e) => {
         alert(`Gửi đơn thành công! Mã đơn của bạn là: ${data.maDonThu}.\nHôm nay bạn đã gửi ${hanMucDonHomNay.daGuiHomNay}/${hanMucDonHomNay.gioiHanNgay} đơn (còn ${hanMucDonHomNay.conLai} lượt).`);
         e.target.reset();
         if (currentUser) {
-            document.getElementById('formCCCD').value = currentUser.ma_lien_ket || '079203001234';
-            document.getElementById('formHoTen').value = currentUser.ho_ten;
+            document.getElementById('formCCCD').value = currentUser.ma_lien_ket || '';
+            document.getElementById('formHoTen').value = currentUser.ho_ten || '';
         }
         if (muc2SelectedIndex >= 0 && selLoai) {
             selLoai.value = NHOM_QUYEN_LOI_6[muc2SelectedIndex].ten;
@@ -1205,12 +1205,12 @@ function xemHuongDanMuaBHYTDieu16() {
 // Trang cá nhân công dân (hiển thị Thẻ BHYT tóm tắt hoặc trạng thái chưa liên kết thẻ, 2 lối tắt chức năng & các đơn gần đây)
 async function khoiTaoTrangCaNhan() {
     if (currentUser?.vai_tro !== 'NGUOI_DAN') return;
-    const cccd = currentUser.ma_lien_ket || '079203001234';
+    const cccd = currentUser.ma_lien_ket || '';
     const setT = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
     const warnEl = document.getElementById('cn_dataWarn');
     if (warnEl) warnEl.classList.add('hidden');
     setT('cn_hoTen', currentUser.ho_ten || 'Công dân');
-    setT('cn_cccd', `CCCD: ${cccd}`);
+    setT('cn_cccd', `CCCD: ${cccd || 'Chưa cập nhật'}`);
 
     const cardCoThe = document.getElementById('cn_theBHYT_coThe');
     const cardChuaCoThe = document.getElementById('cn_theBHYT_chuaCoThe');

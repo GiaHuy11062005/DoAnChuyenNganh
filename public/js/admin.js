@@ -113,7 +113,7 @@ function nhanLoaiYDinhAdmin(code) {
         POLICY_QA_AI: 'Hỏi quy định mở (Gemini AI)',
         TRA_CUU_BENH_VIEN: 'Tra cứu theo Bệnh viện',
         TRA_CUU_KHU_VUC: 'Tra cứu theo Quận/Huyện',
-        FILTERED: 'Lọc ngoài phạm vi / Chưa khớp'
+        FILTERED: 'Không hợp lệ (Ngoài ngữ liệu)'
     };
     return map[code] || code || 'Khác';
 }
@@ -339,21 +339,28 @@ function renderBangLichSuAIAdmin() {
             const repeatCount = Number(r.so_luot_hoi) || 1;
             const daCoDB = Boolean(r.da_co_trong_csdl);
             const boQua = Boolean(r.admin_bo_qua);
-            const isThieuNang = Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI';
+            const isKhongHopLe = r.loai_y_dinh === 'FILTERED'
+                || /lọc ngoài phạm vi|không phù hợp|không liên quan đến bệnh lý|ngoài phạm vi y tế/i.test(`${r.dieu_luat_ap_dung || ''} ${r.ket_qua_tom_tat || ''}`);
+            const isThieuNang = !isKhongHopLe && (Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI');
 
-            const statusHtml = daCoDB
+            const statusHtml = isKhongHopLe
                 ? `<div class="space-y-0.5">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Đã có trong CSDL</span>
-                        <div class="text-[10px] text-emerald-900 line-clamp-1">${escapeHTML(r.ma_khop_csdl || '')}${r.tieu_de_khop_csdl ? ` • ${escapeHTML(r.tieu_de_khop_csdl)}` : ''}</div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-900 border border-rose-300">🚫 Không hợp lệ</span>
+                        <div class="text-[10px] text-slate-600 line-clamp-1">Ngoài ngữ liệu Y tế / BHYT</div>
                    </div>`
-                : (boQua
-                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700 border border-slate-300">⊘ Không thêm (Đã bỏ qua)</span>`
-                    : `<div class="space-y-0.5">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isThieuNang ? 'bg-rose-100 text-rose-900 border border-rose-300' : 'bg-amber-100 text-amber-950 border border-amber-300'}">
-                                ${isThieuNang ? '🚨 Chưa có CSDL (<65%)' : '⚠️ Chưa có trong CSDL'}
-                            </span>
-                            <div class="text-[10px] text-slate-600 line-clamp-1">Chọn thêm vào CSDL hoặc bỏ qua</div>
-                       </div>`);
+                : (daCoDB
+                    ? `<div class="space-y-0.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Đã có trong CSDL</span>
+                            <div class="text-[10px] text-emerald-900 line-clamp-1">${escapeHTML(r.ma_khop_csdl || '')}${r.tieu_de_khop_csdl ? ` • ${escapeHTML(r.tieu_de_khop_csdl)}` : ''}</div>
+                       </div>`
+                    : (boQua
+                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700 border border-slate-300">⊘ Không thêm (Đã bỏ qua)</span>`
+                        : `<div class="space-y-0.5">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isThieuNang ? 'bg-rose-100 text-rose-900 border border-rose-300' : 'bg-amber-100 text-amber-950 border border-amber-300'}">
+                                    ${isThieuNang ? '🚨 Chưa có CSDL (<65%)' : '⚠️ Chưa có trong CSDL'}
+                                </span>
+                                <div class="text-[10px] text-slate-600 line-clamp-1">Chọn thêm vào CSDL hoặc bỏ qua</div>
+                           </div>`));
 
             const actionHtml = daCoDB
                 ? `

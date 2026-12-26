@@ -1,0 +1,475 @@
+<!DOCTYPE html><html lang="vi"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>1. Tra Cứu BHYT — Cổng BHYT TP.HCM</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="23fd58c3117f0280===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#004E8B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0066B3',
+        'light-on-primary-container': '#D2E3FF',
+        'light-secondary': '#006A61',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#86F2E4',
+        'light-on-secondary-container': '#006F66',
+        'light-tertiary': '#7C3900',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A04C01',
+        'light-on-tertiary-container': '#FFDAC6',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#191C21',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#D8DAE1',
+        'light-surface-bright': '#F8F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F3FA',
+        'light-surface-container': '#ECEEF5',
+        'light-surface-container-high': '#E6E8EF',
+        'light-surface-container-highest': '#E1E2E9',
+        'light-on-surface': '#191C21',
+        'light-surface-variant': '#DDE3EF',
+        'light-on-surface-variant': '#414751',
+        'light-outline': '#717782',
+        'light-outline-variant': '#C1C7D3',
+        'light-inverse-surface': '#2D3136',
+        'light-inverse-on-surface': '#EFF0F8',
+        'light-inverse-primary': '#A2C9FF',
+        'dark-primary': '#A2C9FF',
+        'dark-on-primary': '#00315B',
+        'dark-primary-container': '#0066B3',
+        'dark-on-primary-container': '#D2E3FF',
+        'dark-secondary': '#6BD8CB',
+        'dark-on-secondary': '#003732',
+        'dark-secondary-container': '#29A195',
+        'dark-on-secondary-container': '#001D1A',
+        'dark-tertiary': '#FFB689',
+        'dark-on-tertiary': '#512300',
+        'dark-tertiary-container': '#A04C01',
+        'dark-on-tertiary-container': '#FFDAC6',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101418',
+        'dark-on-background': '#E1E2E9',
+        'dark-surface': '#101418',
+        'dark-surface-dim': '#101418',
+        'dark-surface-bright': '#36393F',
+        'dark-surface-container-lowest': '#0B0E13',
+        'dark-surface-container-low': '#191C21',
+        'dark-surface-container': '#1D2025',
+        'dark-surface-container-high': '#272A2F',
+        'dark-surface-container-highest': '#32353A',
+        'dark-on-surface': '#E1E2E9',
+        'dark-surface-variant': '#414751',
+        'dark-on-surface-variant': '#C1C7D3',
+        'dark-outline': '#8B919C',
+        'dark-outline-variant': '#414751',
+        'dark-inverse-surface': '#E1E2E9',
+        'dark-inverse-on-surface': '#2D3136',
+        'dark-inverse-primary': '#0060A9',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Be Vietnam Pro"', 'sans-serif'],
+        'label': ['"Be Vietnam Pro"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    body.large-text {
+      font-size: 112%;
+    }
+  </style>
+</head>
+<body class="min-h-[1024px] bg-light-surface text-light-on-surface font-body antialiased flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Top BHYT Portal Header -->
+  <header class="bg-gradient-to-r from-light-primary to-light-primary-container text-light-on-primary shadow-md">
+    <div class="max-w-[1200px] mx-auto px-gutter-lg py-gutter-md flex flex-col gap-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-11 h-11 rounded-md bg-light-on-primary/15 border border-light-on-primary/25 flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[24px] text-light-on-primary" aria-hidden="true">health_and_safety</span>
+          </div>
+          <div>
+            <h1 class="font-headline text-title-md sm:text-headline-md text-light-on-primary leading-tight">
+              Cổng Tra Cứu Quyền Lợi BHYT &amp; Y Tế TP.HCM
+            </h1>
+            <p class="font-body text-body-sm text-light-on-primary-container mt-gutter-xs">
+              Chính sách BHYT cập nhật 16/03/2026 (Luật 51/2024 • NĐ 188/2025 • NQ 261/2025 • TT 01/2025) • Sở Y tế TP.HCM
+            </p>
+          </div>
+        </div>
+
+        <div class="hidden lg:flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-on-primary/10 border border-light-on-primary/20">
+          <span class="material-symbols-outlined text-[16px] text-light-secondary-container" aria-hidden="true">verified_user</span>
+          <span class="font-label text-label-sm text-light-on-primary">Hệ thống công dân BHYT</span>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs & Citizen Utilities -->
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-sm border-t border-light-on-primary/15">
+        <nav aria-label="Điều hướng chính" class="flex flex-wrap items-center gap-gutter-xs bg-light-on-primary/10 p-gutter-xs rounded-full">
+          <a href="#" onclick="event.preventDefault();" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-primary hover:bg-light-on-primary/15 font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">home</span>
+            <span>Trang cá nhân</span>
+          </a>
+          <a href="#" onclick="event.preventDefault();" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-primary font-label text-label-lg shadow-sm">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">local_hospital</span>
+            <span>1. Tra Cứu BHYT</span>
+          </a>
+          <a href="#" onclick="event.preventDefault();" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-primary hover:bg-light-on-primary/15 font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit_document</span>
+            <span>2. Gửi Đơn Thư</span>
+          </a>
+        </nav>
+
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <button type="button" onclick="document.body.classList.toggle('large-text');" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-on-primary/15 hover:bg-light-on-primary/25 text-light-on-primary border border-light-on-primary/25 font-label text-label-sm transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">text_increase</span>
+            <span>Chữ to</span>
+          </button>
+
+          <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-primary font-label text-label-sm shadow-sm hover:bg-light-surface-container-low transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">badge</span>
+            <span>Thẻ BHYT</span>
+          </button>
+
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-on-primary/10 border border-light-on-primary/20">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-sm text-light-on-primary">Lê Minh Tuấn (Người dân)</span>
+          </div>
+
+          <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-error text-light-on-error hover:opacity-90 font-label text-label-sm shadow-sm transition-opacity duration-state-change">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+            <span>Thoát</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1200px] w-full mx-auto px-gutter-lg py-gutter-lg flex flex-col gap-gutter-lg">
+
+    <!-- Sub-header: Active Citizen Card Context -->
+    <section aria-label="Thông tin thẻ đang tra cứu" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl px-gutter-lg py-gutter-md shadow-sm flex flex-wrap items-center justify-between gap-gutter-md">
+      <div class="flex flex-col gap-gutter-sm">
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <a href="#" onclick="event.preventDefault();" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-low hover:bg-light-surface-container-high border border-light-outline-variant font-label text-label-sm text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
+            <span>Trang cá nhân</span>
+          </a>
+          <h2 class="font-headline text-title-md text-light-on-surface">
+            Tra Cứu Quyền Lợi Khám Chữa Bệnh BHYT
+          </h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-gutter-md text-body-sm">
+          <span class="text-light-on-surface-variant">Thẻ: <strong class="font-mono text-mono-md text-light-on-surface">GD4790123456789</strong></span>
+          <span class="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">
+            Mã 4 • Hưởng 80%
+          </span>
+          <span class="text-light-on-surface-variant">Nơi ĐK ban đầu: <strong class="font-label text-label-sm text-light-on-surface">Bệnh viện Quận Bình Thạnh</strong></span>
+        </div>
+      </div>
+
+      <div aria-label="Đồng hồ giờ Việt Nam" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant shrink-0">
+        <div class="w-9 h-9 rounded-md bg-light-primary/10 text-light-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">schedule</span>
+        </div>
+        <div class="flex flex-col leading-tight">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant">Giờ VN:</span>
+            <span id="vn-clock-time" class="font-mono text-mono-md font-semibold text-light-primary tabular-nums">22:49:04</span>
+          </div>
+          <span id="vn-clock-date" class="font-body text-body-sm text-light-on-surface-variant">Thứ 7, 26/12/2026</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: 6 Common BHYT Situations -->
+    <section aria-label="6 tình huống thường gặp" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <div class="flex flex-wrap items-start justify-between gap-gutter-md">
+        <div>
+          <h2 class="font-headline text-title-md text-light-on-surface">Bạn đang gặp vấn đề gì?</h2>
+          
+        </div>
+        <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-variant text-light-primary font-label text-label-sm shrink-0">
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">verified</span>
+          <span>Chuẩn chính sách BHYT 16/03/2026</span>
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+        <!-- Situation 1 -->
+        <button type="button" class="text-left rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-error hover:bg-light-error-container/15 p-gutter-md transition-all duration-state-change flex items-start gap-gutter-sm group">
+          <div class="w-10 h-10 rounded-md bg-light-error-container text-light-on-error-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">emergency</span>
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-label text-label-lg text-light-on-surface group-hover:text-light-error leading-snug">
+              Đi cấp cứu trái tuyến có được hưởng đúng tuyến không?
+            </h3>
+            <p class="font-body text-body-sm text-light-error mt-gutter-xs">Tiếp nhận 24/7 • Điều 28 Luật BHYT</p>
+          </div>
+        </button>
+
+        <!-- Situation 2 -->
+        <button type="button" class="text-left rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary hover:bg-light-surface-container-low p-gutter-md transition-all duration-state-change flex items-start gap-gutter-sm group">
+          <div class="w-10 h-10 rounded-md bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">local_hospital</span>
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-label text-label-lg text-light-on-surface group-hover:text-light-primary leading-snug text-balance">
+              Khám ngoại trú trái tuyến tại bệnh viện khác
+            </h3>
+            <p class="font-body text-body-sm text-light-primary mt-gutter-xs">Cấp Cơ bản vs Chuyên sâu • Điều 22</p>
+          </div>
+        </button>
+
+        <!-- Situation 3 -->
+        <button type="button" class="text-left rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary hover:bg-light-surface-container-low p-gutter-md transition-all duration-state-change flex items-start gap-gutter-sm group">
+          <div class="w-10 h-10 rounded-md bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">surgical</span>
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-label text-label-lg text-light-on-surface group-hover:text-light-primary leading-snug">
+              Nhập viện / Phẫu thuật nội trú (VD: Mổ ruột thừa)
+            </h3>
+            <p class="font-body text-body-sm text-light-primary mt-gutter-xs">Dự toán tiền mổ &amp; vật tư • Điều 21</p>
+          </div>
+        </button>
+
+        <!-- Situation 4 -->
+        <button type="button" class="text-left rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary hover:bg-light-surface-container-low p-gutter-md transition-all duration-state-change flex items-start gap-gutter-sm group">
+          <div class="w-10 h-10 rounded-md bg-light-tertiary-container/15 text-light-tertiary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">pregnant_woman</span>
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-label text-label-lg text-light-on-surface group-hover:text-light-primary leading-snug">
+              Khám thai / Sinh con bằng BHYT
+            </h3>
+            <p class="font-body text-body-sm text-light-tertiary mt-gutter-xs">Quyền lợi thai sản • Điều 21 Luật BHYT</p>
+          </div>
+        </button>
+
+        <!-- Situation 5 -->
+        <button type="button" class="text-left rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-secondary hover:bg-light-secondary-container/20 p-gutter-md transition-all duration-state-change flex items-start gap-gutter-sm group">
+          <div class="w-10 h-10 rounded-md bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">genetics</span>
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-label text-label-lg text-light-on-surface group-hover:text-light-secondary leading-snug">
+              Bệnh hiếm / Hiếm nghèo lên thẳng tuyến Chuyên sâu
+            </h3>
+            <p class="font-body text-body-sm text-light-secondary mt-gutter-xs">62 bệnh hiếm • Thông tư 01/2025</p>
+          </div>
+        </button>
+
+        <!-- Situation 6 -->
+        <button type="button" class="text-left rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-tertiary hover:bg-light-tertiary-container/10 p-gutter-md transition-all duration-state-change flex items-start gap-gutter-sm group">
+          <div class="w-10 h-10 rounded-md bg-light-tertiary-container/15 text-light-tertiary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">medication</span>
+          </div>
+          <div class="min-w-0">
+            <h3 class="font-label text-label-lg text-light-on-surface group-hover:text-light-tertiary leading-snug">
+              Bệnh viện hết thuốc phải tự mua ngoài (Hoàn tiền)
+            </h3>
+            <p class="font-body text-body-sm text-light-tertiary mt-gutter-xs">Thanh toán trực tiếp • TT 22/2024</p>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Section 2: Search & Filter Frame -->
+    <section aria-label="Nhập hoặc nói tên bệnh cần tra cứu" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+        <h2 class="font-label text-label-lg text-light-on-surface uppercase tracking-wide">
+          NHẬP / NÓI TÊN BỆNH CẦN TRA CỨU
+        </h2>
+        <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-sm text-light-on-surface-variant">
+          Lọc chính xác bệnh theo chính sách</span>
+      </div>
+
+      <!-- Search Input Row -->
+      <div class="flex flex-wrap sm:flex-nowrap items-stretch gap-gutter-sm">
+        <div class="relative flex-1 min-w-[260px]">
+          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+          <input type="text" placeholder="VD: Mổ ruột thừa, chụp X-quang, đau dạ dày, mổ mắt ở Quận 3..." class="w-full h-11 pl-11 pr-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-low focus:bg-light-surface-container-lowest focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 font-body text-body-md text-light-on-surface placeholder:text-light-outline transition-all duration-state-change">
+        </div>
+
+        <button type="button" class="inline-flex items-center justify-center gap-gutter-xs h-11 px-gutter-md rounded-md bg-light-surface-container-low hover:bg-light-surface-container-high border border-light-outline-variant font-label text-label-lg text-light-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">mic</span>
+          <span>Nói</span>
+        </button>
+
+        <button type="button" class="inline-flex items-center justify-center gap-gutter-xs h-11 px-gutter-lg rounded-md bg-light-primary hover:bg-light-primary-container text-light-on-primary font-label text-label-lg shadow-sm transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">manage_search</span>
+          <span>Tra cứu</span>
+        </button>
+      </div>
+
+      <!-- Disease Select + Treatment Mode Toggle -->
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <div class="flex-1 min-w-[260px]">
+          <select aria-label="Chọn bệnh muốn tra cứu" class="w-full h-10 px-gutter-md rounded-md border border-light-outline-variant bg-light-surface-container-lowest focus:border-light-primary focus:ring-2 focus:ring-light-primary/20 font-body text-body-md text-light-on-surface">
+            <option>-- Chọn bệnh muốn tra cứu --</option>
+            <option>Viêm ruột thừa cấp (Phẫu thuật nội trú)</option>
+            <option>Đau răng bệnh lý (Nha khoa BHYT)</option>
+            <option>Viêm dạ dày - tá tràng cấp</option>
+            <option>Khám sức khỏe định kỳ tổng quát</option>
+          </select>
+        </div>
+
+        <div class="inline-flex items-center p-gutter-xs rounded-md bg-light-surface-container-low border border-light-outline-variant" role="group" aria-label="Hình thức khám chữa bệnh">
+          <button type="button" onclick="setMode(this)" class="mode-btn px-gutter-md py-gutter-xs rounded-sm font-label text-label-sm bg-light-primary text-light-on-primary shadow-sm transition-all duration-state-change">
+            Ngoại trú
+          </button>
+          <button type="button" onclick="setMode(this)" class="mode-btn px-gutter-md py-gutter-xs rounded-sm font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface transition-all duration-state-change">
+            Nội trú
+          </button>
+          <button type="button" onclick="setMode(this)" class="mode-btn inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm font-label text-label-sm text-light-error hover:bg-light-error-container/30 transition-all duration-state-change">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">emergency</span>
+            <span>Cấp cứu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Temporary Residence / Away-from-home Checkbox -->
+      
+    </section>
+
+  </main>
+
+  <script>
+    function setMode(activeBtn) {
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        const isEmergency = btn.textContent.includes('Cấp cứu');
+        if (btn === activeBtn) {
+          btn.className = isEmergency
+            ? 'mode-btn inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm font-label text-label-sm bg-light-error text-light-on-error shadow-sm transition-all duration-state-change'
+            : 'mode-btn px-gutter-md py-gutter-xs rounded-sm font-label text-label-sm bg-light-primary text-light-on-primary shadow-sm transition-all duration-state-change';
+        } else {
+          btn.className = isEmergency
+            ? 'mode-btn inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-sm font-label text-label-sm text-light-error hover:bg-light-error-container/30 transition-all duration-state-change'
+            : 'mode-btn px-gutter-md py-gutter-xs rounded-sm font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface transition-all duration-state-change';
+        }
+      });
+    }
+
+    function updateVnClock() {
+      const timeEl = document.getElementById('vn-clock-time');
+      const dateEl = document.getElementById('vn-clock-date');
+      if (!timeEl || !dateEl) return;
+
+      const now = new Date();
+      const timeStr = new Intl.DateTimeFormat('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).format(now);
+
+      const weekdayMap = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+      const vnParts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        weekday: 'short'
+      }).formatToParts(now);
+
+      const day = vnParts.find(p => p.type === 'day')?.value || '26';
+      const month = vnParts.find(p => p.type === 'month')?.value || '12';
+      const year = vnParts.find(p => p.type === 'year')?.value || '2026';
+      const vnDateObj = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+      const weekday = weekdayMap[vnDateObj.getDay()] || 'Thứ 7';
+
+      timeEl.textContent = timeStr;
+      dateEl.textContent = `${weekday}, ${day}/${month}/${year}`;
+    }
+
+    updateVnClock();
+    setInterval(updateVnClock, 1000);
+  </script>
+
+
+<iframe data-snapdom-internal="" aria-hidden="true" style="position: absolute; left: -9999px; top: 0px; width: 0px; height: 0px; border: 0px; visibility: hidden; pointer-events: none;"></iframe></body></html>

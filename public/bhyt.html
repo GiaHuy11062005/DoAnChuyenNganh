@@ -414,7 +414,8 @@
                             aria-hidden="true">health_and_safety</span>
                     </div>
                     <div class="min-w-0">
-                        <h1 class="font-headline-stitch text-base sm:text-[20px] font-semibold text-white leading-tight">
+                        <h1
+                            class="font-headline-stitch text-base sm:text-[20px] font-semibold text-white leading-tight">
                             Cổng Tra Cứu Quyền Lợi BHYT &amp; Y Tế TP.HCM
                         </h1>
                         <p class="text-[12px] text-[#D2E3FF] mt-0.5 leading-snug">
@@ -517,7 +518,8 @@
                         </div>
 
                         <div>
-                            <h2 class="font-headline-stitch text-[22px] sm:text-[24px] font-bold text-[#191C21] leading-snug">
+                            <h2
+                                class="font-headline-stitch text-[22px] sm:text-[24px] font-bold text-[#191C21] leading-snug">
                                 Xin chào, <span id="cn_hoTen" class="text-[#004E8B]">Công dân</span>
                             </h2>
                             <p class="text-[14px] text-[#414751] mt-1 leading-relaxed">
@@ -529,8 +531,7 @@
                         <div class="flex flex-wrap items-center gap-2.5 pt-1">
                             <button type="button" id="cn_btnMoVssID" onclick="moPopupHoSoCaNhan('LICH_SU')"
                                 class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#004E8B] hover:bg-[#0066B3] text-white shadow-sm font-semibold text-[14px] transition-colors">
-                                <span class="material-symbols-outlined text-[18px]"
-                                    aria-hidden="true">qr_code_2</span>
+                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">qr_code_2</span>
                                 <span>Thẻ BHYT &amp; Sổ khám (VssID)</span>
                             </button>
 
@@ -659,8 +660,7 @@
                         <span
                             class="inline-flex items-center gap-1 font-semibold text-[14px] text-[#004E8B] hover:underline">
                             <span>Mở Tra Cứu</span>
-                            <span class="material-symbols-outlined text-[18px]"
-                                aria-hidden="true">arrow_forward</span>
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
                         </span>
                     </div>
                 </article>
@@ -672,8 +672,7 @@
                         <div class="flex items-start justify-between gap-4 mb-4">
                             <div
                                 class="w-11 h-11 rounded-xl bg-[#86F2E4] text-[#006F66] flex items-center justify-center shrink-0">
-                                <span class="material-symbols-outlined text-[24px]"
-                                    aria-hidden="true">assignment</span>
+                                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">assignment</span>
                             </div>
                             <span id="cn_hanMucPill"
                                 class="inline-flex items-center px-3 py-1 rounded-full bg-[#86F2E4] text-[#006F66] font-semibold text-[12px]">
@@ -695,8 +694,7 @@
                         <span
                             class="inline-flex items-center gap-1 font-semibold text-[14px] text-[#004E8B] hover:underline">
                             <span>Mở Gửi Đơn Thư</span>
-                            <span class="material-symbols-outlined text-[18px]"
-                                aria-hidden="true">arrow_forward</span>
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
                         </span>
                     </div>
                 </article>
@@ -729,237 +727,302 @@
         </section>
 
         <!-- ========================================================== -->
-        <!-- MỤC 1: TRA CỨU QUYỀN LỢI BHYT (TINH GỌN, DỄ DÙNG CHO DÂN)  -->
+        <!-- MỤC 1: TRA CỨU QUYỀN LỢI BHYT (ĐỒNG BỘ STITCH: UItracuudonthucuanguoidan) -->
         <!-- ========================================================== -->
-        <section id="view-TRA_CUU" class="hidden space-y-4">
-            <!-- Thanh tóm tắt thẻ BHYT & Giờ hoạt động Việt Nam -->
-            <div
-                class="bg-white px-4 py-3 rounded-2xl shadow-xs border border-slate-200 flex flex-wrap justify-between items-center gap-3">
-                <div class="space-y-1 flex-1 min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
+        <section id="view-TRA_CUU" class="hidden space-y-6">
+            <!-- Sub-header: Thông tin thẻ đang tra cứu + Đồng hồ giờ Việt Nam -->
+            <div aria-label="Thông tin thẻ đang tra cứu"
+                class="bg-white border border-[#C1C7D3] rounded-[20px] px-5 sm:px-6 py-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+                <div class="flex flex-col gap-2 min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2.5">
                         <button type="button" onclick="switchTab('CA_NHAN')"
-                            class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-2.5 py-1 rounded-lg">
-                            &larr; Trang cá nhân
+                            class="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[#F2F3FA] hover:bg-[#E6E8EF] border border-[#C1C7D3] font-semibold text-[12px] text-[#191C21] transition-colors">
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_back</span>
+                            <span>Trang cá nhân</span>
                         </button>
-                        <span class="font-bold text-slate-900 text-sm">Tra Cứu Quyền Lợi Khám Chữa Bệnh BHYT</span>
-                        <span id="muc1ClockVN"
-                            class="text-[11px] bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full font-medium border border-slate-200">
-                            🕐 Đang cập nhật giờ Việt Nam...
-                        </span>
+                        <h2 class="font-headline-stitch text-[16px] font-semibold text-[#191C21]">
+                            Tra Cứu Quyền Lợi Khám Chữa Bệnh BHYT
+                        </h2>
                     </div>
-                    <div id="muc1HoSoBar" class="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+
+                    <div id="muc1HoSoBar"
+                        class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-[#414751]">
                         <span>Đang tải thông tin thẻ BHYT...</span>
                     </div>
                 </div>
-                <button type="button" onclick="openModal('modalDanhMucChiTra')"
-                    class="bg-emerald-50 hover:bg-emerald-100 text-emerald-950 border border-emerald-300 font-bold px-3.5 py-2 rounded-xl text-xs shadow-2xs shrink-0 transition-colors">
-                    📊 BHYT trả phần nào &amp; Tự trả thêm?
-                </button>
+
+                <div aria-label="Đồng hồ giờ Việt Nam"
+                    class="inline-flex items-center gap-2.5 px-4 py-2 rounded-2xl bg-[#F2F3FA] border border-[#C1C7D3] shrink-0">
+                    <div
+                        class="w-9 h-9 rounded-xl bg-[#004E8B]/10 text-[#004E8B] flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">schedule</span>
+                    </div>
+                    <div class="flex flex-col leading-tight">
+                        <div class="flex items-center gap-1">
+                            <span class="text-[12px] font-semibold text-[#414751]">Giờ VN:</span>
+                            <span id="vnClockTime"
+                                class="font-mono-stitch text-[13px] font-semibold text-[#004E8B] tabular-nums">--:--:--</span>
+                        </div>
+                        <span id="vnClockDate" class="text-[12px] text-[#414751]">Đang cập nhật...</span>
+                        <span id="muc1ClockVN" class="hidden"></span>
+                    </div>
+                </div>
             </div>
 
             <!-- Banner chế độ Giả lập mức hưởng dành riêng cho tài khoản chưa liên kết thẻ BHYT (coTheBHYT = false) -->
             <div id="muc1GiaLapBar"
-                class="hidden bg-amber-50 border-2 border-amber-300 text-amber-950 px-4 py-3 rounded-2xl shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+                class="hidden bg-[#FFFBEB] border border-[#F59E0B]/45 text-[#92400E] px-5 py-3.5 rounded-[20px] shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div class="space-y-0.5">
-                    <div class="font-extrabold text-amber-950">ℹ️ Tài khoản chưa liên kết thẻ BHYT — kết quả đang tính
-                        theo mức giả lập</div>
-                    <div class="text-[11px] text-amber-900">Chọn tạm mức hưởng để ước tính chi phí khám chữa bệnh, hoặc
+                    <div class="font-bold text-[#7C3900]">Tài khoản chưa liên kết thẻ BHYT — kết quả đang tính theo mức
+                        giả lập</div>
+                    <div class="text-[12px] text-[#92400E]">Chọn tạm mức hưởng để ước tính chi phí khám chữa bệnh, hoặc
                         liên kết thẻ BHYT thật của bạn.</div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                     <button type="button" data-muc="80" onclick="chonMucHuongGiaLap(80)"
-                        class="btn-gialap-muc px-2.5 py-1.5 rounded-lg font-bold border bg-sky-700 text-white border-sky-700 text-[11px]">80%</button>
+                        class="btn-gialap-muc px-3 py-1.5 rounded-xl font-semibold border bg-[#004E8B] text-white border-[#004E8B] text-[12px]">80%</button>
                     <button type="button" data-muc="95" onclick="chonMucHuongGiaLap(95)"
-                        class="btn-gialap-muc px-2.5 py-1.5 rounded-lg font-bold border bg-white text-slate-800 border-amber-300 hover:bg-amber-100 text-[11px]">95%</button>
+                        class="btn-gialap-muc px-3 py-1.5 rounded-xl font-semibold border bg-white text-[#191C21] border-[#C1C7D3] hover:bg-[#F2F3FA] text-[12px]">95%</button>
                     <button type="button" data-muc="100" onclick="chonMucHuongGiaLap(100)"
-                        class="btn-gialap-muc px-2.5 py-1.5 rounded-lg font-bold border bg-white text-slate-800 border-amber-300 hover:bg-amber-100 text-[11px]">100%</button>
+                        class="btn-gialap-muc px-3 py-1.5 rounded-xl font-semibold border bg-white text-[#191C21] border-[#C1C7D3] hover:bg-[#F2F3FA] text-[12px]">100%</button>
                     <button type="button" data-muc="0" onclick="chonMucHuongGiaLap(0)"
-                        class="btn-gialap-muc px-2.5 py-1.5 rounded-lg font-bold border bg-white text-rose-800 border-rose-300 hover:bg-rose-50 text-[11px]">Tự
+                        class="btn-gialap-muc px-3 py-1.5 rounded-xl font-semibold border bg-white text-[#BA1A1A] border-[#BA1A1A]/35 hover:bg-[#FFDAD6]/30 text-[12px]">Tự
                         túc 0%</button>
                     <button type="button" id="btnMuc1LienKetThe" onclick="moPopupLienKetTheBHYT()"
-                        class="ml-1 bg-teal-700 hover:bg-teal-800 text-white font-bold px-3 py-1.5 rounded-lg text-[11px]">🔗
-                        Liên kết thẻ</button>
-                </div>
-            </div>
-
-            <!-- ZERO-TYPING UX: 6 TÌNH HUỐNG THÔNG DỤNG HIỆN SẴN TRÊN MÀN HÌNH CHÍNH (CHẠM 1 LẦN LÀ RA KẾT QUẢ) -->
-            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-sky-200 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <h2 class="text-sm font-bold text-slate-950">Bạn đang gặp vấn đề gì?</h2>
-                        <p class="text-xs text-slate-600 mt-0.5">Bấm vào 1 trong 6 tình huống đời thường bên dưới để xem
-                            ngay mức BHYT trả, giấy chuyển viện &amp; giấy tờ cần mang.</p>
-                    </div>
-                    <span
-                        class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-50 text-sky-900 border border-sky-200">Chuẩn
-                        BHYT 16/03/2026</span>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    <button type="button"
-                        onclick="chonTinhHuongNhanhMuc1('Đi cấp cứu trái tuyến có được hưởng đúng tuyến không?', 'NOI_TRU', true, null)"
-                        class="text-left p-3.5 rounded-2xl border-2 border-rose-200 bg-rose-50/50 hover:bg-rose-50 hover:border-rose-500 transition-all flex items-start gap-3 shadow-2xs">
-                        <span class="text-2xl leading-none shrink-0 mt-0.5">🚑</span>
-                        <div class="space-y-0.5 min-w-0">
-                            <div class="font-bold text-xs text-slate-950 leading-snug">Đi cấp cứu trái tuyến có được
-                                hưởng đúng tuyến không?</div>
-                            <div class="text-[11px] text-rose-800 font-medium">Tiếp nhận 24/7 • Điều 28 Luật BHYT</div>
-                        </div>
-                    </button>
-
-                    <button type="button"
-                        onclick="chonTinhHuongNhanhMuc1('Khám ngoại trú trái tuyến tại bệnh viện khác được BHYT trả bao nhiêu?', 'NGOAI_TRU', false, null)"
-                        class="text-left p-3.5 rounded-2xl border-2 border-sky-200 bg-sky-50/50 hover:bg-sky-50 hover:border-sky-600 transition-all flex items-start gap-3 shadow-2xs">
-                        <span class="text-2xl leading-none shrink-0 mt-0.5">🏥</span>
-                        <div class="space-y-0.5 min-w-0">
-                            <div class="font-bold text-xs text-slate-950 leading-snug">Khám ngoại trú trái tuyến tại
-                                bệnh viện khác</div>
-                            <div class="text-[11px] text-sky-900 font-medium">Cấp Cơ bản vs Chuyên sâu • Điều 22</div>
-                        </div>
-                    </button>
-
-                    <button type="button"
-                        onclick="chonTinhHuongNhanhMuc1('Phẫu thuật viêm ruột thừa (Nội trú)', 'NOI_TRU', false, 'B01')"
-                        class="text-left p-3.5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/50 hover:bg-indigo-50 hover:border-indigo-600 transition-all flex items-start gap-3 shadow-2xs">
-                        <span class="text-2xl leading-none shrink-0 mt-0.5">🔪</span>
-                        <div class="space-y-0.5 min-w-0">
-                            <div class="font-bold text-xs text-slate-950 leading-snug">Nhập viện / Phẫu thuật nội trú
-                                (VD: Mổ ruột thừa)</div>
-                            <div class="text-[11px] text-indigo-900 font-medium">Dự toán tiền mổ &amp; vật tư • Điều 21
-                            </div>
-                        </div>
-                    </button>
-
-                    <button type="button"
-                        onclick="chonTinhHuongNhanhMuc1('Khám thai / Sinh con bằng BHYT', 'NOI_TRU', false, null)"
-                        class="text-left p-3.5 rounded-2xl border-2 border-pink-200 bg-pink-50/50 hover:bg-pink-50 hover:border-pink-500 transition-all flex items-start gap-3 shadow-2xs">
-                        <span class="text-2xl leading-none shrink-0 mt-0.5">🤰</span>
-                        <div class="space-y-0.5 min-w-0">
-                            <div class="font-bold text-xs text-slate-950 leading-snug">Khám thai / Sinh con bằng BHYT
-                            </div>
-                            <div class="text-[11px] text-pink-900 font-medium">Quyền lợi thai sản • Điều 21 Luật BHYT
-                            </div>
-                        </div>
-                    </button>
-
-                    <button type="button"
-                        onclick="chonTinhHuongNhanhMuc1('62 bệnh hiếm / bệnh hiểm nghèo lên thẳng Cấp Chuyên sâu có cần giấy chuyển viện không?', 'NOI_TRU', false, null)"
-                        class="text-left p-3.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50/50 hover:bg-emerald-50 hover:border-emerald-600 transition-all flex items-start gap-3 shadow-2xs">
-                        <span class="text-2xl leading-none shrink-0 mt-0.5">🧬</span>
-                        <div class="space-y-0.5 min-w-0">
-                            <div class="font-bold text-xs text-slate-950 leading-snug">Bệnh hiếm / Hiểm nghèo lên thẳng
-                                tuyến Chuyên sâu</div>
-                            <div class="text-[11px] text-emerald-900 font-medium">62 bệnh hiếm • Thông tư 01/2025</div>
-                        </div>
-                    </button>
-
-                    <button type="button"
-                        onclick="chonTinhHuongNhanhMuc1('Bệnh viện hết thuốc phải tự mua ngoài có được hoàn tiền BHYT không?', 'NGOAI_TRU', false, null)"
-                        class="text-left p-3.5 rounded-2xl border-2 border-amber-200 bg-amber-50/60 hover:bg-amber-50 hover:border-amber-600 transition-all flex items-start gap-3 shadow-2xs">
-                        <span class="text-2xl leading-none shrink-0 mt-0.5">💊</span>
-                        <div class="space-y-0.5 min-w-0">
-                            <div class="font-bold text-xs text-slate-950 leading-snug">Bệnh viện hết thuốc phải tự mua
-                                ngoài (Hoàn tiền)</div>
-                            <div class="text-[11px] text-amber-900 font-medium">Thanh toán trực tiếp • TT 22/2024</div>
-                        </div>
+                        class="ml-1 inline-flex items-center gap-1 bg-[#006A61] hover:opacity-90 text-white font-semibold px-3.5 py-1.5 rounded-xl text-[12px]">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">link</span>
+                        <span>Liên kết thẻ</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Khung tra cứu tinh gọn -->
-            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <label class="text-xs font-bold uppercase tracking-wide text-slate-900">
-                        Nhập / nói tên bệnh cần tra cứu
-                    </label>
+            <!-- Section 1: 6 tình huống BHYT thường gặp -->
+            <div aria-label="6 tình huống thường gặp"
+                class="bg-white border border-[#C1C7D3] rounded-[20px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="font-headline-stitch text-[16px] font-semibold text-[#191C21]">Bạn đang gặp vấn đề gì?
+                    </h2>
                     <span
-                        class="text-[11px] text-slate-600 bg-slate-100 font-medium px-2.5 py-0.5 rounded-full border border-slate-200">
-                        Lọc chính xác 1 bệnh • 1 điều luật
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#DDE3EF] text-[#004E8B] font-semibold text-[12px] shrink-0">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">verified</span>
+                        <span>Chuẩn chính sách BHYT 16/03/2026</span>
                     </span>
                 </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Tình huống 1 -->
+                    <button type="button"
+                        onclick="chonTinhHuongNhanhMuc1('Đi cấp cứu trái tuyến có được hưởng đúng tuyến không?', 'NOI_TRU', true, null)"
+                        class="text-left rounded-2xl border border-[#C1C7D3] bg-white hover:border-[#BA1A1A] hover:bg-[#FFDAD6]/15 p-4 transition-all flex items-start gap-3 group">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-[#FFDAD6] text-[#93000A] flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">emergency</span>
+                        </div>
+                        <div class="min-w-0">
+                            <h3
+                                class="font-semibold text-[14px] text-[#191C21] group-hover:text-[#BA1A1A] leading-snug">
+                                Đi cấp cứu trái tuyến có được hưởng đúng tuyến không?
+                            </h3>
+                            <p class="text-[12px] text-[#BA1A1A] mt-1">Tiếp nhận 24/7 • Điều 28 Luật BHYT</p>
+                        </div>
+                    </button>
+
+                    <!-- Tình huống 2 -->
+                    <button type="button"
+                        onclick="chonTinhHuongNhanhMuc1('Khám ngoại trú trái tuyến tại bệnh viện khác được BHYT trả bao nhiêu?', 'NGOAI_TRU', false, null)"
+                        class="text-left rounded-2xl border border-[#C1C7D3] bg-white hover:border-[#004E8B] hover:bg-[#F2F3FA] p-4 transition-all flex items-start gap-3 group">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-[#DDE3EF] text-[#004E8B] flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">local_hospital</span>
+                        </div>
+                        <div class="min-w-0">
+                            <h3
+                                class="font-semibold text-[14px] text-[#191C21] group-hover:text-[#004E8B] leading-snug">
+                                Khám ngoại trú trái tuyến tại bệnh viện khác
+                            </h3>
+                            <p class="text-[12px] text-[#004E8B] mt-1">Cấp Cơ bản vs Chuyên sâu • Điều 22</p>
+                        </div>
+                    </button>
+
+                    <!-- Tình huống 3 -->
+                    <button type="button"
+                        onclick="chonTinhHuongNhanhMuc1('Phẫu thuật viêm ruột thừa (Nội trú)', 'NOI_TRU', false, 'B01')"
+                        class="text-left rounded-2xl border border-[#C1C7D3] bg-white hover:border-[#004E8B] hover:bg-[#F2F3FA] p-4 transition-all flex items-start gap-3 group">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-[#DDE3EF] text-[#004E8B] flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">surgical</span>
+                        </div>
+                        <div class="min-w-0">
+                            <h3
+                                class="font-semibold text-[14px] text-[#191C21] group-hover:text-[#004E8B] leading-snug">
+                                Nhập viện / Phẫu thuật nội trú (VD: Mổ ruột thừa)
+                            </h3>
+                            <p class="text-[12px] text-[#004E8B] mt-1">Dự toán tiền mổ &amp; vật tư • Điều 21</p>
+                        </div>
+                    </button>
+
+                    <!-- Tình huống 4 -->
+                    <button type="button"
+                        onclick="chonTinhHuongNhanhMuc1('Khám thai / Sinh con bằng BHYT', 'NOI_TRU', false, null)"
+                        class="text-left rounded-2xl border border-[#C1C7D3] bg-white hover:border-[#004E8B] hover:bg-[#F2F3FA] p-4 transition-all flex items-start gap-3 group">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-[#A04C01]/15 text-[#7C3900] flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">pregnant_woman</span>
+                        </div>
+                        <div class="min-w-0">
+                            <h3
+                                class="font-semibold text-[14px] text-[#191C21] group-hover:text-[#004E8B] leading-snug">
+                                Khám thai / Sinh con bằng BHYT
+                            </h3>
+                            <p class="text-[12px] text-[#7C3900] mt-1">Quyền lợi thai sản • Điều 21 Luật BHYT</p>
+                        </div>
+                    </button>
+
+                    <!-- Tình huống 5 -->
+                    <button type="button"
+                        onclick="chonTinhHuongNhanhMuc1('62 bệnh hiếm / bệnh hiểm nghèo lên thẳng Cấp Chuyên sâu có cần giấy chuyển viện không?', 'NOI_TRU', false, null)"
+                        class="text-left rounded-2xl border border-[#C1C7D3] bg-white hover:border-[#006A61] hover:bg-[#86F2E4]/20 p-4 transition-all flex items-start gap-3 group">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-[#86F2E4] text-[#006F66] flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">genetics</span>
+                        </div>
+                        <div class="min-w-0">
+                            <h3
+                                class="font-semibold text-[14px] text-[#191C21] group-hover:text-[#006A61] leading-snug">
+                                Bệnh hiếm / Hiểm nghèo lên thẳng tuyến Chuyên sâu
+                            </h3>
+                            <p class="text-[12px] text-[#006A61] mt-1">62 bệnh hiếm • Thông tư 01/2025</p>
+                        </div>
+                    </button>
+
+                    <!-- Tình huống 6 -->
+                    <button type="button"
+                        onclick="chonTinhHuongNhanhMuc1('Bệnh viện hết thuốc phải tự mua ngoài có được hoàn tiền BHYT không?', 'NGOAI_TRU', false, null)"
+                        class="text-left rounded-2xl border border-[#C1C7D3] bg-white hover:border-[#7C3900] hover:bg-[#A04C01]/10 p-4 transition-all flex items-start gap-3 group">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-[#A04C01]/15 text-[#7C3900] flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">medication</span>
+                        </div>
+                        <div class="min-w-0">
+                            <h3
+                                class="font-semibold text-[14px] text-[#191C21] group-hover:text-[#7C3900] leading-snug">
+                                Bệnh viện hết thuốc phải tự mua ngoài (Hoàn tiền)
+                            </h3>
+                            <p class="text-[12px] text-[#7C3900] mt-1">Thanh toán trực tiếp • TT 22/2024</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Section 2: Khung nhập / nói & bộ lọc tra cứu -->
+            <div aria-label="Nhập hoặc nói tên bệnh cần tra cứu"
+                class="bg-white border border-[#C1C7D3] rounded-[20px] p-5 sm:p-6 shadow-sm flex flex-col gap-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <label for="muc1Query" class="font-semibold text-[14px] text-[#191C21] uppercase tracking-wide">
+                        NHẬP / NÓI TÊN BỆNH CẦN TRA CỨU
+                    </label>
+                    <span
+                        class="inline-flex items-center px-3.5 py-1 rounded-full bg-[#F2F3FA] border border-[#C1C7D3] font-semibold text-[12px] text-[#414751]">
+                        Lọc chính xác bệnh theo chính sách
+                    </span>
+                </div>
+
+                <!-- Thanh tìm kiếm + Nói + Tra cứu -->
                 <div id="muc1SearchWrap" class="relative">
-                    <div class="flex gap-2">
-                        <input type="text" id="muc1Query" autocomplete="off" oninput="onNhapTuKhoaMuc1()"
-                            onkeydown="if(event.key==='Enter'){thucHienTraCuuMuc1();}"
-                            placeholder="VD: Mổ ruột thừa, chụp X-quang, đau dạ dày, mổ mắt ở Quận 3..."
-                            class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-sky-600 focus:border-sky-600 outline-none bg-white">
+                    <div class="flex flex-wrap sm:flex-nowrap items-stretch gap-2.5">
+                        <div class="relative flex-1 min-w-[240px]">
+                            <span
+                                class="material-symbols-outlined text-[20px] text-[#414751] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                                aria-hidden="true">search</span>
+                            <input type="text" id="muc1Query" autocomplete="off" oninput="onNhapTuKhoaMuc1()"
+                                onkeydown="if(event.key==='Enter'){thucHienTraCuuMuc1();}"
+                                placeholder="VD: Mổ ruột thừa, chụp X-quang, đau dạ dày, mổ mắt ở Quận 3..."
+                                class="w-full h-11 pl-11 pr-4 rounded-xl border border-[#C1C7D3] bg-[#F2F3FA] focus:bg-white focus:border-[#004E8B] focus:ring-2 focus:ring-[#004E8B]/20 text-[14px] text-[#191C21] placeholder:text-[#717782] outline-none transition-all">
+                        </div>
+
                         <button type="button" id="btnMicMuc1"
                             onclick="batGiongNoi('muc1Query', 'btnMicMuc1', thucHienTraCuuMuc1)"
-                            class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-3 py-2 rounded-xl text-xs shrink-0"
+                            class="inline-flex items-center justify-center gap-1.5 h-11 px-4 rounded-xl bg-[#F2F3FA] hover:bg-[#E6E8EF] border border-[#C1C7D3] font-semibold text-[14px] text-[#191C21] shrink-0 transition-colors"
                             title="Nói bằng tiếng Việt">
-                            🎤 Nói
+                            <span class="material-symbols-outlined text-[18px] text-[#004E8B]"
+                                aria-hidden="true">mic</span>
+                            <span>Nói</span>
                         </button>
+
                         <button type="button" onclick="thucHienTraCuuMuc1()"
-                            class="bg-sky-700 hover:bg-sky-800 text-white font-bold px-5 py-2 rounded-xl text-xs shrink-0">
-                            Tra cứu
+                            class="inline-flex items-center justify-center gap-1.5 h-11 px-6 rounded-xl bg-[#004E8B] hover:bg-[#0066B3] text-white font-semibold text-[14px] shadow-sm shrink-0 transition-colors">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">manage_search</span>
+                            <span>Tra cứu</span>
                         </button>
                     </div>
                 </div>
 
+                <!-- Chọn bệnh mẫu + Hình thức khám chữa bệnh -->
                 <div class="flex flex-wrap items-center gap-2.5">
-                    <div class="flex-1 min-w-[200px]">
-                        <select id="muc1SelectBenh" onchange="onChonBenhMuc1()"
-                            class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 bg-white outline-none">
-                            <option value="">-- Chọn bệnh mẫu trong danh mục --</option>
+                    <div class="flex-1 min-w-[240px]">
+                        <select id="muc1SelectBenh" aria-label="Chọn bệnh muốn tra cứu" onchange="onChonBenhMuc1()"
+                            class="w-full h-10 px-3.5 rounded-xl border border-[#C1C7D3] bg-white focus:border-[#004E8B] focus:ring-2 focus:ring-[#004E8B]/20 text-[13.5px] text-[#191C21] outline-none">
+                            <option value="">-- Chọn bệnh muốn tra cứu --</option>
                         </select>
                     </div>
-                    <!-- Segmented Pills rõ nét cho 3 chế độ (không làm mờ Nội trú, chủ động bấm so sánh ngay) -->
-                    <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs shrink-0"
-                        role="group" aria-label="Chế độ khám chữa bệnh">
+
+                    <div class="inline-flex items-center p-1 rounded-xl bg-[#F2F3FA] border border-[#C1C7D3] shrink-0"
+                        role="group" aria-label="Hình thức khám chữa bệnh">
                         <input type="radio" id="muc1RadioNgoaiTru" name="muc1HinhThuc" value="NGOAI_TRU" checked
                             class="hidden">
-                        <input type="radio" id="muc1RadioNoiTru" name="muc1HinhThuc" value="NOI_TRU"
-                            class="hidden">
+                        <input type="radio" id="muc1RadioNoiTru" name="muc1HinhThuc" value="NOI_TRU" class="hidden">
                         <input type="checkbox" id="muc1CapCuu" class="hidden">
+                        <input type="checkbox" id="muc1KhacDiaGioi" onchange="onDoiCheDoMuc1()" class="hidden">
                         <button type="button" id="muc1PillNgoaiTru" onclick="chonCheDoKhamPill('NGOAI_TRU')"
-                            class="px-3 py-1.5 rounded-lg font-bold bg-sky-700 text-white shadow-2xs transition-all">
+                            class="px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] bg-[#004E8B] text-white shadow-sm transition-all">
                             Ngoại trú
                         </button>
                         <button type="button" id="muc1PillNoiTru" onclick="chonCheDoKhamPill('NOI_TRU')"
-                            class="px-3 py-1.5 rounded-lg font-semibold text-slate-800 hover:bg-white transition-all">
+                            class="px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] text-[#414751] hover:text-[#191C21] transition-all">
                             Nội trú
                         </button>
                         <button type="button" id="muc1PillCapCuu" onclick="chonCheDoKhamPill('CAP_CUU')"
-                            class="px-3 py-1.5 rounded-lg font-semibold text-rose-700 hover:bg-rose-50 transition-all">
-                            🚑 Cấp cứu
+                            class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] text-[#BA1A1A] hover:bg-[#FFDAD6]/35 transition-all">
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">emergency</span>
+                            <span>Cấp cứu</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Checkbox Khám khác nơi ở (Luật BHYT sửa đổi 51/2024/QH15 từ 01/7/2025) -->
-                <label
-                    class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-800 bg-slate-50 hover:bg-sky-50/70 px-3 py-2 rounded-xl border border-slate-200 transition-colors">
-                    <input type="checkbox" id="muc1KhacDiaGioi" onchange="onDoiCheDoMuc1()"
-                        class="accent-sky-700 w-3.5 h-3.5">
-                    <span class="font-medium">Khám khác nơi ở <span class="text-slate-500 font-normal">(Tạm trú
-                            / Công tác / Sinh viên — hưởng đủ tại Cấp Ban đầu &amp; Cấp Cơ bản toàn
-                            quốc)</span></span>
-                </label>
-                <p id="muc1CheDoNote" class="hidden text-[11px] text-slate-600"></p>
+                <p id="muc1CheDoNote" class="hidden text-[12px] text-[#414751]"></p>
 
                 <!-- Khung kết quả theo ngữ cảnh -->
-                <div id="muc1BenhVienPanel" class="hidden pt-3 border-t border-slate-200 space-y-3"></div>
+                <div id="muc1BenhVienPanel" class="hidden pt-4 border-t border-[#ECEEF5] space-y-3"></div>
             </div>
 
-            <!-- Lịch sử tra cứu gần đây -->
+            <!-- Lịch sử tra cứu gần đây (ĐỒNG BỘ KHUNG STITCH: UI_lichsutracuu.html — 100% DỮ LIỆU THẬT) -->
             <details id="muc1LichSuDetails"
-                class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden group">
+                class="bg-white border border-[#C1C7D3] rounded-[20px] shadow-sm overflow-hidden group">
                 <summary
-                    class="px-4 py-3 cursor-pointer select-none flex flex-wrap justify-between items-center gap-2 bg-slate-50/70 hover:bg-slate-50 list-none">
-                    <div class="flex items-center gap-2">
-                        <span class="text-slate-500 text-xs transition-transform group-open:rotate-90">▶</span>
-                        <span class="font-bold text-xs text-slate-950">🕘 Lịch Sử Tra Cứu Gần Đây</span>
+                    class="px-5 sm:px-6 py-4 bg-[#F2F3FA] border-b border-[#C1C7D3] cursor-pointer select-none flex flex-wrap justify-between items-center gap-3 list-none transition-colors hover:bg-[#ECEEF5]/80">
+                    <div class="flex items-center gap-2.5">
+                        <span
+                            class="material-symbols-outlined text-[20px] text-[#414751] group-hover:text-[#004E8B] transition-transform -rotate-90 group-open:rotate-0"
+                            aria-hidden="true">expand_more</span>
+                        <span
+                            class="w-8 h-8 rounded-lg bg-[#004E8B]/10 text-[#004E8B] flex items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+                        </span>
+                        <h3 class="font-headline-stitch font-semibold text-[16px] text-[#191C21] leading-tight">Lịch Sử
+                            Tra Cứu Gần Đây</h3>
                     </div>
-                    <span id="muc1LichSuCount"
-                        class="text-[11px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full">0
-                        lượt gần nhất</span>
+                    <span
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-[#C1C7D3] font-semibold text-[12px] text-[#004E8B] shrink-0">
+                        <span class="w-2 h-2 rounded-full bg-[#006A61]"></span>
+                        <span id="muc1LichSuCount">0 lượt gần nhất</span>
+                    </span>
                 </summary>
-                <div id="muc1LichSuTraCuuList"
-                    class="px-4 py-2 border-t border-slate-100 divide-y divide-slate-100 text-xs">
-                    <div class="text-xs text-slate-500 py-2">Đang tải lịch sử tra cứu...</div>
+                <div id="muc1LichSuTraCuuList" class="divide-y divide-[#ECEEF5]">
+                    <div class="px-5 sm:px-6 py-4 text-xs text-[#414751]">Đang tải lịch sử tra cứu...</div>
                 </div>
             </details>
 
-            <!-- Kết quả tra cứu (đã chuyển gọn vào khung dưới Mục 1 & khung kết quả trong popup chính sách) -->
+            <!-- Kết quả tra cứu (khung phụ tương thích) -->
             <div id="muc1KetQuaContainer" class="hidden space-y-4"></div>
         </section>
 
@@ -1645,12 +1708,12 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="text-xs font-semibold text-slate-600">Số CCCD</label>
-                        <input type="text" name="maDinhDanh" id="formCCCD" value="079203001234" required readonly
+                        <input type="text" name="maDinhDanh" id="formCCCD" value="" required readonly
                             class="w-full border border-slate-200 rounded-lg px-3 py-1.5 mt-1 text-xs bg-slate-100 text-slate-700 cursor-not-allowed font-medium">
                     </div>
                     <div>
                         <label class="text-xs font-semibold text-slate-600">Họ và tên</label>
-                        <input type="text" name="hoVaTen" id="formHoTen" value="Lê Minh Tuấn" required readonly
+                        <input type="text" name="hoVaTen" id="formHoTen" value="" required readonly
                             class="w-full border border-slate-200 rounded-lg px-3 py-1.5 mt-1 text-xs bg-slate-100 text-slate-700 cursor-not-allowed font-medium">
                     </div>
                 </div>
@@ -2853,10 +2916,10 @@
     </div>
 
     <!-- Tách rõ JS theo chức năng: Dùng chung -> Chức năng 1 (Tra cứu & Bản đồ) -> Chức năng 2 (Đơn thư 2 tuyến) -> Quản trị -->
-    <script src="js/core.js?v=20261226zd"></script>
-    <script src="js/bhyt_tracuu.js?v=20261226zd"></script>
-    <script src="js/don_thu.js?v=20261226zd"></script>
-    <script src="js/admin.js?v=20261226zd"></script>
+    <script src="js/core.js?v=20261226zj"></script>
+    <script src="js/bhyt_tracuu.js?v=20261226zn"></script>
+    <script src="js/don_thu.js?v=20261226zj"></script>
+    <script src="js/admin.js?v=20261226zj"></script>
 </body>
 
 </html>

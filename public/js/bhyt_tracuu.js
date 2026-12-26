@@ -475,10 +475,10 @@ async function khoiTaoMuc1() {
         giaLapBar?.classList.add('hidden');
         const maQL = muc1HoSo.ma_quyen_loi || (muc1HoSo.muc_huong_co_ban === 100 ? '2' : muc1HoSo.muc_huong_co_ban === 95 ? '3' : '4');
         hoSoBar.innerHTML = `
-            <span>Thẻ: <strong class="text-slate-950 font-mono">${escapeHTML(muc1HoSo.ma_the_bhyt)}</strong></span>
-            <span class="bg-slate-100 text-slate-950 px-2 py-0.5 rounded font-bold border border-slate-300">Mã ${escapeHTML(maQL)} • Hưởng ${muc1HoSo.muc_huong_co_ban}%</span>
-            <span>Nơi ĐK ban đầu: <strong class="text-slate-950">${escapeHTML(muc1HoSo.noi_dang_ky_kcb)}</strong></span>
-            ${muc1HoSo.du_5_nam_lien_tuc ? '<span class="text-slate-900 font-semibold">• Đủ 5 năm liên tục</span>' : ''}
+            <span class="text-[#414751]">Thẻ: <strong class="font-mono-stitch text-[13px] text-[#191C21]">${escapeHTML(muc1HoSo.ma_the_bhyt)}</strong></span>
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#86F2E4] text-[#006F66] font-semibold text-[12px]">Mã ${escapeHTML(maQL)} • Hưởng ${muc1HoSo.muc_huong_co_ban}%</span>
+            <span class="text-[#414751]">Nơi ĐK ban đầu: <strong class="font-semibold text-[#191C21]">${escapeHTML(muc1HoSo.noi_dang_ky_kcb)}</strong></span>
+            ${muc1HoSo.du_5_nam_lien_tuc ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#DDE3EF] text-[#004E8B] font-semibold text-[11.5px]">Đủ 5 năm liên tục</span>' : ''}
         `;
     } else {
         giaLapBar?.classList.remove('hidden');
@@ -525,7 +525,8 @@ async function khoiTaoMuc1() {
 function capNhatBannerBenhVienDangChon() {}
 
 function phanTichCheDoKhamTheoBenh(queryText = '', benhObj = null, selectedBvObj = null) {
-    const normQ = normalizeClient(`${queryText || ''} ${benhObj?.ten_benh || ''}`);
+    const rawCombined = `${queryText || ''} ${benhObj?.ten_benh || ''} ${benhObj?.nhom_benh || ''}`.toLowerCase();
+    const normQ = normalizeClient(rawCombined);
 
     // 0) LUÔN ưu tiên kiểm tra "cấp cứu" TRƯỚC (Điều 28 Luật BHYT)
     const laCapCuuQuery = /\b(cap cuu|bat tinh|mat y thuc|tai nan|nguy kich)\b/.test(normQ);
@@ -538,7 +539,7 @@ function phanTichCheDoKhamTheoBenh(queryText = '', benhObj = null, selectedBvObj
         };
     }
 
-    // 1) Nhận diện cơ sở y tế từ Bản đồ / chọn cơ sở chỉ tiếp nhận Ngoại trú (Phòng khám, Trạm Y tế, Nha khoa...)
+    // 1) Nhận diện cơ sở y tế chỉ tiếp nhận Ngoại trú (Phòng khám, Trạm Y tế, Nha khoa...)
     if (selectedBvObj) {
         const nTenBV = normalizeClient(selectedBvObj.ten_benh_vien || '');
         const nLoaiBV = normalizeClient(selectedBvObj.hinh_thuc_to_chuc || '');
@@ -562,8 +563,12 @@ function phanTichCheDoKhamTheoBenh(queryText = '', benhObj = null, selectedBvObj
     if (!normQ) return { mode: 'NGOAI_TRU', capCuu: false, locked: false, reason: '' };
 
     // 2) Trường hợp phẫu thuật, sinh con, hồi sức, nhập viện -> Khóa cứng Nội trú
+    // Lưu ý: dùng chữ có dấu "mổ" hoặc cụm phẫu thuật cụ thể để tránh nhận nhầm "mở" / "mỡ máu" / "mô mềm"
+    const coTuMoPhauThuat = /(^|[\s,.;:!?()\-])mổ(?=[\s,.;:!?()\-]|$)/i.test(rawCombined)
+        || /\b(mo mat|mo ruot|mo de|mo lay thai|mo bat con|mo tim|mo can|mo u|mo khoi u|mo day chang|mo soi|mo tri|mo noi soi|mo thoat vi|mo gay xuong|mo cat|mo amidan|mo cuom|mo tuyen giap|mo nao|mo phoi|mo gan|mo than|mo da day|mo cot song|mo xuong|mo khop|di mo|can mo|phai mo)\b/.test(normQ);
     const laPhauThuatHoacNhapVien = Boolean(benhObj?.la_phau_thuat)
-        || /\b(phau thuat|mo|nhap vien|nam vien|hoi suc|icu|sinh con|sinh mo|de thuong|thay khop|dat stent|ket hop xuong|nep oc|ghep tang|cat ruot thua|phaco|noi tru)\b/.test(normQ);
+        || coTuMoPhauThuat
+        || /\b(phau thuat|nhap vien|nam vien|hoi suc|icu|sinh con|sinh mo|de thuong|sinh thuong|thay khop|dat stent|ket hop xuong|nep oc|ghep tang|ghep than|cat ruot thua|cat tui mat|cat amidan|phaco|noi tru)\b/.test(normQ);
     if (laPhauThuatHoacNhapVien) {
         return {
             mode: 'NOI_TRU',
@@ -579,9 +584,9 @@ function phanTichCheDoKhamTheoBenh(queryText = '', benhObj = null, selectedBvObj
         return { mode: null, capCuu: false, locked: false, reason: '' };
     }
 
-    // 4) Khám kiểm tra thông thường, triệu chứng nhẹ, xét nghiệm, ngoại trú -> Khóa cứng Ngoại trú
+    // 4) Khám kiểm tra thông thường, triệu chứng nhẹ, nha khoa, chẩn đoán, ngoại trú -> Khóa cứng Ngoại trú
     const laKhamNgoaiTru = (benhObj && benhObj.duoc_chi_tra === false)
-        || /\b(kham tong quat|kham suc khoe|kiem tra|tai kham|lay thuoc|kham mat|kham rang|cao voi|nho rang|do mat|sieu am|xet nghiem|chup x quang|cam cum|viem hong|so mui|ho|dau chan|dau tay|dau lung|dau dau|dau vai|dau khop|dau da day|dau bung nhe|kham thai|tiem ngua|tiem chung|ngoai tru|kham thuong|tham my|nieng rang|can thi|vien thi|loan thi)\b/.test(normQ);
+        || /\b(kham tong quat|kham suc khoe|kiem tra|tai kham|lay thuoc|kham mat|dau mat|viem ket mac|do mat|kham rang|dau rang|sau rang|tram rang|cao voi|nho rang|rang khon|lay tuy|dieu tri tuy|viem nuou|viem loi|nha khoa|nieng rang|sieu am|xet nghiem|chup x quang|chup ct|chup mri|dien tim|noi soi|cam cum|viem hong|viem xoang|viem tai|so mui|ho|dau chan|dau tay|dau lung|dau dau|dau vai|dau khop|dau da day|trao nguoc|dau bung|kham thai|kham phu khoa|kham nam khoa|kham nhi|da lieu|viem da|di ung|me day|mo mau|tiem ngua|tiem chung|ngoai tru|kham thuong|tham my|can thi|vien thi|loan thi)\b/.test(normQ);
     if (laKhamNgoaiTru) {
         return {
             mode: 'NGOAI_TRU',
@@ -621,27 +626,29 @@ function capNhatUI3PillsCheDo() {
     const isCapCuu = Boolean(cbCapCuu?.checked);
     const isNoi = !isCapCuu && Boolean(rNoi?.checked);
     const isNgoai = !isCapCuu && !isNoi;
-    const lockNgoai = !isCapCuu && Boolean(rNgoai?.disabled);
-    const lockNoi = !isCapCuu && Boolean(rNoi?.disabled);
+    const lockNgoai = Boolean(rNgoai?.disabled);
+    const lockNoi = Boolean(rNoi?.disabled);
 
     pNgoai.disabled = lockNgoai;
     pNoi.disabled = lockNoi;
-    pNgoai.title = lockNgoai ? (rNgoai?.title || 'Đã khóa cứng theo loại bệnh / cơ sở y tế') : '';
-    pNoi.title = lockNoi ? (rNoi?.title || 'Đã khóa cứng theo loại bệnh / cơ sở y tế') : '';
+    pNgoai.setAttribute('aria-disabled', lockNgoai ? 'true' : 'false');
+    pNoi.setAttribute('aria-disabled', lockNoi ? 'true' : 'false');
+    pNgoai.title = lockNgoai ? (rNgoai?.title || 'Đã khóa cứng chế độ Nội trú theo loại bệnh / cơ sở y tế') : '';
+    pNoi.title = lockNoi ? (rNoi?.title || 'Đã khóa cứng chế độ Ngoại trú theo loại bệnh / cơ sở y tế') : '';
 
     pNgoai.className = isNgoai
-        ? 'px-3 py-1.5 rounded-lg font-bold bg-sky-700 text-white shadow-2xs transition-all'
+        ? 'px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] bg-[#004E8B] text-white shadow-sm transition-all'
         : (lockNgoai
-            ? 'px-3 py-1.5 rounded-lg font-semibold text-slate-400 bg-slate-100 opacity-50 cursor-not-allowed transition-all'
-            : 'px-3 py-1.5 rounded-lg font-semibold text-slate-800 hover:bg-white transition-all');
+            ? 'px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] bg-[#E6E8EF]/70 text-[#717782] opacity-45 line-through cursor-not-allowed transition-all'
+            : 'px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] text-[#414751] hover:text-[#191C21] transition-all');
     pNoi.className = isNoi
-        ? 'px-3 py-1.5 rounded-lg font-bold bg-sky-700 text-white shadow-2xs transition-all'
+        ? 'px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] bg-[#004E8B] text-white shadow-sm transition-all'
         : (lockNoi
-            ? 'px-3 py-1.5 rounded-lg font-semibold text-slate-400 bg-slate-100 opacity-50 cursor-not-allowed transition-all'
-            : 'px-3 py-1.5 rounded-lg font-semibold text-slate-800 hover:bg-white transition-all');
+            ? 'px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] bg-[#E6E8EF]/70 text-[#717782] opacity-45 line-through cursor-not-allowed transition-all'
+            : 'px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] text-[#414751] hover:text-[#191C21] transition-all');
     pCapCuu.className = isCapCuu
-        ? 'px-3 py-1.5 rounded-lg font-bold bg-rose-600 text-white shadow-2xs transition-all'
-        : 'px-3 py-1.5 rounded-lg font-semibold text-rose-700 hover:bg-rose-50 transition-all';
+        ? 'inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] bg-[#BA1A1A] text-white shadow-sm transition-all'
+        : 'inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg font-semibold text-[12.5px] text-[#BA1A1A] hover:bg-[#FFDAD6]/35 transition-all';
 }
 
 function chonCheDoKhamPill(mode) {
@@ -695,14 +702,36 @@ function chonQuickChipMuc1(text, mode = 'NGOAI_TRU', laCapCuu = false) {
     thucHienTraCuuMuc1();
 }
 
-function capNhatCheDoKhamThongMinh(queryText = '', benhObj = null, allowAutoSelect = false, selectedBvObj = null) {
+function capNhatCheDoKhamThongMinh(queryText = '', benhObj = null, allowAutoSelect = false, selectedBvObj = null, multiKetQua = null) {
     const rNgoai = document.getElementById('muc1RadioNgoaiTru');
     const rNoi = document.getElementById('muc1RadioNoiTru');
     const cbCapCuu = document.getElementById('muc1CapCuu');
     const noteEl = document.getElementById('muc1CheDoNote');
     if (!rNgoai || !rNoi) return 'NGOAI_TRU';
 
-    const rule = phanTichCheDoKhamTheoBenh(queryText, benhObj, selectedBvObj);
+    let rule;
+    if (Array.isArray(multiKetQua) && multiKetQua.length > 1) {
+        const subRules = multiKetQua.map(k => phanTichCheDoKhamTheoBenh(k.tuKhoaNguCanhRieng || '', k.benh || null, selectedBvObj));
+        const anyCapCuu = subRules.some(r => r.capCuu);
+        const allNgoai = subRules.every(r => r.mode === 'NGOAI_TRU') && subRules.some(r => r.locked);
+        const allNoi = subRules.every(r => r.mode === 'NOI_TRU') && subRules.some(r => r.locked);
+        if (anyCapCuu) {
+            rule = subRules.find(r => r.capCuu);
+        } else if (allNgoai) {
+            rule = { mode: 'NGOAI_TRU', capCuu: false, locked: true, reason: 'Khóa Ngoại trú (tất cả lượt khám đều thuộc diện khám ngoại trú).' };
+        } else if (allNoi) {
+            rule = { mode: 'NOI_TRU', capCuu: false, locked: true, reason: 'Khóa Nội trú (tất cả lượt khám đều thuộc diện phẫu thuật / nội trú).' };
+        } else {
+            rule = { mode: null, capCuu: false, locked: false, reason: '' };
+        }
+    } else {
+        rule = phanTichCheDoKhamTheoBenh(queryText, benhObj, selectedBvObj);
+    }
+
+    // Khi có ngữ cảnh tìm kiếm mới (allowAutoSelect = true) mà không phải Cấp cứu -> tự động gỡ trạng thái Cấp cứu cũ để không bị kẹt
+    if (allowAutoSelect && !rule.capCuu && cbCapCuu) {
+        cbCapCuu.checked = false;
+    }
     const isEmergencyActive = Boolean(cbCapCuu?.checked) || Boolean(rule.capCuu && allowAutoSelect);
 
     // Mở khóa trước khi xét lại quy tắc khóa cứng
@@ -714,6 +743,7 @@ function capNhatCheDoKhamThongMinh(queryText = '', benhObj = null, allowAutoSele
     if (rule.capCuu && cbCapCuu && allowAutoSelect) {
         cbCapCuu.checked = true;
         rNoi.checked = true;
+        rNgoai.checked = false;
     } else if (rule.locked && rule.mode === 'NOI_TRU') {
         if (!isEmergencyActive) {
             if (cbCapCuu) cbCapCuu.checked = false;
@@ -741,9 +771,11 @@ function capNhatCheDoKhamThongMinh(queryText = '', benhObj = null, allowAutoSele
     if (noteEl) {
         if (cbCapCuu?.checked || rule.capCuu) {
             noteEl.innerText = 'Chế độ Cấp cứu (Điều 28 Luật BHYT): Tiếp nhận 24/7 tại mọi cơ sở y tế và hưởng 100% mức thẻ như đúng tuyến, không cần giấy chuyển viện.';
+            noteEl.className = 'text-[12px] font-medium text-[#93000A] bg-[#FFDAD6]/45 border border-[#BA1A1A]/25 rounded-xl px-3 py-1.5';
             noteEl.classList.remove('hidden');
-        } else if (rule.reason) {
+        } else if (rule.locked && rule.reason) {
             noteEl.innerText = rule.reason;
+            noteEl.className = 'text-[12px] font-medium text-[#004E8B] bg-[#DDE3EF]/45 border border-[#004E8B]/20 rounded-xl px-3 py-1.5';
             noteEl.classList.remove('hidden');
         } else {
             noteEl.innerText = '';
@@ -952,7 +984,7 @@ function thuCauHoiMuc1(text) {
     const sel = document.getElementById('muc1SelectBenh');
     if (sel) sel.value = '';
     muc1SelectedCustomBV = null;
-    capNhatCheDoKhamThongMinh(text, null);
+    capNhatCheDoKhamThongMinh(text, null, true, null);
     thucHienTraCuuMuc1();
 }
 
@@ -1237,70 +1269,53 @@ function renderNoiDungVanBanCoCauTruc(rawText, doanBoiVang = '', isFocus = false
 function capNhatBannerNgoaiGioHanhChinhVN() {}
 
 function capNhatDongHoVietNam(serverGioVN = '') {
+    const timeEl = document.getElementById('vnClockTime');
+    const dateEl = document.getElementById('vnClockDate');
     const el = document.getElementById('muc1ClockVN');
-    if (el) {
-        if (serverGioVN) {
-            el.innerText = `🕐 Giờ VN: ${serverGioVN}`;
-        } else {
-            try {
-                const now = new Date();
-                const fmt = new Intl.DateTimeFormat('vi-VN', {
-                    timeZone: 'Asia/Ho_Chi_Minh',
-                    weekday: 'short',
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false
-                }).format(now);
-                el.innerText = `🕐 Giờ VN: ${fmt}`;
-            } catch {
-                el.innerText = '🕐 Giờ Việt Nam (UTC+7)';
-            }
-        }
+    try {
+        const now = new Date();
+        const timeStr = new Intl.DateTimeFormat('vi-VN', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+        }).format(now);
+        const weekdayMap = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+        const vnParts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).formatToParts(now);
+        const day = vnParts.find(p => p.type === 'day')?.value || '';
+        const month = vnParts.find(p => p.type === 'month')?.value || '';
+        const year = vnParts.find(p => p.type === 'year')?.value || '';
+        const vnDateObj = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+        const weekday = weekdayMap[vnDateObj.getDay()] || '';
+        const dateStr = `${weekday}, ${day}/${month}/${year}`;
+        if (timeEl) timeEl.innerText = timeStr;
+        if (dateEl) dateEl.innerText = dateStr;
+        if (el) el.innerText = serverGioVN ? `Giờ VN: ${serverGioVN}` : `Giờ VN: ${timeStr} ${dateStr}`;
+    } catch {
+        if (timeEl) timeEl.innerText = '--:--:--';
+        if (dateEl) dateEl.innerText = 'Giờ Việt Nam (UTC+7)';
     }
     capNhatBannerNgoaiGioHanhChinhVN();
-}
-
-function renderChecklistGiayToHTML(bvItem) {
-    const cl = bvItem?.checklistGiayTo;
-    if (!cl) return '';
-    const isKhongCan = !cl.canGiayChuyenVien;
-    const isDieu23 = bvItem?.trangThai === 'KHÔNG CHI TRẢ' && !bvItem?.benh?.duoc_chi_tra;
-    const badgeCls = isDieu23
-        ? 'bg-rose-50 text-rose-800 border-rose-200'
-        : (isKhongCan
-            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-            : 'bg-amber-50 text-amber-900 border-amber-300');
-
-    return `
-        <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5 text-xs text-slate-800">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-                <span class="font-bold text-sky-950">📋 Checklist giấy tờ cần mang</span>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeCls}">
-                    ${isDieu23 ? '✕ ' : (isKhongCan ? '✓ ' : '⚠️ ')}${escapeHTML(cl.nhanGiayChuyenVien)}
-                </span>
-            </div>
-            <ul class="space-y-1 text-[11px] text-slate-700 list-disc ml-4">
-                ${(cl.giayToCanMang || []).map(g => `<li>${escapeHTML(g)}</li>`).join('')}
-            </ul>
-        </div>
-    `;
 }
 
 function renderBadgeTrangThaiHoatDong(tt) {
     if (!tt || !tt.maTrangThai) return '';
     if (tt.maTrangThai === 'DANG_MO') {
-        return `<span title="${escapeHTML(tt.chiTiet || '')}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>${escapeHTML(tt.nhan)}</span>`;
+        return `<span title="${escapeHTML(tt.chiTiet || '')}" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#86F2E4]/55 text-[#006F66] border border-[#006A61]/25"><span class="w-2 h-2 rounded-full bg-[#006A61] animate-pulse shrink-0"></span><span>${escapeHTML(tt.nhan)}</span></span>`;
     }
     if (tt.maTrangThai === 'CAP_CUU_247') {
-        return `<span title="${escapeHTML(tt.chiTiet || '')}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">🟠 ${escapeHTML(tt.nhan)}</span>`;
+        return `<span title="${escapeHTML(tt.chiTiet || '')}" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/40"><span class="w-2 h-2 rounded-full bg-[#F59E0B] shrink-0"></span><span>${escapeHTML(tt.nhan)}</span></span>`;
     }
     if (tt.maTrangThai === 'NGUNG_HOAT_DONG') {
-        return `<span title="${escapeHTML(tt.chiTiet || '')}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700 border border-slate-300">⛔ ${escapeHTML(tt.nhan)}</span>`;
+        return `<span title="${escapeHTML(tt.chiTiet || '')}" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECEEF5] text-[#414751] border border-[#C1C7D3]"><span class="w-2 h-2 rounded-full bg-[#717782] shrink-0"></span><span>${escapeHTML(tt.nhan)}</span></span>`;
     }
-    return `<span title="${escapeHTML(tt.chiTiet || '')}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">🔴 ${escapeHTML(tt.nhan)}</span>`;
+    return `<span title="${escapeHTML(tt.chiTiet || '')}" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFDAD6] text-[#93000A] border border-[#BA1A1A]/25"><span class="w-2 h-2 rounded-full bg-[#BA1A1A] shrink-0"></span><span>${escapeHTML(tt.nhan)}</span></span>`;
 }
 
 let muc1OwnershipFilter = 'ALL'; // 'ALL' | 'CONG_LAP' | 'TU_NHAN'
@@ -1310,72 +1325,172 @@ let muc1LastDanhGiaAI = null;
 let muc1LastTongUocTinh = null;
 let muc1CollapsedLuotSet = new Set();
 let muc1LichSuTraCuu = [];
+let muc1LichSuTongLuot = 0;
+let muc1LichSuLimit = 12;
 
 // Đã bỏ ô Tag % chính xác ngữ cảnh ở phía người dân để giao diện gọn rõ, dễ hiểu
 function renderTagDoChinhXacAIHTML() {
     return '';
 }
 
-async function taiLichSuTraCuuMuc1() {
+async function taiLichSuTraCuuMuc1(customLimit = null) {
     const listEl = document.getElementById('muc1LichSuTraCuuList');
     const countEl = document.getElementById('muc1LichSuCount');
     if (!listEl) return;
+    if (customLimit && Number(customLimit) > 0) {
+        muc1LichSuLimit = Math.min(50, Number(customLimit));
+    }
     try {
         const cccd = currentUser?.ma_lien_ket || '';
-        const res = await fetch(`/api/muc1/lich-su-tra-cuu?maDinhDanh=${encodeURIComponent(cccd)}&limit=12`);
+        const res = await fetch(`/api/muc1/lich-su-tra-cuu?maDinhDanh=${encodeURIComponent(cccd)}&limit=${muc1LichSuLimit}`);
         const data = await res.json();
         muc1LichSuTraCuu = Array.isArray(data.lichSu) ? data.lichSu : [];
-        if (countEl) countEl.innerText = `${muc1LichSuTraCuu.length} lượt gần nhất`;
+        muc1LichSuTongLuot = Math.max(muc1LichSuTraCuu.length, Number(data.tongSoLuot) || 0);
+        if (countEl) {
+            countEl.innerText = muc1LichSuTongLuot > muc1LichSuTraCuu.length
+                ? `${muc1LichSuTraCuu.length}/${muc1LichSuTongLuot} lượt gần nhất`
+                : `${muc1LichSuTongLuot} lượt gần nhất`;
+        }
         renderLichSuTraCuuMuc1();
     } catch {
-        listEl.innerHTML = '<div class="text-xs text-slate-500 py-2">Không thể tải lịch sử tra cứu lúc này.</div>';
+        listEl.innerHTML = '<div class="px-5 sm:px-6 py-4 text-xs text-[#414751]">Không thể tải lịch sử tra cứu lúc này.</div>';
     }
+}
+
+function xemThemLichSuTraCuuMuc1() {
+    taiLichSuTraCuuMuc1(Math.min(50, muc1LichSuLimit + 12));
 }
 
 function renderLichSuTraCuuMuc1() {
     const listEl = document.getElementById('muc1LichSuTraCuuList');
     if (!listEl) return;
     if (!muc1LichSuTraCuu.length) {
-        listEl.innerHTML = '<div class="text-xs text-slate-500 py-2">Chưa có lịch sử tra cứu nào. Hãy nhập câu hỏi hoặc chọn 1 trong 6 tình huống phía trên để bắt đầu.</div>';
+        listEl.innerHTML = '<div class="px-5 sm:px-6 py-5 text-xs text-[#414751]">Chưa có lịch sử tra cứu nào. Hãy nhập câu hỏi hoặc chọn 1 trong 6 tình huống phía trên để bắt đầu.</div>';
         return;
     }
-    listEl.innerHTML = muc1LichSuTraCuu.map((item, idx) => {
+
+    const tongThucTe = Math.max(muc1LichSuTraCuu.length, muc1LichSuTongLuot || 0);
+    const itemsHtml = muc1LichSuTraCuu.map((item, idx) => {
+        // Tính số thứ tự từ dưới lên dựa trên tổng số lượt thực tế (realtime tăng dần: 12 -> 13 -> 14...)
+        const stt = Math.max(1, tongThucTe - idx);
         const tg = item.thoi_gian_tra_cuu
             ? new Date(item.thoi_gian_tra_cuu).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
             : '';
-        const tagHtml = renderTagDoChinhXacAIHTML({
-            doChinhXacNguCanh: item.do_chinh_xac_ngu_canh,
-            thieuDuLieu: item.thieu_du_lieu,
-            daBoSung: item.da_bo_sung,
-            nguonDanhGia: item.nguon_danh_gia,
-            lyDoPhanTichAI: item.ly_do_phan_tich_ai
-        }, true);
-        const isHybridAnswer = item.nguon_danh_gia === 'HYBRID_CSDL_AI';
-        const isGeminiAnswer = ['GIAI_PHAP_3_AI', 'POLICY_QA_AI', 'DISEASE_AI_NGAM'].includes(item.loai_y_dinh);
-        const sourceBadgeHtml = isHybridAnswer
-            ? '<span class="px-1.5 py-0.5 rounded bg-violet-50 text-violet-900 border border-violet-300 text-[10px] font-bold">🔀 CSDL + GEMINI AI</span>'
-            : (isGeminiAnswer
-                ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">✨ GEMINI AI</span>'
-                : '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-300 text-[10px] font-bold">🗄️ CSDL</span>');
+
+        const tomTatRaw = String(item.ket_qua_tom_tat || '').trim();
+        const dieuLuatText = String(item.dieu_luat_ap_dung || '').trim();
+        const isInvalidQuery = item.loai_y_dinh === 'FILTERED'
+            || /lọc ngoài phạm vi|không phù hợp|không liên quan đến bệnh lý|ngoài phạm vi y tế/i.test(`${dieuLuatText} ${tomTatRaw}`);
+
+        const isHybridAnswer = !isInvalidQuery && item.nguon_danh_gia === 'HYBRID_CSDL_AI';
+        const isGeminiAnswer = !isInvalidQuery && ['GIAI_PHAP_3_AI', 'POLICY_QA_AI', 'DISEASE_AI_NGAM'].includes(item.loai_y_dinh);
+
+        let statusPillHtml = '';
+        let sourceBadgeHtml = '';
+        let selfPayPillHtml = '';
+        let summaryMainText = tomTatRaw;
+
+        if (isInvalidQuery) {
+            statusPillHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFDAD6] text-[#93000A] border border-[#BA1A1A]/30 font-semibold text-[11px]"><span class="material-symbols-outlined text-[13px]" aria-hidden="true">block</span><span>Không hợp lệ</span></span>`;
+            sourceBadgeHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ECEEF5] text-[#414751] font-semibold text-[11px]"><span class="material-symbols-outlined text-[13px]" aria-hidden="true">filter_alt_off</span><span>Ngoài ngữ liệu Y tế</span></span>`;
+        } else {
+            sourceBadgeHtml = isHybridAnswer
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#DDE3EF] text-[#004E8B] font-semibold text-[11px]"><span class="material-symbols-outlined text-[13px]" aria-hidden="true">hub</span><span>CSDL + GEMINI AI</span></span>`
+                : (isGeminiAnswer
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#DDE3EF] text-[#004E8B] font-semibold text-[11px]"><span class="material-symbols-outlined text-[13px]" aria-hidden="true">auto_awesome</span><span>GEMINI AI</span></span>`
+                    : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#86F2E4]/70 text-[#006F66] font-semibold text-[11px]"><span class="material-symbols-outlined text-[13px]" aria-hidden="true">database</span><span>CSDL</span></span>`);
+
+            const mMulti = tomTatRaw.match(/^(\d+)\s+lượt khám:\s*(.+)$/i);
+            if (mMulti) {
+                const soLuot = mMulti[1];
+                const rest = mMulti[2];
+                const pctMatches = [...rest.matchAll(/\((\d+%)\)/g)].map(m => m[1]);
+                const pctJoin = pctMatches.length > 0 ? ` (${pctMatches.join(' + ')})` : '';
+                const allZero = pctMatches.length > 0 && pctMatches.every(p => p === '0%');
+                const allCovered = pctMatches.length > 0 && pctMatches.every(p => p !== '0%');
+                const multiCls = allZero
+                    ? 'bg-[#FFDAD6] text-[#93000A]'
+                    : (allCovered ? 'bg-[#86F2E4] text-[#006F66]' : 'bg-[#ECEEF5] text-[#191C21]');
+                statusPillHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full ${multiCls} font-semibold text-[11px]">${escapeHTML(soLuot)} lượt khám${escapeHTML(pctJoin)}</span>`;
+
+                const mTuTra = rest.match(/•\s*(Tổng tự trả[^•]+)/i);
+                if (mTuTra) {
+                    selfPayPillHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F2F3FA] border border-[#C1C7D3] font-semibold text-[11px] text-[#004E8B]">${escapeHTML(mTuTra[1].trim())}</span>`;
+                    summaryMainText = rest.replace(/\s*•\s*Tổng tự trả[^•]+/i, '').trim();
+                } else {
+                    summaryMainText = rest;
+                }
+            } else {
+                const mSingle = tomTatRaw.match(/^(BHYT\s+\d+%[^•—:]*|KHÔNG CHI TRẢ[^•—:]*|ĐẠT ĐIỀU KIỆN[^•—:]*)(?:\s*[•—:]\s*([\s\S]+))?$/i);
+                if (mSingle) {
+                    const badgeText = mSingle[1].trim();
+                    const isZero = /\b0%|KHÔNG CHI TRẢ/i.test(badgeText);
+                    const badgeCls = isZero
+                        ? 'bg-[#FFDAD6] text-[#93000A]'
+                        : 'bg-[#86F2E4] text-[#006F66]';
+                    statusPillHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full ${badgeCls} font-semibold text-[11px]">${escapeHTML(badgeText)}</span>`;
+                    summaryMainText = (mSingle[2] || '').trim();
+                } else if (tomTatRaw) {
+                    const isZero = /\b0%|không được hưởng|không chi trả/i.test(tomTatRaw);
+                    const mPct = tomTatRaw.match(/(\d+%)/);
+                    if (mPct) {
+                        const badgeCls = isZero ? 'bg-[#FFDAD6] text-[#93000A]' : 'bg-[#86F2E4] text-[#006F66]';
+                        statusPillHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full ${badgeCls} font-semibold text-[11px]">BHYT ${escapeHTML(mPct[1])}</span>`;
+                    }
+                }
+            }
+        }
+
+        const detailLineHtml = (summaryMainText || dieuLuatText) ? `
+            <p class="text-[12px] text-[#414751] leading-relaxed break-words [overflow-wrap:anywhere]">
+                ${summaryMainText ? `<span class="${isInvalidQuery ? 'text-[#414751]' : 'font-medium text-[#191C21]'}">${escapeHTML(summaryMainText)}</span>` : ''}
+                ${summaryMainText && dieuLuatText ? '<span class="mx-1.5 text-[#717782]">•</span>' : ''}
+                ${dieuLuatText ? `<span>${escapeHTML(dieuLuatText)}</span>` : ''}
+            </p>
+        ` : '';
+
         return `
-            <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div class="min-w-0 space-y-1">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="font-bold text-xs text-slate-950">${escapeHTML(item.cau_hoi_tra_cuu)}</span>
-                        ${tagHtml}
-                        ${sourceBadgeHtml}
-                    </div>
-                    <div class="text-[11px] text-slate-600 line-clamp-1">
-                        ${escapeHTML(item.ket_qua_tom_tat || '')}${item.dieu_luat_ap_dung ? ` • ${escapeHTML(item.dieu_luat_ap_dung)}` : ''}${tg ? ` • ${escapeHTML(tg)}` : ''}
+            <article class="px-5 sm:px-6 py-4 hover:bg-[#F2F3FA]/60 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                    <span class="min-w-[26px] h-6 px-1.5 rounded-full ${isInvalidQuery ? 'bg-[#FFDAD6]/70 text-[#93000A]' : 'bg-[#ECEEF5] text-[#414751]'} font-mono-stitch text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5">${stt}</span>
+                    <div class="min-w-0 flex-1 flex flex-col gap-1.5">
+                        <h4 class="font-semibold text-[14px] text-[#191C21] leading-snug break-words [overflow-wrap:anywhere]">
+                            ${escapeHTML(item.cau_hoi_tra_cuu)}
+                        </h4>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${statusPillHtml}
+                            ${sourceBadgeHtml}
+                            ${selfPayPillHtml}
+                            ${tg ? `
+                                <span class="inline-flex items-center gap-1 font-mono-stitch text-[12px] text-[#414751] ml-0.5">
+                                    <span class="material-symbols-outlined text-[13px]" aria-hidden="true">schedule</span>
+                                    <span>${escapeHTML(tg)}</span>
+                                </span>
+                            ` : ''}
+                        </div>
+                        ${detailLineHtml}
                     </div>
                 </div>
                 <button type="button" onclick="traCuuLaiTuLichSu(${idx})"
-                    class="bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-bold px-3 py-1.5 rounded-lg text-[11px] shrink-0 self-start sm:self-center">
-                    Tra cứu lại &rarr;
+                    class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-[#F2F3FA] hover:bg-[#004E8B] hover:text-white border border-[#C1C7D3] font-semibold text-[12px] text-[#004E8B] shrink-0 self-start sm:self-center transition-colors">
+                    <span>Tra cứu lại</span>
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
                 </button>
-            </div>
+            </article>
         `;
     }).join('');
+
+    const loadMoreHtml = (tongThucTe > muc1LichSuTraCuu.length && muc1LichSuLimit < 50) ? `
+        <div class="px-5 sm:px-6 py-3 bg-[#F8F9FF] text-center">
+            <button type="button" onclick="xemThemLichSuTraCuuMuc1()"
+                class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white hover:bg-[#F2F3FA] border border-[#C1C7D3] font-semibold text-[12px] text-[#004E8B] transition-colors">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
+                <span>Xem thêm lượt cũ hơn (còn ${tongThucTe - muc1LichSuTraCuu.length} lượt)</span>
+            </button>
+        </div>
+    ` : '';
+
+    listEl.innerHTML = itemsHtml + loadMoreHtml;
 }
 
 function traCuuLaiTuLichSu(idx) {
@@ -1456,14 +1571,39 @@ function chonXemBenhVienTheoCauHoiMuc1() {
     renderMuc1BenhVienPanel(0);
 }
 
+function toggleMuc1Section(sectionId, btn) {
+    const body = document.getElementById(sectionId);
+    if (!body) return;
+    const isHidden = body.classList.toggle('hidden');
+    const sec = body.closest('section');
+    const header = sec?.querySelector('.muc1-sec-header');
+    if (header) {
+        header.classList.toggle('border-b', !isHidden);
+        header.classList.toggle('border-[#C1C7D3]', !isHidden);
+    }
+    const icons = sec ? sec.querySelectorAll('.muc1-sec-chevron') : (btn ? btn.querySelectorAll('.muc1-sec-chevron') : []);
+    icons.forEach(icon => {
+        icon.style.transform = isHidden ? 'rotate(-90deg)' : 'rotate(0deg)';
+    });
+    if (sec) {
+        sec.querySelectorAll('[data-muc1-sec-toggle]').forEach(el => {
+            el.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+        });
+    }
+}
+
 function renderHopHoiXemBenhVienVaChinhSachHTML(khongDungHoSoCaNhan, subDK, errHtml = '') {
     if (muc1HospitalPromptState === 'DISMISSED') {
         return `
-            <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
-                <span>🏥 Đã thu gọn phần tìm bệnh viện &amp; bản đồ bên dưới.</span>
+            <div class="px-4 py-2.5 rounded-2xl bg-[#F2F3FA] border border-[#C1C7D3] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#414751]">
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[16px] text-[#004E8B]" aria-hidden="true">local_hospital</span>
+                    <span>Đã thu gọn phần tìm bệnh viện &amp; chính sách cơ sở y tế bên dưới.</span>
+                </span>
                 <button type="button" onclick="quayLaiHoiYesNoMuc1()"
-                    class="font-bold text-sky-800 hover:underline">
-                    Mở lại tùy chọn Có / Không &rarr;
+                    class="inline-flex items-center gap-1 font-semibold text-[#004E8B] hover:underline">
+                    <span>Mở lại tùy chọn Có / Không</span>
+                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
                 </button>
             </div>
         `;
@@ -1472,71 +1612,97 @@ function renderHopHoiXemBenhVienVaChinhSachHTML(khongDungHoSoCaNhan, subDK, errH
     if (muc1HospitalPromptState === 'SHOW_OPTIONS') {
         const hasDetectedArea = Boolean(muc1LastDetectedDistrict && muc1LastKetQua.length > 0);
         return `
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="p-4 rounded-2xl bg-[#F2F3FA] border border-[#C1C7D3] space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="text-xs font-bold text-slate-900">
-                        🏥 Chọn khu vực để xem danh sách bệnh viện (Công lập &amp; Tư nhân) &amp; chính sách chi trả ước tính:
+                    <div class="flex items-center gap-1.5 text-[13px] font-semibold text-[#191C21]">
+                        <span class="material-symbols-outlined text-[18px] text-[#004E8B]" aria-hidden="true">local_hospital</span>
+                        <span>Chọn khu vực để xem danh sách bệnh viện (Công lập &amp; Tư nhân) &amp; chi phí ước tính:</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" onclick="quayLaiHoiYesNoMuc1()"
-                            class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 transition-colors">
-                            &larr; Quay lại
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11.5px] font-semibold text-[#191C21] bg-white hover:bg-[#E6E8EF] border border-[#C1C7D3] transition-colors">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_back</span>
+                            <span>Quay lại</span>
                         </button>
                         <button type="button" onclick="moPopupXacNhanTatChinhSachBV()"
-                            class="text-[11px] font-semibold text-slate-500 hover:text-rose-700">
-                            ✕ Tắt
+                            class="inline-flex items-center gap-0.5 text-[11.5px] font-semibold text-[#414751] hover:text-[#BA1A1A]">
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">close</span>
+                            <span>Tắt</span>
                         </button>
                     </div>
                 </div>
                 ${errHtml}
                 ${hasDetectedArea ? `
                     <button type="button" onclick="chonXemBenhVienTheoCauHoiMuc1()"
-                        class="w-full text-left p-2.5 rounded-xl border-2 border-sky-300 bg-sky-50/70 hover:bg-sky-50 hover:border-sky-600 transition-all flex items-center justify-between gap-2">
+                        class="w-full text-left p-3 rounded-xl border border-[#004E8B]/40 bg-white hover:border-[#004E8B] hover:bg-[#DDE3EF]/30 transition-all flex items-center justify-between gap-2">
                         <div class="min-w-0">
-                            <div class="text-xs font-bold text-sky-950">🏥 Xem danh sách bệnh viện tại ${escapeHTML(muc1LastDetectedDistrict)} (theo câu hỏi)</div>
-                            <div class="text-[11px] text-sky-800 truncate mt-0.5">Hiển thị các bệnh viện Công lập &amp; Tư nhân tại khu vực bạn vừa nêu</div>
+                            <div class="text-[13px] font-semibold text-[#004E8B] inline-flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-[17px]" aria-hidden="true">location_city</span>
+                                <span>Xem danh sách bệnh viện tại ${escapeHTML(muc1LastDetectedDistrict)} (theo câu hỏi)</span>
+                            </div>
+                            <div class="text-[11.5px] text-[#414751] truncate mt-0.5">Hiển thị các bệnh viện Công lập &amp; Tư nhân tại khu vực bạn vừa nêu</div>
                         </div>
-                        <span class="text-[11px] font-bold text-sky-800 shrink-0">Xem ngay &rarr;</span>
+                        <span class="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#004E8B] shrink-0">
+                            <span>Xem ngay</span>
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+                        </span>
                     </button>
                 ` : ''}
                 <button type="button" onclick="chonViTriCuaToiMuc1()"
-                    class="w-full text-left p-2.5 rounded-xl border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-600 transition-all flex items-center justify-between gap-2">
+                    class="w-full text-left p-3 rounded-xl border border-[#C1C7D3] bg-white hover:border-[#004E8B] hover:bg-[#F8F9FF] transition-all flex items-center justify-between gap-2">
                     <div class="min-w-0">
-                        <div class="text-xs font-bold text-slate-950">📍 Chọn vị trí hiện tại của tôi</div>
-                        <div class="text-[11px] text-slate-600 truncate mt-0.5">Định vị GPS và xếp bệnh viện Công lập / Tư nhân gần nhất</div>
+                        <div class="text-[13px] font-semibold text-[#191C21] inline-flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-[17px] text-[#004E8B]" aria-hidden="true">my_location</span>
+                            <span>Chọn vị trí hiện tại của tôi</span>
+                        </div>
+                        <div class="text-[11.5px] text-[#414751] truncate mt-0.5">Định vị GPS và xếp bệnh viện Công lập / Tư nhân gần nhất</div>
                     </div>
-                    <span class="text-[11px] font-bold text-sky-700 shrink-0">Định vị &rarr;</span>
+                    <span class="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#004E8B] shrink-0">
+                        <span>Định vị</span>
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+                    </span>
                 </button>
                 ${khongDungHoSoCaNhan ? '' : `
                     <button type="button" onclick="chonViTriTheoBHYTMuc1()"
-                        class="w-full text-left p-2.5 rounded-xl border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-600 transition-all flex items-center justify-between gap-2">
+                        class="w-full text-left p-3 rounded-xl border border-[#C1C7D3] bg-white hover:border-[#004E8B] hover:bg-[#F8F9FF] transition-all flex items-center justify-between gap-2">
                         <div class="min-w-0">
-                            <div class="text-xs font-bold text-slate-950">🏥 Chọn vị trí đăng ký BHYT ban đầu</div>
-                            <div class="text-[11px] text-slate-600 truncate mt-0.5">${escapeHTML(subDK)}</div>
+                            <div class="text-[13px] font-semibold text-[#191C21] inline-flex items-center gap-1.5">
+                                <span class="material-symbols-outlined text-[17px] text-[#006A61]" aria-hidden="true">local_hospital</span>
+                                <span>Chọn vị trí đăng ký BHYT ban đầu</span>
+                            </div>
+                            <div class="text-[11.5px] text-[#414751] truncate mt-0.5">${escapeHTML(subDK)}</div>
                         </div>
-                        <span class="text-[11px] font-bold text-sky-700 shrink-0">Xem danh sách &rarr;</span>
+                        <span class="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#004E8B] shrink-0">
+                            <span>Xem danh sách</span>
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+                        </span>
                     </button>
                 `}
             </div>
         `;
     }
 
-    // Mặc định ('ASK'): Dòng câu hỏi Yes / No dưới danh sách chính sách
+    // Mặc định ('ASK'): Footer hỏi Yes / No chuẩn khung Stitch UI_ketquatracuu.html
     return `
-        <div class="p-3.5 rounded-2xl bg-sky-50/75 border border-sky-200 space-y-2">
+        <div class="rounded-2xl bg-white border border-[#C1C7D3] px-4 sm:px-5 py-3.5 shadow-sm space-y-2">
             ${errHtml}
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div class="text-xs font-bold text-slate-950 leading-relaxed">
-                    🏥 Bạn có muốn xem bệnh viện đó ở đâu và chính sách chi trả ước tính của bệnh viện đó không?
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="material-symbols-outlined text-[20px] text-[#004E8B] shrink-0" aria-hidden="true">local_hospital</span>
+                    <p class="font-semibold text-[13.5px] text-[#191C21] leading-snug">
+                        Bạn có muốn xem bệnh viện đó ở đâu và chính sách chi trả ước tính của bệnh viện đó không?
+                    </p>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                     <button type="button" onclick="dongYXemChinhSachBenhVien()"
-                        class="bg-sky-700 hover:bg-sky-800 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-2xs transition-colors">
-                        ✓ Có (Yes)
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#004E8B] hover:bg-[#0066B3] text-white font-semibold text-[13px] shadow-sm transition-colors">
+                        <span class="material-symbols-outlined text-[17px]" aria-hidden="true">check</span>
+                        <span>Có (Yes)</span>
                     </button>
                     <button type="button" onclick="moPopupXacNhanTatChinhSachBV()"
-                        class="bg-white hover:bg-rose-50 text-rose-800 border border-rose-300 font-bold px-4 py-2 rounded-xl text-xs transition-colors">
-                        ✕ Không (No)
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#FFDAD6]/30 border border-[#C1C7D3] text-[#BA1A1A] font-semibold text-[13px] transition-colors">
+                        <span class="material-symbols-outlined text-[17px]" aria-hidden="true">close</span>
+                        <span>Không (No)</span>
                     </button>
                 </div>
             </div>
@@ -1549,11 +1715,21 @@ function locBenhVienTheoLoaiHinh(filterKey = 'ALL', diseaseIdx = 0) {
     renderMuc1BenhVienPanel(diseaseIdx);
 }
 
-function renderDanhSachBenhVienXepHangHTML(item, diseaseIdx) {
+function renderDanhSachBenhVienXepHangHTML(item, diseaseIdx, panelOpts = {}) {
+    const {
+        khongDungHoSoCaNhan = false,
+        isMultiVisit = false,
+        errHtml = ''
+    } = panelOpts;
+
     const fullList = Array.isArray(item.danhSachBenhVienXepHang) && item.danhSachBenhVienXepHang.length > 0
         ? item.danhSachBenhVienXepHang
         : [item];
     const isSingleSelected = muc1LocationMode === 'MAP_SINGLE';
+    const isExplicitDistrictOrHospital = muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE';
+    const isReg = muc1LocationMode === 'BHYT_REGISTERED';
+    const isGps = muc1LocationMode === 'MY_GPS';
+
     const targetIdx = Math.max(0, fullList.findIndex(x => x.laBenhVienDangHoi));
     const baseListWithIdx = isSingleSelected
         ? [{ bvItem: fullList[targetIdx] || fullList[0], origIdx: targetIdx }]
@@ -1579,48 +1755,141 @@ function renderDanhSachBenhVienXepHangHTML(item, diseaseIdx) {
     const hasRealGoogleRatings = list.some(x => Number.isFinite(Number(x?.benhVien?.diem_google_maps)) && Number(x.benhVien.diem_google_maps) > 0);
     const hasSoYTeQuality = list.some(x => (Number.isFinite(Number(x?.benhVien?.diem_so_y_te)) && Number(x.benhVien.diem_so_y_te) > 0) || Boolean(x?.benhVien?.chung_nhan_chat_luong));
 
+    const locSwitcherHtml = isExplicitDistrictOrHospital ? '' : `
+        <div class="grid grid-cols-1 ${khongDungHoSoCaNhan ? '' : 'sm:grid-cols-2'} gap-2" role="tablist" aria-label="Chế độ tìm bệnh viện">
+            <button type="button" role="tab" aria-selected="${isGps ? 'true' : 'false'}" onclick="chonViTriCuaToiMuc1()"
+                class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-semibold text-[13.5px] transition-colors ${
+                    isGps
+                        ? 'bg-[#004E8B] text-white shadow-sm'
+                        : 'bg-white hover:bg-[#E6E8EF] border border-[#C1C7D3] text-[#191C21]'
+                }">
+                <span class="material-symbols-outlined text-[18px] ${isGps ? 'text-white' : 'text-[#004E8B]'}" aria-hidden="true">my_location</span>
+                <span>Vị trí hiện tại của tôi</span>
+            </button>
+            ${khongDungHoSoCaNhan ? '' : `
+                <button type="button" role="tab" aria-selected="${isReg ? 'true' : 'false'}" onclick="chonViTriTheoBHYTMuc1()"
+                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl font-semibold text-[13.5px] transition-colors ${
+                        isReg
+                            ? 'bg-[#004E8B] text-white shadow-sm'
+                            : 'bg-white hover:bg-[#E6E8EF] border border-[#C1C7D3] text-[#191C21]'
+                    }">
+                    <span class="material-symbols-outlined text-[18px] ${isReg ? 'text-white' : 'text-[#004E8B]'}" aria-hidden="true">local_hospital</span>
+                    <span>Theo nơi ĐK BHYT ban đầu</span>
+                </button>
+            `}
+        </div>
+    `;
+
+    const multiVisitSwitcherHtml = isMultiVisit ? `
+        <div class="flex flex-wrap items-center gap-1.5 bg-white px-3 py-2 rounded-xl border border-[#C1C7D3] text-[12px]">
+            <span class="font-semibold text-[#414751] mr-1">Đối chiếu bệnh viện theo:</span>
+            ${muc1LastKetQua.map((k, idx) => {
+                const dat = k.trangThai === 'ĐẠT ĐIỀU KIỆN';
+                const active = idx === diseaseIdx;
+                return `
+                    <button type="button" onclick="renderMuc1BenhVienPanel(${idx})"
+                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold border transition-colors ${
+                            active
+                                ? 'bg-[#004E8B] text-white border-[#004E8B] shadow-sm'
+                                : 'bg-[#F8F9FF] text-[#191C21] border-[#C1C7D3] hover:bg-[#DDE3EF]/50'
+                        }">
+                        <span class="w-2 h-2 rounded-full ${active ? 'bg-white' : (dat ? 'bg-[#006A61]' : 'bg-[#BA1A1A]')}"></span>
+                        <span>Lượt ${idx + 1}: ${escapeHTML((k.benh?.ten_benh || '').slice(0, 28))}</span>
+                    </button>
+                `;
+            }).join('')}
+        </div>
+    ` : '';
+
+    const headingText = isSingleSelected
+        ? 'Cơ sở y tế đang tra cứu (Phân cấp & Ước tính chi phí)'
+        : (muc1LocationMode === 'MY_GPS' && muc1UserAddressText
+            ? `Danh sách bệnh viện gần ${escapeHTML(muc1UserAddressText)} (${list.length}/${countAll} cơ sở)`
+            : `Toàn bộ bệnh viện tại ${escapeHTML(khuVuc)} (${list.length}/${countAll} cơ sở)`);
+
+    const sortContextText = isSingleSelected
+        ? ''
+        : (hasSoYTeQuality
+            ? 'Ưu tiên đúng tuyến • Chất lượng Sở Y tế & chi phí tối ưu'
+            : (hasRealGoogleRatings
+                ? 'Ưu tiên đúng tuyến • Đánh giá Google Maps & gần nhất'
+                : 'Ưu tiên đúng tuyến & chi phí tối ưu'));
+
     const filterTabsHtml = (!isSingleSelected && countAll > 1) ? `
-        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-2.5 py-2 rounded-xl border border-slate-200 text-[11px]">
-            <div class="flex flex-wrap items-center gap-1.5">
-                <button type="button" onclick="locBenhVienTheoLoaiHinh('ALL', ${diseaseIdx})"
-                    class="px-2.5 py-1 rounded-full font-bold border transition-colors ${muc1OwnershipFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
-                    Tất cả (${countAll})
-                </button>
-                <button type="button" onclick="locBenhVienTheoLoaiHinh('CONG_LAP', ${diseaseIdx})"
-                    class="px-2.5 py-1 rounded-full font-bold border transition-colors ${muc1OwnershipFilter === 'CONG_LAP' ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-sky-900 border-sky-200 hover:bg-sky-50'}">
-                    🏛️ Nhà nước / Công lập (${countPublic})
-                </button>
-                <button type="button" onclick="locBenhVienTheoLoaiHinh('TU_NHAN', ${diseaseIdx})"
-                    class="px-2.5 py-1 rounded-full font-bold border transition-colors ${muc1OwnershipFilter === 'TU_NHAN' ? 'bg-violet-700 text-white border-violet-700' : 'bg-white text-violet-900 border-violet-200 hover:bg-violet-50'}">
-                    🏢 Tư nhân / Quốc tế (${countPrivate})
-                </button>
-            </div>
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Lọc theo loại hình bệnh viện">
+            <button type="button" onclick="locBenhVienTheoLoaiHinh('ALL', ${diseaseIdx})"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-[12px] transition-colors ${
+                    muc1OwnershipFilter === 'ALL'
+                        ? 'bg-[#191C21] text-white shadow-sm'
+                        : 'bg-white hover:bg-[#DDE3EF]/50 border border-[#C1C7D3] text-[#414751]'
+                }">
+                <span>Tất cả (${countAll})</span>
+            </button>
+            <button type="button" onclick="locBenhVienTheoLoaiHinh('CONG_LAP', ${diseaseIdx})"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-[12px] transition-colors ${
+                    muc1OwnershipFilter === 'CONG_LAP'
+                        ? 'bg-[#004E8B] text-white shadow-sm'
+                        : 'bg-white hover:bg-[#DDE3EF]/50 border border-[#C1C7D3] text-[#004E8B]'
+                }">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">account_balance</span>
+                <span>Nhà nước / Công lập (${countPublic})</span>
+            </button>
+            <button type="button" onclick="locBenhVienTheoLoaiHinh('TU_NHAN', ${diseaseIdx})"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-semibold text-[12px] transition-colors ${
+                    muc1OwnershipFilter === 'TU_NHAN'
+                        ? 'bg-[#6D28D9] text-white shadow-sm'
+                        : 'bg-white hover:bg-[#DDE3EF]/50 border border-[#C1C7D3] text-[#414751]'
+                }">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">apartment</span>
+                <span>Tư nhân / Quốc tế (${countPrivate})</span>
+            </button>
         </div>
     ` : '';
 
     return `
-        <div class="space-y-2">
-            <div class="flex flex-wrap justify-between items-center gap-1.5 text-xs">
-                <span class="font-bold text-slate-950">
-                    ${isSingleSelected
-                        ? '🏥 Cơ sở y tế đang tra cứu (Phân cấp & Ước tính chi phí)'
-                        : (muc1LocationMode === 'MY_GPS' && muc1UserAddressText
-                            ? `📍 Danh sách bệnh viện gần ${escapeHTML(muc1UserAddressText)} (${list.length}/${countAll} cơ sở)`
-                            : `🏥 Toàn bộ bệnh viện tại ${escapeHTML(khuVuc)} (${list.length}/${countAll} cơ sở — Phân cấp Công lập & Tư nhân)`)}
-                </span>
-                ${isSingleSelected ? '' : `
-                    <span class="text-[11px] text-slate-500">
-                        ${hasSoYTeQuality
-                            ? 'Ưu tiên đúng tuyến • Chất lượng Sở Y tế & chi phí tối ưu'
-                            : (hasRealGoogleRatings
-                                ? 'Ưu tiên đúng tuyến • Đánh giá Google Maps & gần nhất'
-                                : 'Ưu tiên đúng tuyến & chi phí tối ưu')}
-                    </span>
-                `}
-            </div>
-            ${filterTabsHtml}
-            <div class="space-y-2 ${isSingleSelected ? '' : 'max-h-[460px] overflow-y-auto pr-1'}">
-                ${listWithIdx.length === 0 ? `<div class="p-4 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">Không có cơ sở thuộc nhóm này tại ${escapeHTML(khuVuc)}. Hãy chọn tab "Tất cả".</div>` : listWithIdx.map(({ bvItem, origIdx: bvIdx }) => {
+        <section aria-label="Danh sách bệnh viện và chi phí ước tính BHYT"
+            class="w-full bg-white border border-[#C1C7D3] rounded-[20px] shadow-md overflow-hidden">
+            <!-- Top Control & Location Header chuẩn Stitch UI_tracuumapvachinhsach.html -->
+            <header class="px-5 sm:px-6 py-4 bg-[#F2F3FA] border-b border-[#C1C7D3] flex flex-col gap-3.5">
+                <!-- Top Action Row -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="quayLaiHoiYesNoMuc1()"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#E6E8EF] border border-[#C1C7D3] font-semibold text-[12px] text-[#191C21] transition-colors">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                        <span>Quay lại chọn Có / Không</span>
+                    </button>
+                    <button type="button" onclick="moPopupXacNhanTatChinhSachBV()"
+                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-[#FFDAD6]/40 font-semibold text-[12px] text-[#414751] hover:text-[#BA1A1A] transition-colors">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+                        <span>Tắt danh sách bệnh viện</span>
+                    </button>
+                </div>
+
+                ${locSwitcherHtml}
+                ${multiVisitSwitcherHtml}
+                ${errHtml}
+
+                <!-- Address & Sort Context -->
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-start gap-1.5 min-w-0">
+                        <span class="material-symbols-outlined text-[18px] text-[#BA1A1A] mt-0.5 shrink-0" aria-hidden="true">location_on</span>
+                        <h4 class="font-headline-stitch font-semibold text-[15px] text-[#191C21] leading-snug break-words [overflow-wrap:anywhere]">
+                            ${headingText}
+                        </h4>
+                    </div>
+                    ${sortContextText ? `<span class="text-[12px] text-[#414751] shrink-0">${sortContextText}</span>` : ''}
+                </div>
+
+                ${filterTabsHtml}
+            </header>
+
+            <!-- Hospital Cards List -->
+            <div class="p-4 sm:p-5 bg-[#F8F9FF] flex flex-col gap-3 ${isSingleSelected ? '' : 'max-h-[520px] overflow-y-auto'}">
+                ${listWithIdx.length === 0 ? `
+                    <div class="p-6 text-center text-[13px] text-[#414751] bg-white rounded-2xl border border-[#C1C7D3]">
+                        Không có cơ sở thuộc nhóm này tại ${escapeHTML(khuVuc)}. Hãy chọn bộ lọc <strong>"Tất cả"</strong>.
+                    </div>
+                ` : listWithIdx.map(({ bvItem, origIdx: bvIdx }) => {
                     const bv = bvItem.benhVien || {};
                     const isTarget = Boolean(bvItem.laBenhVienDangHoi);
                     const isBest = (bvIdx === 0 && datDK) || isTarget;
@@ -1644,74 +1913,133 @@ function renderDanhSachBenhVienXepHangHTML(item, diseaseIdx) {
                     const chenhLech = Number(bvItem.chenhLechDichVu) || 0;
 
                     return `
-                        <div id="muc1-bv-row-${diseaseIdx}-${bvIdx}" class="p-3 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
-                            isBest
-                                ? 'border-sky-600 bg-sky-50/40 shadow-2xs'
-                                : 'border-slate-200 bg-white hover:border-slate-400'
-                        }">
-                            <div class="space-y-1 flex-1 min-w-0">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        <article id="muc1-bv-row-${diseaseIdx}-${bvIdx}"
+                            class="rounded-2xl bg-white border p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 transition-colors ${
+                                isBest
+                                    ? 'border-[#004E8B]/60 ring-1 ring-[#004E8B]/15'
+                                    : 'border-[#C1C7D3] hover:border-[#004E8B]/50'
+                            }">
+                            <div class="min-w-0 flex-1 flex flex-col gap-2">
+                                <!-- Row 1: Rank + Name + Status -->
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-mono-stitch text-[12px] font-semibold ${
                                         isBest
-                                            ? 'bg-sky-800 text-white'
-                                            : 'bg-slate-100 text-slate-700'
+                                            ? 'bg-[#004E8B] text-white'
+                                            : 'bg-[#DDE3EF] text-[#004E8B]'
                                     }">
                                         ${rankLabel}
                                     </span>
-                                    <span class="font-bold text-xs text-slate-950">${escapeHTML(bv.ten_benh_vien)}</span>
+                                    <h5 class="font-headline-stitch font-semibold text-[15.5px] text-[#191C21] leading-snug break-words [overflow-wrap:anywhere]">
+                                        ${escapeHTML(bv.ten_benh_vien)}
+                                    </h5>
                                     ${renderBadgeTrangThaiHoatDong(bv.trang_thai_hoat_dong)}
-                                    ${daXem ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-300">✓ Đã xem chính sách</span>' : ''}
+                                    ${daXem ? `
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#86F2E4]/65 text-[#006F66] border border-[#006A61]/25 text-[11px] font-semibold">
+                                            <span class="material-symbols-outlined text-[13px]" aria-hidden="true">check_circle</span>
+                                            <span>Đã xem chính sách</span>
+                                        </span>
+                                    ` : ''}
                                 </div>
-                                <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-                                    <span class="px-2 py-0.5 rounded-md font-bold text-[10px] border ${isPrivate ? 'bg-violet-50 text-violet-900 border-violet-300' : 'bg-sky-50 text-sky-900 border-sky-200'}">
-                                        ${isPrivate ? '🏢 ' : '🏛️ '}${escapeHTML(hangLabel)}
+
+                                <!-- Row 2: Attributes & Rating -->
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border font-semibold text-[11px] ${
+                                        isPrivate
+                                            ? 'bg-violet-50 border-violet-200 text-violet-900'
+                                            : 'bg-[#F2F3FA] border-[#C1C7D3] text-[#004E8B]'
+                                    }">
+                                        <span class="material-symbols-outlined text-[13px]" aria-hidden="true">${isPrivate ? 'apartment' : 'account_balance'}</span>
+                                        <span>${escapeHTML(hangLabel)}</span>
                                     </span>
-                                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200 font-medium text-[10px]">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-[#F2F3FA] border border-[#C1C7D3] font-medium text-[11px] text-[#414751]">
                                         ${escapeHTML(bvItem.capChuyenMon2025 || layNhanCapChuyenMon2025Client(bv))}
                                     </span>
-                                    <span class="px-1.5 py-0.5 rounded font-bold text-[10px] border ${dungTuyen ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-900 border-amber-300'}">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-lg font-semibold text-[11px] ${
+                                        dungTuyen
+                                            ? 'bg-[#86F2E4] text-[#006F66]'
+                                            : 'bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/35'
+                                    }">
                                         ${escapeHTML(bvItem.nhanTuyen)} • BHYT ${bvItem.tyLeBHYT}%
                                     </span>
-                                    ${hasSoYTe
-                                        ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 font-bold text-[10px]" title="${escapeHTML(sytTitle)}">★ ${sytScore}/5 Sở Y tế</span>`
-                                        : ''}
-                                    ${hasRating ? `<span class="font-bold text-amber-600 text-[10px]" title="Đánh giá trực tiếp từ Google Maps">★ ${gmapsScore}${reviewCount}</span>` : ''}
-                                    ${bv.toa_do_chinh_xac !== false && bv.khoang_cach_km !== undefined ? `<span class="text-[11px] font-semibold text-slate-700">• ${bv.khoang_cach_km} km</span>` : ''}
+                                    ${hasSoYTe ? `
+                                        <span title="${escapeHTML(sytTitle)}"
+                                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FEF3C7]/75 border border-[#F59E0B]/35 text-[#92400E] font-semibold text-[11px] tabular-nums">
+                                            <span class="material-symbols-outlined text-[13px]" style="font-variation-settings:'FILL' 1;" aria-hidden="true">star</span>
+                                            <span>${sytScore}/5 Sở Y tế</span>
+                                        </span>
+                                    ` : ''}
+                                    ${hasRating ? `
+                                        <span title="Đánh giá trực tiếp từ Google Maps"
+                                            class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-[11px] tabular-nums">
+                                            <span class="material-symbols-outlined text-[13px]" style="font-variation-settings:'FILL' 1;" aria-hidden="true">star</span>
+                                            <span>${gmapsScore}${reviewCount}</span>
+                                        </span>
+                                    ` : ''}
+                                    ${bv.toa_do_chinh_xac !== false && bv.khoang_cach_km !== undefined ? `
+                                        <span class="inline-flex items-center gap-1 font-mono-stitch text-[12px] text-[#414751] ml-0.5 tabular-nums">
+                                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">near_me</span>
+                                            <span>${bv.khoang_cach_km} km</span>
+                                        </span>
+                                    ` : ''}
                                 </div>
-                                <!-- Dòng ước tính chi phí tách bạch Công lập vs Tư nhân -->
-                                <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] pt-0.5">
-                                    <span class="text-emerald-800 font-bold">Quỹ BHYT trả: ${formatVND(bvItem.tienBHYTTra)}</span>
-                                    <span class="text-slate-950 font-bold">Tự trả: <span class="text-rose-800">${formatVND(bvItem.tienDanTuTra)}</span></span>
-                                    ${chenhLech > 0
-                                        ? `<span class="text-violet-800 font-semibold">(gồm chênh lệch tư nhân ~${formatVND(chenhLech)})</span>`
-                                        : `<span class="text-slate-500">(khung giá Nhà nước, không chênh lệch tư nhân)</span>`}
-                                </div>
+
+                                ${bv.dia_chi ? `
+                                    <p class="flex items-start gap-1.5 text-[12px] text-[#414751] leading-snug">
+                                        <span class="material-symbols-outlined text-[15px] text-[#717782] mt-0.5 shrink-0" aria-hidden="true">location_on</span>
+                                        <span class="break-words [overflow-wrap:anywhere]">${escapeHTML(bv.dia_chi)}</span>
+                                    </p>
+                                ` : ''}
+
                                 ${bvItem.goiYPhuongAnTraiTuyen ? `
-                                    <div class="mt-1 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-950 leading-snug">
-                                        👉 <strong class="font-extrabold text-slate-950">Hoặc xin Giấy chuyển tuyến từ ${escapeHTML(bvItem.goiYPhuongAnTraiTuyen.noiDkBanDau)}</strong>
-                                        để nâng mức hưởng từ <strong>${bvItem.tyLeBHYT}%</strong> lên đủ <strong class="text-emerald-800">${bvItem.mucHuongThe}%</strong>
-                                        ${Number(bvItem.tietKiemNeuXinGiayChuyen) > 0 ? `<span class="text-emerald-900 font-bold"> (tiết kiệm thêm ~${formatVND(bvItem.tietKiemNeuXinGiayChuyen)})</span>` : ''}.
+                                    <div class="mt-0.5 px-3 py-2 rounded-xl bg-[#FFFBEB] border border-[#F59E0B]/40 text-[11.5px] text-[#7C3900] leading-snug flex items-start gap-1.5">
+                                        <span class="material-symbols-outlined text-[16px] text-[#7C3900] mt-0.5 shrink-0" aria-hidden="true">tips_and_updates</span>
+                                        <span>
+                                            <strong class="font-semibold text-[#191C21]">Hoặc xin Giấy chuyển tuyến từ ${escapeHTML(bvItem.goiYPhuongAnTraiTuyen.noiDkBanDau)}</strong>
+                                            để nâng mức hưởng từ <strong>${bvItem.tyLeBHYT}%</strong> lên đủ <strong class="text-[#006A61]">${bvItem.mucHuongThe}%</strong>${Number(bvItem.tietKiemNeuXinGiayChuyen) > 0 ? `<strong class="text-[#006A61]"> (tiết kiệm thêm ~${formatVND(bvItem.tietKiemNeuXinGiayChuyen)})</strong>` : ''}.
+                                        </span>
                                     </div>
                                 ` : ''}
-                                ${bv.dia_chi ? `<div class="text-[10px] text-slate-500 truncate">${escapeHTML(bv.dia_chi)}</div>` : ''}
                             </div>
 
-                            <div class="flex sm:flex-col items-center sm:items-end gap-1.5 shrink-0">
-                                <button type="button" onclick="moPopupPreviewChinhSach(${diseaseIdx}, ${bvIdx})"
-                                    class="bg-sky-700 hover:bg-sky-800 text-white font-bold px-3 py-1.5 rounded-lg text-[11px] whitespace-nowrap w-full sm:w-auto">
-                                    📄 Xem chính sách chi trả
-                                </button>
-                                <a href="${escapeHTML(gmapsUrl)}" target="_blank" rel="noopener noreferrer"
-                                    title="Mở trang Google Maps xem hình ảnh & chỉ đường tới cơ sở y tế này"
-                                    class="bg-white hover:bg-slate-100 text-slate-900 border border-slate-300 font-semibold px-3 py-1 rounded-lg text-[11px] whitespace-nowrap text-center w-full sm:w-auto">
-                                    📍 Xem Google Maps
-                                </a>
+                            <!-- Right Cost & Actions -->
+                            <div class="flex flex-col items-start md:items-end gap-2.5 shrink-0 md:border-l md:border-[#ECEEF5] md:pl-4">
+                                <div class="flex flex-col items-start md:items-end gap-1 tabular-nums">
+                                    <div class="flex flex-wrap items-center md:justify-end gap-1.5">
+                                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#86F2E4]/45 border border-[#006A61]/25">
+                                            <span class="text-[12px] text-[#006F66]">Quỹ BHYT trả:</span>
+                                            <strong class="font-mono-stitch text-[14px] font-bold text-[#006A61]">${formatVND(bvItem.tienBHYTTra)}</strong>
+                                        </div>
+                                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FFDAD6]/45 border border-[#BA1A1A]/30">
+                                            <span class="text-[12px] text-[#93000A]">Ước tính tự trả:</span>
+                                            <strong class="font-mono-stitch text-[14px] font-bold text-[#BA1A1A]">${formatVND(bvItem.tienDanTuTra)}</strong>
+                                        </div>
+                                    </div>
+                                    <span class="text-[11px] text-[#414751] md:text-right">
+                                        ${chenhLech > 0
+                                            ? `(gồm chênh lệch tư nhân ~${formatVND(chenhLech)})`
+                                            : '(khung giá Nhà nước, không chênh lệch tư nhân)'}
+                                    </span>
+                                </div>
+
+                                <div class="flex flex-wrap items-center md:justify-end gap-2 w-full md:w-auto">
+                                    <button type="button" onclick="moPopupPreviewChinhSach(${diseaseIdx}, ${bvIdx})"
+                                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#004E8B] hover:bg-[#0066B3] text-white font-semibold text-[12px] shadow-sm transition-colors flex-1 md:flex-none whitespace-nowrap">
+                                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">description</span>
+                                        <span>Xem chính sách chi trả</span>
+                                    </button>
+                                    <a href="${escapeHTML(gmapsUrl)}" target="_blank" rel="noopener noreferrer"
+                                        title="Mở trang Google Maps xem hình ảnh, đánh giá & chỉ đường tới cơ sở y tế này"
+                                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F2F3FA] border border-[#C1C7D3] text-[#191C21] font-semibold text-[12px] transition-colors flex-1 md:flex-none whitespace-nowrap">
+                                        <span class="material-symbols-outlined text-[16px] text-[#BA1A1A]" aria-hidden="true">location_on</span>
+                                        <span>Xem Google Maps</span>
+                                    </a>
+                                </div>
                             </div>
-                        </div>
+                        </article>
                     `;
                 }).join('')}
             </div>
-        </div>
+        </section>
     `;
 }
 
@@ -2068,12 +2396,15 @@ function renderGiaiThichDeHieuListHTML() {
     return '';
 }
 
+let muc1SectionUidCounter = 0;
+
 function renderDieuLuatTrongTamBoxHTML(tieuDeDieu, noiDung, doanBoiVang, onClickFull = '', contextQuery = '') {
     if (!noiDung) return '';
     const cleanTieuDe = lamSachChinhTaClient(tieuDeDieu || 'Luật BHYT');
     const cleanNoiDung = lamSachChinhTaClient(noiDung);
     const cleanBoiVang = lamSachChinhTaClient(doanBoiVang || '');
     const activeQuery = String(contextQuery || document.getElementById('muc1Query')?.value || '').trim();
+    const secId = `muc1-sec-legal-${++muc1SectionUidCounter}`;
 
     const rawLines = cleanNoiDung.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const bodyLines = [];
@@ -2088,26 +2419,51 @@ function renderDieuLuatTrongTamBoxHTML(tieuDeDieu, noiDung, doanBoiVang, onClick
     });
 
     const bodyHtml = bodyLines.length > 0
-        ? `<div class="text-slate-900 leading-relaxed text-xs space-y-1">${bodyLines.map(l => `<p>${boiVangDoanVanBan(l, cleanBoiVang, false, activeQuery)}</p>`).join('')}</div>`
+        ? `<div class="font-policy-tnr text-[#191C21] leading-relaxed text-[14px] space-y-1.5">${bodyLines.map(l => `<p class="break-words [overflow-wrap:anywhere]">${boiVangDoanVanBan(l, cleanBoiVang, false, activeQuery)}</p>`).join('')}</div>`
         : '';
     const notesHtml = noteLines.map(n => `
-        <div class="mt-1.5 px-3 py-2 rounded-lg bg-red-50/85 border-l-4 border-red-600 text-xs text-red-700 font-medium leading-relaxed">
-            <strong class="font-extrabold text-red-700 text-[14px]">* ${escapeHTML(n.label)}</strong> ${escapeHTML(n.body)}
+        <div class="mt-2 rounded-xl bg-[#FFDAD6]/40 border border-[#BA1A1A]/30 px-3.5 py-2.5 text-[13px] text-[#93000A] font-medium leading-relaxed">
+            <strong class="font-extrabold text-[#BA1A1A] text-[14.5px]">* ${escapeHTML(n.label)}</strong> ${escapeHTML(n.body)}
         </div>
     `).join('');
 
     return `
-        <div class="p-3.5 rounded-xl bg-amber-50/80 border border-amber-300 space-y-2 text-xs">
-            <div class="flex flex-wrap justify-between items-center gap-1.5">
-                <span class="font-bold text-amber-950">⚖️ Căn cứ pháp lý áp dụng:</span>
-                ${onClickFull ? `<button type="button" onclick="${onClickFull}" class="text-[11px] font-bold text-sky-800 hover:underline">Xem bản trích lục &rarr;</button>` : ''}
+        <section aria-label="Căn cứ pháp lý áp dụng"
+            class="rounded-2xl bg-white border border-[#C1C7D3] shadow-sm overflow-hidden">
+            <div class="muc1-sec-header px-4 py-3 bg-[#F2F3FA] flex flex-wrap items-center justify-between gap-2">
+                <button type="button" data-muc1-sec-toggle="1" aria-expanded="false" onclick="toggleMuc1Section('${secId}', this)"
+                    class="flex items-center gap-2.5 text-left min-w-0 flex-1">
+                    <span class="w-8 h-8 rounded-lg bg-[#7C3900] text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">gavel</span>
+                    </span>
+                    <div class="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <h4 class="font-headline-stitch font-semibold text-[14.5px] text-[#191C21] tracking-tight">
+                            CĂN CỨ PHÁP LÝ ÁP DỤNG
+                        </h4>
+                        <span class="text-[12px] font-medium text-[#414751] truncate max-w-[260px] sm:max-w-[360px]">• ${escapeHTML(cleanTieuDe)}</span>
+                    </div>
+                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                    ${onClickFull ? `
+                        <button type="button" onclick="${onClickFull}"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-[#C1C7D3] font-semibold text-[12px] text-[#004E8B] hover:bg-[#DDE3EF]/40 transition-colors">
+                            <span>Xem bản trích lục</span>
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+                        </button>
+                    ` : ''}
+                    <button type="button" data-muc1-sec-toggle="1" aria-expanded="false" onclick="toggleMuc1Section('${secId}', this)"
+                        aria-label="Mở rộng hoặc thu gọn căn cứ pháp lý"
+                        class="w-7 h-7 rounded-full bg-white border border-[#C1C7D3] text-[#414751] flex items-center justify-center shrink-0">
+                        <span class="muc1-sec-chevron material-symbols-outlined text-[18px] transition-transform" style="transform:rotate(-90deg)" aria-hidden="true">expand_more</span>
+                    </button>
+                </div>
             </div>
-            <div class="p-2.5 rounded-lg bg-white/90 border border-amber-200 space-y-1.5">
-                <div class="font-bold text-slate-950 text-xs">${escapeHTML(cleanTieuDe)}</div>
+            <div id="${secId}" class="hidden p-4 flex flex-col gap-2">
+                <h5 class="font-policy-tnr font-bold text-[15px] text-black leading-snug">${escapeHTML(cleanTieuDe)}</h5>
                 ${bodyHtml}
                 ${notesHtml}
             </div>
-        </div>
+        </section>
     `;
 }
 
@@ -2115,21 +2471,22 @@ function renderGoiYPhuongAnTraiTuyenHTML(goiY) {
     if (!goiY) return '';
     const laNguCanh = Boolean(goiY.laHoSoNguCanh);
     return `
-        <div class="mt-2 p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5 text-xs text-slate-900">
-            <div class="font-extrabold text-amber-950 text-[11px] uppercase tracking-wide">
-                💡 ${laNguCanh
+        <div class="mt-2 p-3.5 rounded-xl bg-[#FFFBEB] border border-[#F59E0B]/40 space-y-1.5 text-[12.5px] text-[#191C21]">
+            <div class="font-bold text-[#7C3900] text-[12px] uppercase tracking-wide inline-flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">tips_and_updates</span>
+                <span>${laNguCanh
                     ? `Phương án tối ưu theo ngữ cảnh hỏi (ĐK ban đầu: ${escapeHTML(goiY.noiDkBanDau || '')})`
-                    : `Phương án tối ưu cho thẻ BHYT cá nhân của bạn (ĐK ban đầu: ${escapeHTML(goiY.noiDkBanDau || '')})`}
+                    : `Phương án tối ưu cho thẻ BHYT cá nhân của bạn (ĐK ban đầu: ${escapeHTML(goiY.noiDkBanDau || '')})`}</span>
             </div>
-            <ul class="space-y-1 text-xs leading-relaxed">
+            <ul class="space-y-1.5 leading-relaxed text-[#414751]">
                 <li class="flex items-start gap-2">
-                    <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-900 shrink-0"></span>
-                    <span><strong class="font-extrabold text-slate-950">Hoặc xin Giấy chuyển tuyến từ ${escapeHTML(goiY.noiDkBanDau || 'nơi ĐK ban đầu')}:</strong> ${escapeHTML(goiY.dongXinGiay || '')}</span>
+                    <span class="material-symbols-outlined text-[17px] text-[#7C3900] mt-0.5 shrink-0" aria-hidden="true">arrow_right_alt</span>
+                    <span><strong class="font-semibold text-[#191C21]">Hoặc xin Giấy chuyển tuyến từ ${escapeHTML(goiY.noiDkBanDau || 'nơi ĐK ban đầu')}:</strong> ${escapeHTML(goiY.dongXinGiay || '')}</span>
                 </li>
                 ${goiY.dongThongTuyen ? `
                     <li class="flex items-start gap-2">
-                        <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-900 shrink-0"></span>
-                        <span><strong class="font-extrabold text-slate-950">Hoặc đi khám thông tuyến không cần giấy:</strong> ${escapeHTML(goiY.dongThongTuyen)}</span>
+                        <span class="material-symbols-outlined text-[17px] text-[#006A61] mt-0.5 shrink-0" aria-hidden="true">arrow_right_alt</span>
+                        <span><strong class="font-semibold text-[#191C21]">Hoặc đi khám thông tuyến không cần giấy:</strong> ${escapeHTML(goiY.dongThongTuyen)}</span>
                     </li>
                 ` : ''}
             </ul>
@@ -2140,11 +2497,11 @@ function renderGoiYPhuongAnTraiTuyenHTML(goiY) {
 function renderDanhSachDauTronNguCanhHTML(lines = []) {
     if (!Array.isArray(lines) || lines.length === 0) return '';
     return `
-        <ul class="space-y-1.5 pt-1.5 mt-1.5 border-t border-black/10 text-xs text-slate-900 leading-relaxed">
-            ${lines.map(it => `
+        <ul class="flex flex-col gap-2 pt-2.5 mt-2 border-t border-[#ECEEF5] text-[12.5px] text-[#414751] leading-relaxed">
+            ${lines.map((it, i) => `
                 <li class="flex items-start gap-2">
-                    <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-slate-950 shrink-0"></span>
-                    <span class="flex-1"><strong class="font-extrabold text-slate-950">${escapeHTML(it.tuKhoaBoiDen || '')}:</strong> ${escapeHTML(it.noiDung || '')}</span>
+                    <span class="material-symbols-outlined text-[18px] ${i % 2 === 0 ? 'text-[#004E8B]' : 'text-[#006A61]'} mt-0.5 shrink-0" aria-hidden="true">arrow_right_alt</span>
+                    <span class="flex-1 break-words [overflow-wrap:anywhere]"><strong class="font-semibold text-[#191C21]">${escapeHTML(it.tuKhoaBoiDen || '')}:</strong> ${escapeHTML(it.noiDung || '')}</span>
                 </li>
             `).join('')}
         </ul>
@@ -2158,37 +2515,119 @@ function renderBadgeBuoc2ChuyenVienHTML(cl = {}, isDieu23 = false) {
         : (cl.noiChuyenTuyen || muc1HoSo?.noi_dang_ky_kcb || 'Nơi ĐK KCB ban đầu trên thẻ');
     const capNoiDK = (!laNguCanhKhacHoSo && cl.capNoiDkBanDau) ? ` (${cl.capNoiDkBanDau})` : '';
     const st = cl.trangThaiChuyenVien || (isDieu23 ? 'KHONG_AP_DUNG' : (cl.canGiayChuyenVien ? 'CAN_GIAY' : 'KHONG_CAN'));
+    const secId = `muc1-sec-ref-${++muc1SectionUidCounter}`;
 
-    let badgeCls = 'bg-emerald-600 text-white border-emerald-700';
-    let badgeText = `✅ ${cl.nhanGiayChuyenVien || 'KHÔNG CẦN GIẤY CHUYỂN VIỆN'}`;
-    if (st === 'KHONG_AP_DUNG' || isDieu23) {
-        badgeCls = 'bg-rose-600 text-white border-rose-700';
-        badgeText = `❌ ${cl.nhanGiayChuyenVien || 'KHÔNG ÁP DỤNG GIẤY CHUYỂN VIỆN (ĐIỀU 23)'}`;
-    } else if (st === 'CAN_GIAY' || cl.canGiayChuyenVien) {
-        badgeCls = 'bg-rose-600 text-white border-rose-700';
-        badgeText = `❌ ${cl.nhanGiayChuyenVien || `CẦN GIẤY CHUYỂN TUYẾN TỪ ${noiDK}`}`;
-    } else if (st === 'CHUA_HIEU_LUC') {
-        badgeCls = 'bg-amber-500 text-slate-950 border-amber-600';
-        badgeText = `⏳ ${cl.nhanGiayChuyenVien || 'CHỜ HIỆU LỰC 30 NGÀY (ĐIỀU 16)'}`;
+    const isRed = st === 'KHONG_AP_DUNG' || isDieu23 || st === 'CAN_GIAY' || cl.canGiayChuyenVien;
+    const isWarn = !isRed && st === 'CHUA_HIEU_LUC';
+
+    let headerTint = 'bg-[#86F2E4]/30 hover:bg-[#86F2E4]/45';
+    let iconBoxCls = 'bg-[#006A61] text-white';
+    let headerIcon = 'assignment_turned_in';
+    let calloutCls = 'bg-[#86F2E4]/50 border-[#006A61]/30 text-[#006F66]';
+    let circleCls = 'bg-[#006A61] text-white';
+    let circleIcon = 'check';
+    let arrowCls = 'text-[#006A61]';
+    let badgeText = cl.nhanGiayChuyenVien || 'Không cần giấy chuyển viện';
+
+    if (isRed) {
+        headerTint = 'bg-[#FFDAD6]/35 hover:bg-[#FFDAD6]/50';
+        iconBoxCls = 'bg-[#BA1A1A] text-white';
+        headerIcon = 'assignment_late';
+        calloutCls = 'bg-[#FFDAD6]/70 border-[#BA1A1A]/30 text-[#93000A]';
+        circleCls = 'bg-[#BA1A1A] text-white';
+        circleIcon = 'close';
+        arrowCls = 'text-[#BA1A1A]';
+        badgeText = (st === 'KHONG_AP_DUNG' || isDieu23)
+            ? (cl.nhanGiayChuyenVien || 'Không áp dụng giấy chuyển viện (Điều 23)')
+            : (cl.nhanGiayChuyenVien || `Cần giấy chuyển tuyến từ ${noiDK}`);
+    } else if (isWarn) {
+        headerTint = 'bg-[#FEF3C7]/60 hover:bg-[#FEF3C7]/80';
+        iconBoxCls = 'bg-[#D97706] text-white';
+        headerIcon = 'schedule';
+        calloutCls = 'bg-[#FEF3C7] border-[#F59E0B]/40 text-[#92400E]';
+        circleCls = 'bg-[#D97706] text-white';
+        circleIcon = 'schedule';
+        arrowCls = 'text-[#B45309]';
+        badgeText = cl.nhanGiayChuyenVien || 'Chờ hiệu lực 30 ngày (Điều 16)';
     }
 
     return `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="space-y-0.5">
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-slate-700">2. Giấy chuyển viện</div>
-                    <div class="text-[11px] text-slate-600">
-                        ${laNguCanhKhacHoSo
-                            ? `Nơi ĐK theo ngữ cảnh hỏi: <strong class="font-bold text-slate-950">${escapeHTML(noiDK)}</strong>`
-                            : `Nơi ĐK BHYT cá nhân: <strong class="font-bold text-slate-950">${escapeHTML(noiDK)}</strong>${escapeHTML(capNoiDK)}`}
-                    </div>
+        <section aria-label="Giấy chuyển viện"
+            class="rounded-2xl bg-white border border-[#C1C7D3] shadow-sm overflow-hidden">
+            <button type="button" data-muc1-sec-toggle="1" aria-expanded="false" onclick="toggleMuc1Section('${secId}', this)"
+                class="muc1-sec-header w-full px-4 py-3 ${headerTint} flex items-center justify-between gap-3 text-left transition-colors">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span class="w-8 h-8 rounded-lg ${iconBoxCls} flex items-center justify-center shrink-0 shadow-sm">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">${headerIcon}</span>
+                    </span>
+                    <h4 class="font-headline-stitch font-semibold text-[14.5px] text-[#191C21] tracking-tight">
+                        GIẤY CHUYỂN VIỆN
+                    </h4>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold border ${calloutCls}">
+                        ${escapeHTML(badgeText)}
+                    </span>
                 </div>
-                <span class="px-3 py-1 rounded-full text-xs font-extrabold border ${badgeCls}">
-                    ${escapeHTML(badgeText)}
+                <span class="w-7 h-7 rounded-full bg-white border border-[#C1C7D3] text-[#414751] flex items-center justify-center shrink-0">
+                    <span class="muc1-sec-chevron material-symbols-outlined text-[18px] transition-transform" style="transform:rotate(-90deg)" aria-hidden="true">expand_more</span>
                 </span>
+            </button>
+            <div id="${secId}" class="hidden p-4 flex flex-col gap-2.5">
+                <div class="text-[12px] text-[#414751]">
+                    ${laNguCanhKhacHoSo ? 'Nơi ĐK theo ngữ cảnh:' : 'Nơi ĐK BHYT cá nhân:'}
+                    <strong class="font-semibold text-[#191C21]">${escapeHTML(noiDK)}</strong>${escapeHTML(capNoiDK)}
+                </div>
+                <div class="rounded-xl border px-3.5 py-2.5 flex items-center gap-2.5 ${calloutCls}">
+                    <span class="w-6 h-6 rounded-full ${circleCls} flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">${circleIcon}</span>
+                    </span>
+                    <span class="font-semibold text-[13.5px] leading-snug">${escapeHTML(badgeText)}</span>
+                </div>
+                ${cl.lyDoGiayChuyenVien ? `
+                    <div class="flex items-start gap-2 text-[12.5px] text-[#414751] leading-relaxed">
+                        <span class="material-symbols-outlined text-[18px] ${arrowCls} mt-0.5 shrink-0" aria-hidden="true">arrow_right_alt</span>
+                        <p class="break-words [overflow-wrap:anywhere]">${escapeHTML(cl.lyDoGiayChuyenVien)}</p>
+                    </div>
+                ` : ''}
             </div>
-            ${cl.lyDoGiayChuyenVien ? `<p class="text-[11px] text-slate-700 leading-relaxed pt-1 border-t border-slate-200/80">${escapeHTML(cl.lyDoGiayChuyenVien)}</p>` : ''}
-        </div>
+        </section>
+    `;
+}
+
+function renderGiayToCanMangStitchHTML(giayToList = []) {
+    if (!Array.isArray(giayToList) || giayToList.length === 0) return '';
+    const secId = `muc1-sec-docs-${++muc1SectionUidCounter}`;
+    return `
+        <section aria-label="Giấy tờ cần mang theo"
+            class="rounded-2xl bg-white border border-[#C1C7D3] shadow-sm overflow-hidden">
+            <button type="button" data-muc1-sec-toggle="1" aria-expanded="false" onclick="toggleMuc1Section('${secId}', this)"
+                class="muc1-sec-header w-full px-4 py-3 bg-[#86F2E4]/35 hover:bg-[#86F2E4]/50 flex items-center justify-between gap-3 text-left transition-colors">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-[#006A61] text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_shared</span>
+                    </span>
+                    <h4 class="font-headline-stitch font-semibold text-[14.5px] text-[#191C21] tracking-tight">
+                        GIẤY TỜ CẦN MANG THEO
+                    </h4>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-[#006A61] border border-[#006A61]/25">
+                        ${giayToList.length} mục
+                    </span>
+                </div>
+                <span class="w-7 h-7 rounded-full bg-white border border-[#C1C7D3] text-[#006A61] flex items-center justify-center shrink-0">
+                    <span class="muc1-sec-chevron material-symbols-outlined text-[18px] transition-transform" style="transform:rotate(-90deg)" aria-hidden="true">expand_more</span>
+                </span>
+            </button>
+            <div id="${secId}" class="hidden p-4">
+                <ul class="flex flex-col gap-2 text-[12.5px] text-[#191C21]">
+                    ${giayToList.map((g, i) => `
+                        <li class="flex items-start gap-2 leading-relaxed">
+                            <span class="material-symbols-outlined text-[18px] text-[#006A61] mt-0.5 shrink-0" aria-hidden="true">arrow_right_alt</span>
+                            <span class="material-symbols-outlined text-[17px] text-[#004E8B] mt-0.5 shrink-0" aria-hidden="true">${i === 0 ? 'badge' : 'description'}</span>
+                            <span class="break-words [overflow-wrap:anywhere]">${escapeHTML(g)}</span>
+                        </li>
+                    `).join('')}
+                </ul>
+            </div>
+        </section>
     `;
 }
 
@@ -2200,6 +2639,7 @@ function renderTheKetQua3DongChotHTML(item, diseaseIdx = 0) {
     const cap2025 = item.capChuyenMon2025 || layNhanCapChuyenMon2025Client(bv);
     const cl = item.checklistGiayTo || {};
     const isDieu23 = !datDK && item.benh?.duoc_chi_tra === false;
+    const secPolicyId = `muc1-sec-pol-${++muc1SectionUidCounter}`;
 
     const luat1 = item.previewChinhSach?.dieuLuatTrongTam || {
         dieuKhoan: item.luatDanChung?.dieu_khoan || 'Điều 22 Luật BHYT',
@@ -2225,7 +2665,6 @@ function renderTheKetQua3DongChotHTML(item, diseaseIdx = 0) {
         });
     }
     const loaiCoSoText = item.nhanHangCoSo || (item.laTuNhan ? 'BV Tư nhân' : 'Nhà nước • Công lập');
-    // Chỉ hiển thị dòng khung giá Công lập / Tư nhân khi người dùng thực sự hỏi về BV tư nhân / nhà nước
     if (ctx.hoiVeCongLapTuNhan && (!khongDungHoSoCaNhan || Boolean(item.laBenhVienDangHoi) || muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE')) {
         contextBullets.push({
             tuKhoaBoiDen: `Khung giá áp dụng — ${bv.ten_benh_vien || 'Bệnh viện'} (${loaiCoSoText})`,
@@ -2235,70 +2674,84 @@ function renderTheKetQua3DongChotHTML(item, diseaseIdx = 0) {
         });
     }
 
-    return `
-        <div class="relative bg-white border-2 ${datDK ? 'border-sky-300' : 'border-rose-300'} rounded-2xl p-4 space-y-3 shadow-xs">
-            <button type="button" onclick="tatKetQuaTraCuuMuc1()"
-                title="Đóng kết quả tra cứu"
-                aria-label="Đóng kết quả tra cứu"
-                class="absolute top-3 right-3 w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 border border-slate-200 hover:border-rose-300 flex items-center justify-center text-sm font-bold leading-none transition-colors">
-                ✕
-            </button>
-            <div class="flex flex-wrap justify-between items-start gap-2 pr-9 border-b border-slate-100 pb-2.5">
-                <div class="space-y-0.5 min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-[11px] font-bold uppercase tracking-wide text-sky-800">Kết quả tính toán &amp; quyền lợi BHYT</span>
-                        ${renderTagDoChinhXacAIHTML(muc1LastDanhGiaAI)}
-                        ${khongDungHoSoCaNhan ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">👥 ${escapeHTML(item.nhanDoiTuongTraCuu || 'Tra cứu theo ngữ cảnh — không áp hồ sơ tài khoản')}</span>` : ''}
-                    </div>
-                    ${(!khongDungHoSoCaNhan || Boolean(item.laBenhVienDangHoi) || muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE') ? `
-                        <div class="text-xs text-slate-700">
-                            Cơ sở đối chiếu: <strong class="text-slate-950">${escapeHTML(bv.ten_benh_vien || '')}</strong>
-                            ${ctx.hoiVeChuyenVien ? `<span> • <strong class="${item.nhanTuyen === 'Đúng tuyến' ? 'text-emerald-800' : 'text-amber-800'}">${escapeHTML(item.nhanTuyen || '')}</strong></span>` : ''}
-                        </div>
-                    ` : `
-                        <div class="text-xs text-indigo-900 font-medium">
-                            Đối chiếu theo ngữ cảnh người được hỏi.
-                        </div>
-                    `}
-                </div>
-                <span class="px-3 py-1 rounded-full text-xs font-extrabold shrink-0 ${datDK ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-rose-100 text-rose-900 border border-rose-300'}">
-                    ${datDK ? `✓ BHYT TRẢ ${item.tyLeBHYT}%` : '✕ KHÔNG CHI TRẢ (0%)'}
-                </span>
-            </div>
+    const facilityLine = (!khongDungHoSoCaNhan || Boolean(item.laBenhVienDangHoi) || muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE')
+        ? `Cơ sở đối chiếu: <strong class="font-semibold text-[#191C21]">${escapeHTML(bv.ten_benh_vien || '')}</strong>${ctx.hoiVeChuyenVien ? ` • <strong class="${item.nhanTuyen === 'Đúng tuyến' ? 'text-[#006A61]' : 'text-[#7C3900]'}">${escapeHTML(item.nhanTuyen || '')}</strong>` : ''}`
+        : `Đối chiếu theo ngữ cảnh người được hỏi.`;
 
-            <!-- CÁC MỤC CHỈ HIỂN THỊ KHI ĐÚNG NGỮ CẢNH NGƯỜI DÙNG HỎI -->
-            <div class="space-y-2.5">
-                <div class="p-3 rounded-xl ${datDK ? 'bg-emerald-50/80 border border-emerald-300' : 'bg-rose-50/80 border border-rose-300'} space-y-1">
-                    <div class="text-[11px] font-bold uppercase tracking-wide ${datDK ? 'text-emerald-900' : 'text-rose-900'}">Mức BHYT chi trả &amp; ước tính chi phí</div>
-                    <div class="flex flex-wrap items-baseline justify-between gap-2">
-                        <div class="text-base font-extrabold ${datDK ? 'text-emerald-950' : 'text-rose-900'}">
-                            ${datDK ? `Quỹ BHYT trả ${item.tyLeBHYT}% (~${formatVND(item.tienBHYTTra)})` : 'Quỹ BHYT trả 0% (0 đ)'}
+    return `
+        <section aria-label="Kết quả chính sách và quyền lợi BHYT"
+            class="w-full bg-white border border-[#C1C7D3] rounded-[20px] shadow-md overflow-hidden">
+            <!-- Top Header chuẩn Stitch -->
+            <header class="px-5 py-4 bg-[#F2F3FA] border-b border-[#C1C7D3] flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1 flex flex-col gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#004E8B] text-white font-semibold text-[11.5px]">
+                                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">policy</span>
+                                <span>KẾT QUẢ TÍNH TOÁN &amp; QUYỀN LỢI BHYT</span>
+                            </span>
+                            ${khongDungHoSoCaNhan ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#DDE3EF] text-[#004E8B]">${escapeHTML(item.nhanDoiTuongTraCuu || 'Theo ngữ cảnh')}</span>` : ''}
                         </div>
-                        <div class="text-sm font-bold text-slate-950">
-                            Dự kiến tự trả: <span class="text-rose-800">${formatVND(item.tienDanTuTra)}</span>
-                            <span class="text-xs font-normal text-slate-600"> / tổng ~${formatVND(item.chiPhiDuKien)}</span>
-                        </div>
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-semibold text-[12px] shrink-0 ${datDK ? 'bg-[#86F2E4] text-[#006F66]' : 'bg-[#FFDAD6] text-[#93000A]'}">
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">${datDK ? 'verified' : 'cancel'}</span>
+                            <span>${datDK ? `BHYT TRẢ ${item.tyLeBHYT}%` : 'KHÔNG CHI TRẢ (0%)'}</span>
+                        </span>
                     </div>
-                    ${renderDanhSachDauTronNguCanhHTML(contextBullets)}
-                    ${item.canhBaoRieng ? `<div class="text-[11px] text-red-700 font-semibold pt-1">* Lưu ý: ${escapeHTML(item.canhBaoRieng)}</div>` : ''}
-                    ${item.canhBaoPhauThuat ? `<div class="text-[11px] text-red-700 font-semibold pt-1">* Lưu ý: ${escapeHTML(item.canhBaoPhauThuat)}</div>` : ''}
+                    <h3 class="font-headline-stitch font-semibold text-[17px] sm:text-[18px] text-[#191C21] leading-snug break-words [overflow-wrap:anywhere]">
+                        ${escapeHTML(tenBenh)}
+                    </h3>
+                    <p class="text-[12.5px] text-[#414751]">${facilityLine}</p>
                 </div>
+                <button type="button" onclick="tatKetQuaTraCuuMuc1()"
+                    title="Đóng kết quả tra cứu"
+                    aria-label="Đóng kết quả tra cứu"
+                    class="w-9 h-9 rounded-full bg-white hover:bg-[#E6E8EF] border border-[#C1C7D3] text-[#414751] flex items-center justify-center shrink-0 transition-colors">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+                </button>
+            </header>
+
+            <!-- Body Sections (chỉ hiện các mục khớp đúng ngữ cảnh logic bài toán) -->
+            <div class="p-4 sm:p-5 flex flex-col gap-3.5 bg-[#F8F9FF]">
+                <!-- 1. Mức chi trả & Ước tính chi phí -->
+                <section aria-label="Mức BHYT chi trả và ước tính chi phí"
+                    class="rounded-2xl bg-white border border-[#C1C7D3] shadow-sm overflow-hidden">
+                    <button type="button" data-muc1-sec-toggle="1" aria-expanded="true" onclick="toggleMuc1Section('${secPolicyId}', this)"
+                        class="muc1-sec-header w-full px-4 py-3 ${datDK ? 'bg-[#DDE3EF]/45 hover:bg-[#DDE3EF]/65' : 'bg-[#FFDAD6]/30 hover:bg-[#FFDAD6]/45'} border-b border-[#C1C7D3] flex items-center justify-between gap-3 text-left transition-colors">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-lg ${datDK ? 'bg-[#004E8B]' : 'bg-[#BA1A1A]'} text-white flex items-center justify-center shrink-0 shadow-sm">
+                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>
+                            </span>
+                            <h4 class="font-headline-stitch font-semibold text-[14.5px] ${datDK ? 'text-[#004E8B]' : 'text-[#93000A]'} tracking-tight">
+                                MỨC BHYT CHI TRẢ &amp; ƯỚC TÍNH CHI PHÍ
+                            </h4>
+                        </div>
+                        <span class="w-7 h-7 rounded-full bg-white border border-[#C1C7D3] text-[#004E8B] flex items-center justify-center shrink-0">
+                            <span class="muc1-sec-chevron material-symbols-outlined text-[18px] transition-transform" aria-hidden="true">expand_more</span>
+                        </span>
+                    </button>
+                    <div id="${secPolicyId}" class="p-4 flex flex-col gap-2">
+                        <div class="flex flex-wrap items-baseline justify-between gap-2">
+                            <div class="font-headline-stitch text-[17px] font-bold ${datDK ? 'text-[#006A61]' : 'text-[#BA1A1A]'}">
+                                ${datDK ? `Quỹ BHYT trả ${item.tyLeBHYT}% (~${formatVND(item.tienBHYTTra)})` : 'Quỹ BHYT trả 0% (0 đ)'}
+                            </div>
+                            <div class="text-[13.5px] font-semibold text-[#191C21]">
+                                Dự kiến tự trả: <span class="font-bold text-[#BA1A1A]">${formatVND(item.tienDanTuTra)}</span>
+                                <span class="text-[12px] font-normal text-[#414751]"> / tổng ~${formatVND(item.chiPhiDuKien)}</span>
+                            </div>
+                        </div>
+                        ${renderDanhSachDauTronNguCanhHTML(contextBullets)}
+                        ${item.canhBaoRieng ? `<div class="mt-1 rounded-xl bg-[#FFDAD6]/40 border border-[#BA1A1A]/25 px-3 py-2 text-[12px] text-[#93000A] font-semibold">* Lưu ý: ${escapeHTML(item.canhBaoRieng)}</div>` : ''}
+                        ${item.canhBaoPhauThuat ? `<div class="mt-1 rounded-xl bg-[#FFDAD6]/40 border border-[#BA1A1A]/25 px-3 py-2 text-[12px] text-[#93000A] font-semibold">* Lưu ý: ${escapeHTML(item.canhBaoPhauThuat)}</div>` : ''}
+                    </div>
+                </section>
 
                 ${ctx.hoiVeChuyenVien ? renderBadgeBuoc2ChuyenVienHTML(cl, isDieu23) : ''}
+                ${ctx.hoiVeGiayTo ? renderGiayToCanMangStitchHTML(giayToList) : ''}
 
-                ${ctx.hoiVeGiayTo ? `
-                    <div class="p-3 rounded-xl bg-sky-50/80 border border-sky-200 space-y-1">
-                        <div class="text-[11px] font-bold uppercase tracking-wide text-sky-950">Giấy tờ cần mang theo khi đi khám</div>
-                        <ul class="space-y-1 text-xs font-semibold text-slate-950">
-                            ${giayToList.map(g => `<li class="flex items-start gap-1.5"><span class="text-sky-700 shrink-0">🪪</span><span>${escapeHTML(g)}</span></li>`).join('')}
-                        </ul>
-                    </div>
-                ` : ''}
+                <!-- Căn cứ pháp lý áp dụng -->
+                ${renderDieuLuatTrongTamBoxHTML(luat1.dieuKhoan, luat1.noiDung, luat1.doanBoiVang, `moPopupPreviewChinhSach(${diseaseIdx}, 0)`, item.tuKhoaNguCanhRieng || item.cauHoiGoc || '')}
             </div>
-
-            <!-- ĐIỀU LUẬT TRỌNG TÂM + BÔI VÀNG + LƯU Ý ĐỎ -->
-            ${renderDieuLuatTrongTamBoxHTML(luat1.dieuKhoan, luat1.noiDung, luat1.doanBoiVang, `moPopupPreviewChinhSach(${diseaseIdx}, 0)`, item.tuKhoaNguCanhRieng || item.cauHoiGoc || '')}
-        </div>
+        </section>
     `;
 }
 
@@ -2313,10 +2766,8 @@ function toggleThuGonLuotKhamMuc1(idx) {
     if (isNowCollapsed) {
         muc1CollapsedLuotSet.add(idx);
         bodyEl.classList.add('hidden');
-        if (headerEl) {
-            headerEl.classList.remove('border-b', 'border-slate-100', 'pb-2.5');
-        }
-        if (iconEl) iconEl.classList.remove('rotate-180');
+        if (headerEl) headerEl.classList.remove('border-b', 'border-[#C1C7D3]');
+        if (iconEl) iconEl.style.transform = 'rotate(-90deg)';
         if (btnEl) {
             btnEl.title = `Mở rộng chi tiết Lượt ${idx + 1}`;
             btnEl.setAttribute('aria-expanded', 'false');
@@ -2324,10 +2775,8 @@ function toggleThuGonLuotKhamMuc1(idx) {
     } else {
         muc1CollapsedLuotSet.delete(idx);
         bodyEl.classList.remove('hidden');
-        if (headerEl) {
-            headerEl.classList.add('border-b', 'border-slate-100', 'pb-2.5');
-        }
-        if (iconEl) iconEl.classList.add('rotate-180');
+        if (headerEl) headerEl.classList.add('border-b', 'border-[#C1C7D3]');
+        if (iconEl) iconEl.style.transform = 'rotate(0deg)';
         if (btnEl) {
             btnEl.title = `Thu gọn chi tiết Lượt ${idx + 1}`;
             btnEl.setAttribute('aria-expanded', 'true');
@@ -2335,7 +2784,7 @@ function toggleThuGonLuotKhamMuc1(idx) {
     }
 }
 
-// Hiển thị nhiều lượt khám / nhiều loại bệnh (tách riêng từng khung theo đúng giao diện khung chuẩn + nốt tròn góc trái theo từng bệnh + 1 ô Tổng ước tính gọn)
+// Hiển thị nhiều lượt khám / nhiều loại bệnh theo khung Stitch (giữ nguyên nốt tròn góc trái, nút thu gọn lên/xuống từng lượt & ô Tổng ước tính gọn)
 function renderKhungNhieuLuotKhamHTML(ketQuaList = [], tongUocTinh = null) {
     if (!Array.isArray(ketQuaList) || ketQuaList.length <= 1) {
         return ketQuaList[0] ? renderTheKetQua3DongChotHTML(ketQuaList[0], 0) : '';
@@ -2353,6 +2802,7 @@ function renderKhungNhieuLuotKhamHTML(ketQuaList = [], tongUocTinh = null) {
         const isDieu23 = !datDK && item.benh?.duoc_chi_tra === false;
         const khongDungHoSoCaNhan = item.suDungHoSoCaNhan === false || Boolean(cl.laHoSoNguCanh);
         const ctx = phanTichNguCanhHienThiMuc1(item.cauHoiGoc || '', item);
+        const secPolicyId = `muc1-sec-multi-pol-${idx}-${++muc1SectionUidCounter}`;
 
         const luat1 = item.previewChinhSach?.dieuLuatTrongTam || {
             dieuKhoan: item.luatDanChung?.dieu_khoan || 'Điều 22 Luật BHYT',
@@ -2368,10 +2818,8 @@ function renderKhungNhieuLuotKhamHTML(ketQuaList = [], tongUocTinh = null) {
                     : `Không thuộc phạm vi BHYT chi trả (0%), dự kiến tự thanh toán ~${formatVND(item.chiPhiDuKien)}.`
             }];
 
-        const dotColorCls = datDK
-            ? 'bg-emerald-500 ring-emerald-100'
-            : 'bg-rose-500 ring-rose-100';
-        const luotLabelCls = datDK ? 'text-emerald-800' : 'text-rose-700';
+        const dotColorCls = datDK ? 'bg-[#006A61] ring-[#86F2E4]' : 'bg-[#BA1A1A] ring-[#FFDAD6]';
+        const luotLabelCls = datDK ? 'text-[#006A61]' : 'text-[#BA1A1A]';
         const isCollapsed = muc1CollapsedLuotSet.has(idx);
 
         const chevronBtnHtml = `
@@ -2379,126 +2827,134 @@ function renderKhungNhieuLuotKhamHTML(ketQuaList = [], tongUocTinh = null) {
                 title="${isCollapsed ? `Mở rộng chi tiết Lượt ${idx + 1}` : `Thu gọn chi tiết Lượt ${idx + 1}`}"
                 aria-label="${isCollapsed ? `Mở rộng Lượt ${idx + 1}` : `Thu gọn Lượt ${idx + 1}`}"
                 aria-expanded="${isCollapsed ? 'false' : 'true'}"
-                class="w-7 h-7 rounded-full bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-800 border border-slate-200 hover:border-sky-300 flex items-center justify-center transition-colors">
-                <svg id="muc1-luot-chevron-${idx}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
-                    class="w-4 h-4 transition-transform duration-200 ${isCollapsed ? '' : 'rotate-180'}">
-                    <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                </svg>
+                class="w-8 h-8 rounded-full bg-white hover:bg-[#E6E8EF] border border-[#C1C7D3] text-[#414751] flex items-center justify-center transition-colors">
+                <span id="muc1-luot-chevron-${idx}" class="material-symbols-outlined text-[18px] transition-transform"
+                    style="transform:${isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)'}" aria-hidden="true">expand_more</span>
             </button>
         `;
 
         const topRightControlsHtml = idx === 0
             ? `
-                <div class="absolute top-3 right-3 flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 shrink-0">
                     ${chevronBtnHtml}
                     <button type="button" onclick="tatKetQuaTraCuuMuc1()"
                         title="Đóng kết quả tra cứu"
                         aria-label="Đóng kết quả tra cứu"
-                        class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 border border-slate-200 hover:border-rose-300 flex items-center justify-center text-sm font-bold leading-none transition-colors">
-                        ✕
+                        class="w-8 h-8 rounded-full bg-white hover:bg-[#FFDAD6]/50 border border-[#C1C7D3] text-[#414751] hover:text-[#BA1A1A] flex items-center justify-center transition-colors">
+                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
                     </button>
                 </div>
             `
-            : `
-                <div class="absolute top-3 right-3 flex items-center">
-                    ${chevronBtnHtml}
-                </div>
-            `;
+            : `<div class="flex items-center shrink-0">${chevronBtnHtml}</div>`;
 
         return `
-            <div class="relative bg-white border-2 ${datDK ? 'border-sky-300' : 'border-rose-300'} rounded-2xl p-4 space-y-3 shadow-xs">
-                ${topRightControlsHtml}
-                <div id="muc1-luot-header-${idx}" class="flex flex-wrap justify-between items-start gap-2 ${idx === 0 ? 'pr-20' : 'pr-10'} ${isCollapsed ? '' : 'border-b border-slate-100 pb-2.5'}">
-                    <div class="flex items-start gap-2.5 min-w-0">
-                        <span title="${escapeHTML(tenBenh)}" class="mt-1 w-3 h-3 rounded-full shrink-0 ring-4 ${dotColorCls}"></span>
-                        <div class="space-y-0.5 min-w-0">
+            <section class="w-full bg-white border border-[#C1C7D3] rounded-[20px] shadow-md overflow-hidden">
+                <header id="muc1-luot-header-${idx}"
+                    class="px-5 py-3.5 bg-[#F2F3FA] ${isCollapsed ? '' : 'border-b border-[#C1C7D3]'} flex flex-wrap items-start justify-between gap-3">
+                    <div onclick="toggleThuGonLuotKhamMuc1(${idx})" class="flex items-start gap-3 min-w-0 flex-1 cursor-pointer select-none">
+                        <span title="${escapeHTML(tenBenh)}" class="mt-1.5 w-3 h-3 rounded-full shrink-0 ring-4 ${dotColorCls}"></span>
+                        <div class="min-w-0 flex-1 space-y-1">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="text-[11px] font-extrabold uppercase tracking-wide ${luotLabelCls}">Lượt ${idx + 1} • ${escapeHTML(tenBenh)}</span>
+                                <span class="text-[12px] font-bold uppercase tracking-wide ${luotLabelCls}">Lượt ${idx + 1} • ${escapeHTML(tenBenh)}</span>
                                 ${item.nguon === 'GEMINI_AI'
-                                    ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">✨ GEMINI AI</span>'
+                                    ? '<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#DDE3EF] text-[#004E8B] text-[10.5px] font-semibold"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">auto_awesome</span><span>GEMINI AI</span></span>'
                                     : (ketQuaList.some(k => k.nguon === 'GEMINI_AI')
-                                        ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-300 text-[10px] font-bold">🗄️ CSDL</span>'
+                                        ? '<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#86F2E4]/70 text-[#006F66] text-[10.5px] font-semibold"><span class="material-symbols-outlined text-[12px]" aria-hidden="true">database</span><span>CSDL</span></span>'
                                         : '')}
                             </div>
                             ${(!khongDungHoSoCaNhan || Boolean(item.laBenhVienDangHoi) || muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE') ? `
-                                <div class="text-xs text-slate-700">
-                                    Cơ sở đối chiếu: <strong class="text-slate-950">${escapeHTML(bv.ten_benh_vien || '')}</strong>
-                                    ${ctx.hoiVeChuyenVien ? `<span> • <strong class="${item.nhanTuyen === 'Đúng tuyến' ? 'text-emerald-800' : 'text-amber-800'}">${escapeHTML(item.nhanTuyen || '')}</strong></span>` : ''}
+                                <div class="text-[12px] text-[#414751]">
+                                    Cơ sở đối chiếu: <strong class="font-semibold text-[#191C21]">${escapeHTML(bv.ten_benh_vien || '')}</strong>
+                                    ${ctx.hoiVeChuyenVien ? `<span> • <strong class="${item.nhanTuyen === 'Đúng tuyến' ? 'text-[#006A61]' : 'text-[#7C3900]'}">${escapeHTML(item.nhanTuyen || '')}</strong></span>` : ''}
                                 </div>
-                            ` : `
-                                <div class="text-xs text-indigo-900 font-medium">Đối chiếu theo ngữ cảnh người được hỏi.</div>
-                            `}
+                            ` : `<div class="text-[12px] text-[#004E8B] font-medium">Đối chiếu theo ngữ cảnh người được hỏi.</div>`}
                         </div>
                     </div>
-                    <span class="px-3 py-1 rounded-full text-xs font-extrabold shrink-0 ${datDK ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-rose-100 text-rose-900 border border-rose-300'}">
-                        ${datDK ? `✓ BHYT TRẢ ${item.tyLeBHYT}%` : '✕ KHÔNG CHI TRẢ (0%)'}
-                    </span>
-                </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11.5px] font-semibold ${datDK ? 'bg-[#86F2E4] text-[#006F66]' : 'bg-[#FFDAD6] text-[#93000A]'}">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">${datDK ? 'verified' : 'cancel'}</span>
+                            <span>${datDK ? `BHYT TRẢ ${item.tyLeBHYT}%` : 'KHÔNG CHI TRẢ (0%)'}</span>
+                        </span>
+                        ${topRightControlsHtml}
+                    </div>
+                </header>
 
-                <div id="muc1-luot-body-${idx}" class="space-y-3 ${isCollapsed ? 'hidden' : ''}">
-                    <!-- Ước tính đơn chính sách của riêng lượt khám này -->
-                    <div class="space-y-2.5">
-                        <div class="p-3 rounded-xl ${datDK ? 'bg-emerald-50/80 border border-emerald-300' : 'bg-rose-50/80 border border-rose-300'} space-y-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wide ${datDK ? 'text-emerald-900' : 'text-rose-900'}">Mức BHYT chi trả &amp; ước tính chi phí (Lượt ${idx + 1})</div>
+                <div id="muc1-luot-body-${idx}" class="p-4 sm:p-5 flex flex-col gap-3.5 bg-[#F8F9FF] ${isCollapsed ? 'hidden' : ''}">
+                    <section class="rounded-2xl bg-white border border-[#C1C7D3] shadow-sm overflow-hidden">
+                        <button type="button" data-muc1-sec-toggle="1" aria-expanded="true" onclick="toggleMuc1Section('${secPolicyId}', this)"
+                            class="muc1-sec-header w-full px-4 py-2.5 ${datDK ? 'bg-[#DDE3EF]/45' : 'bg-[#FFDAD6]/30'} border-b border-[#C1C7D3] flex items-center justify-between gap-2 text-left">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg ${datDK ? 'bg-[#004E8B]' : 'bg-[#BA1A1A]'} text-white flex items-center justify-center shrink-0">
+                                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">payments</span>
+                                </span>
+                                <span class="font-headline-stitch font-semibold text-[13.5px] ${datDK ? 'text-[#004E8B]' : 'text-[#93000A]'}">
+                                    MỨC BHYT CHI TRẢ &amp; ƯỚC TÍNH CHI PHÍ (LƯỢT ${idx + 1})
+                                </span>
+                            </div>
+                            <span class="muc1-sec-chevron material-symbols-outlined text-[18px] text-[#414751] transition-transform" aria-hidden="true">expand_more</span>
+                        </button>
+                        <div id="${secPolicyId}" class="p-4 flex flex-col gap-2">
                             <div class="flex flex-wrap items-baseline justify-between gap-2">
-                                <div class="text-base font-extrabold ${datDK ? 'text-emerald-950' : 'text-rose-900'}">
+                                <div class="font-headline-stitch text-[16px] font-bold ${datDK ? 'text-[#006A61]' : 'text-[#BA1A1A]'}">
                                     ${datDK ? `Quỹ BHYT trả ${item.tyLeBHYT}% (~${formatVND(item.tienBHYTTra)})` : 'Quỹ BHYT trả 0% (0 đ)'}
                                 </div>
-                                <div class="text-sm font-bold text-slate-950">
-                                    Dự kiến tự trả: <span class="text-rose-800">${formatVND(item.tienDanTuTra)}</span>
-                                    <span class="text-xs font-normal text-slate-600"> / tổng ~${formatVND(item.chiPhiDuKien)}</span>
+                                <div class="text-[13px] font-semibold text-[#191C21]">
+                                    Dự kiến tự trả: <span class="font-bold text-[#BA1A1A]">${formatVND(item.tienDanTuTra)}</span>
+                                    <span class="text-[12px] font-normal text-[#414751]"> / tổng ~${formatVND(item.chiPhiDuKien)}</span>
                                 </div>
                             </div>
                             ${renderDanhSachDauTronNguCanhHTML(contextBullets)}
-                            ${item.canhBaoRieng ? `<div class="text-[11px] text-red-700 font-semibold pt-1">* Lưu ý: ${escapeHTML(item.canhBaoRieng)}</div>` : ''}
-                            ${item.canhBaoPhauThuat ? `<div class="text-[11px] text-red-700 font-semibold pt-1">* Lưu ý: ${escapeHTML(item.canhBaoPhauThuat)}</div>` : ''}
+                            ${item.canhBaoRieng ? `<div class="mt-1 rounded-xl bg-[#FFDAD6]/40 border border-[#BA1A1A]/25 px-3 py-2 text-[12px] text-[#93000A] font-semibold">* Lưu ý: ${escapeHTML(item.canhBaoRieng)}</div>` : ''}
+                            ${item.canhBaoPhauThuat ? `<div class="mt-1 rounded-xl bg-[#FFDAD6]/40 border border-[#BA1A1A]/25 px-3 py-2 text-[12px] text-[#93000A] font-semibold">* Lưu ý: ${escapeHTML(item.canhBaoPhauThuat)}</div>` : ''}
                         </div>
-                        ${ctx.hoiVeChuyenVien ? renderBadgeBuoc2ChuyenVienHTML(cl, isDieu23) : ''}
-                    </div>
+                    </section>
 
-                    <!-- Chính sách & căn cứ pháp lý của riêng lượt khám này -->
+                    ${ctx.hoiVeChuyenVien ? renderBadgeBuoc2ChuyenVienHTML(cl, isDieu23) : ''}
+                    ${ctx.hoiVeGiayTo ? renderGiayToCanMangStitchHTML((cl.giayToCanMang && cl.giayToCanMang.length > 0) ? cl.giayToCanMang : ['CCCD gắn chip hoặc ứng dụng VNeID mức độ 2 (thay thế hoàn toàn thẻ BHYT giấy)']) : ''}
                     ${renderDieuLuatTrongTamBoxHTML(luat1.dieuKhoan, luat1.noiDung, luat1.doanBoiVang, `moPopupPreviewChinhSach(${idx}, 0)`, item.tuKhoaNguCanhRieng || tenBenh)}
                 </div>
-            </div>
+            </section>
         `;
     }).join('');
 
-    // Ô Tổng ước tính gọn cho tất cả các lượt khám
     const miniBreakdownHtml = ketQuaList.map((k, idx) => {
         const dat = k.trangThai === 'ĐẠT ĐIỀU KIỆN';
         return `
-            <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-700">
-                <span class="w-2 h-2 rounded-full ${dat ? 'bg-emerald-500' : 'bg-rose-500'} shrink-0"></span>
-                <strong class="text-slate-900">Lượt ${idx + 1}:</strong> tự trả ${formatVND(k.tienDanTuTra)}
+            <span class="inline-flex items-center gap-1.5 text-[12px] text-[#414751]">
+                <span class="w-2 h-2 rounded-full ${dat ? 'bg-[#006A61]' : 'bg-[#BA1A1A]'} shrink-0"></span>
+                <strong class="text-[#191C21]">Lượt ${idx + 1}:</strong> tự trả ${formatVND(k.tienDanTuTra)}
             </span>
         `;
-    }).join('<span class="text-slate-300">•</span>');
+    }).join('<span class="text-[#C1C7D3]">•</span>');
 
     const totalBoxHtml = `
-        <div class="bg-sky-50/90 border-2 border-sky-300 rounded-2xl px-4 py-3 space-y-2 shadow-2xs">
+        <section class="bg-[#F2F3FA] border border-[#004E8B]/35 rounded-[20px] px-5 py-4 space-y-2.5 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wide text-sky-950">🧮 Tổng ước tính (${ketQuaList.length} lượt khám)</span>
+                <span class="inline-flex items-center gap-1.5 text-[13px] font-bold uppercase tracking-wide text-[#004E8B]">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calculate</span>
+                    <span>Tổng ước tính (${ketQuaList.length} lượt khám)</span>
+                </span>
                 <div class="flex flex-wrap items-center gap-2">${miniBreakdownHtml}</div>
             </div>
-            <div class="grid grid-cols-3 gap-2 pt-1.5 border-t border-sky-200/80 text-center sm:text-left">
+            <div class="grid grid-cols-3 gap-3 pt-2 border-t border-[#C1C7D3]/80 text-center sm:text-left">
                 <div>
-                    <div class="text-[10px] font-bold uppercase text-slate-500">Tổng chi phí</div>
-                    <div class="text-sm font-extrabold text-slate-950">${formatVND(totalChiPhi)}</div>
+                    <div class="text-[11px] font-semibold uppercase text-[#414751]">Tổng chi phí</div>
+                    <div class="font-headline-stitch text-[15px] font-bold text-[#191C21]">${formatVND(totalChiPhi)}</div>
                 </div>
                 <div>
-                    <div class="text-[10px] font-bold uppercase text-emerald-700">Tổng BHYT trả</div>
-                    <div class="text-sm font-extrabold text-emerald-800">${formatVND(totalBHYT)}</div>
+                    <div class="text-[11px] font-semibold uppercase text-[#006A61]">Tổng BHYT trả</div>
+                    <div class="font-headline-stitch text-[15px] font-bold text-[#006A61]">${formatVND(totalBHYT)}</div>
                 </div>
                 <div>
-                    <div class="text-[10px] font-bold uppercase text-rose-700">Tổng dự kiến tự trả</div>
-                    <div class="text-sm font-extrabold text-rose-800">${formatVND(totalTuTra)}</div>
+                    <div class="text-[11px] font-semibold uppercase text-[#BA1A1A]">Tổng dự kiến tự trả</div>
+                    <div class="font-headline-stitch text-[15px] font-bold text-[#BA1A1A]">${formatVND(totalTuTra)}</div>
                 </div>
             </div>
-        </div>
+        </section>
     `;
 
     return `
-        <div class="space-y-3.5">
+        <div class="space-y-4">
             ${cardsHtml}
             ${totalBoxHtml}
         </div>
@@ -2545,72 +3001,90 @@ function renderTheGiaiDapNhanhHTML(gd) {
             return { tuKhoaBoiDen: 'Quy định áp dụng', noiDung: line };
         }) : []);
 
-    const step1BgCls = gd.loaiBadge === 'warning'
-        ? 'bg-amber-50/90 border border-amber-300'
-        : 'bg-emerald-50/80 border border-emerald-300';
-    const step1TitleCls = gd.loaiBadge === 'warning' ? 'text-amber-950' : 'text-emerald-900';
     const ctxQA = phanTichNguCanhHienThiMuc1(gd.cauHoiGoc || '', { ...gd, checklistGiayTo: cl });
+    const secPolicyId = `muc1-sec-qa-pol-${++muc1SectionUidCounter}`;
+    const isWarn = gd.loaiBadge === 'warning';
+    const badgeCls = gd.loaiBadge === 'success'
+        ? 'bg-[#86F2E4] text-[#006F66]'
+        : (isWarn ? 'bg-[#FEF3C7] text-[#92400E]' : 'bg-[#DDE3EF] text-[#004E8B]');
+    const badgeIcon = gd.loaiBadge === 'success' ? 'verified' : (isWarn ? 'info' : 'verified');
 
     return `
-        <div class="space-y-3">
-            <div class="relative bg-white border-2 border-sky-300 rounded-2xl p-4 space-y-3 shadow-xs">
+        <section aria-label="Kết quả chính sách và quyền lợi BHYT"
+            class="w-full bg-white border border-[#C1C7D3] rounded-[20px] shadow-md overflow-hidden">
+            <!-- Top Header chuẩn Stitch UI_ketquatracuu.html -->
+            <header class="px-5 py-4 bg-[#F2F3FA] border-b border-[#C1C7D3] flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1 flex flex-col gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#004E8B] text-white font-semibold text-[11.5px]">
+                                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">menu_book</span>
+                                <span>${isThuTucCard ? 'THẺ GIẢI ĐÁP QUY ĐỊNH BHYT' : 'GIẢI ĐÁP NHANH THEO LUẬT BHYT'}</span>
+                            </span>
+                            ${(gd.suDungHoSoCaNhan === false || cl.laHoSoNguCanh) ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#DDE3EF] text-[#004E8B]">${escapeHTML(gd.nhanDoiTuongTraCuu || 'Theo ngữ cảnh')}</span>` : ''}
+                        </div>
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-semibold text-[12px] tabular-nums shrink-0 ${badgeCls}">
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">${badgeIcon}</span>
+                            <span>${escapeHTML(gd.badgeKetLuan)}</span>
+                        </span>
+                    </div>
+                    <h3 class="font-headline-stitch font-semibold text-[18px] sm:text-[19px] text-[#191C21] leading-snug break-words [overflow-wrap:anywhere]">
+                        ${escapeHTML(gd.tieuDe)}
+                    </h3>
+                </div>
                 <button type="button" onclick="tatKetQuaTraCuuMuc1()"
                     title="Đóng kết quả tra cứu"
                     aria-label="Đóng kết quả tra cứu"
-                    class="absolute top-3 right-3 w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 border border-slate-200 hover:border-rose-300 flex items-center justify-center text-sm font-bold leading-none transition-colors">
-                    ✕
+                    class="w-9 h-9 rounded-full bg-white hover:bg-[#E6E8EF] border border-[#C1C7D3] text-[#414751] flex items-center justify-center shrink-0 transition-colors">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
                 </button>
-                <div class="flex flex-wrap justify-between items-start gap-2 pr-9 border-b border-slate-100 pb-2.5">
-                    <div class="space-y-1">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-700 text-white uppercase tracking-wide">
-                                📘 ${isThuTucCard ? 'Thẻ Giải Đáp Quy Định BHYT' : 'Giải đáp nhanh theo Luật BHYT'}
-                            </span>
-                            ${renderTagDoChinhXacAIHTML(muc1LastDanhGiaAI)}
-                            ${(gd.suDungHoSoCaNhan === false || cl.laHoSoNguCanh) ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">👥 ${escapeHTML(gd.nhanDoiTuongTraCuu || 'Theo ngữ cảnh — không áp hồ sơ tài khoản')}</span>` : ''}
-                        </div>
-                        <h3 class="font-bold text-base text-slate-950 leading-snug">${escapeHTML(gd.tieuDe)}</h3>
-                    </div>
-                    <span class="px-3 py-1 rounded-full text-xs font-extrabold border shrink-0 ${gd.loaiBadge === 'success' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : (gd.loaiBadge === 'warning' ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-sky-100 text-sky-900 border-sky-300')}">
-                        ${escapeHTML(gd.badgeKetLuan)}
-                    </span>
-                </div>
+            </header>
 
-                <!-- CHỈ HIỂN THỊ CÁC MỤC PHÙ HỢP NGỮ CẢNH NGƯỜI DÙNG HỎI -->
-                <div class="space-y-2.5">
-                    <div class="p-3.5 rounded-xl ${step1BgCls} space-y-1">
-                        <div class="text-[11px] font-bold uppercase tracking-wide ${step1TitleCls}">Chính sách &amp; Quyền lợi BHYT theo ngữ cảnh bạn hỏi</div>
-                        <div class="text-sm font-extrabold text-slate-950 leading-snug">
-                            ${escapeHTML(gd.ketLuanNgan)}
+            <!-- Body Sections (đồng bộ 100% logic ngữ cảnh: chỉ hiện mục phù hợp câu hỏi) -->
+            <div class="p-4 sm:p-5 flex flex-col gap-3.5 bg-[#F8F9FF]">
+                <!-- 1. Chính sách & Quyền lợi BHYT -->
+                <section aria-label="Chính sách và quyền lợi BHYT"
+                    class="rounded-2xl bg-white border border-[#C1C7D3] shadow-sm overflow-hidden">
+                    <button type="button" data-muc1-sec-toggle="1" aria-expanded="true" onclick="toggleMuc1Section('${secPolicyId}', this)"
+                        class="muc1-sec-header w-full px-4 py-3 ${isWarn ? 'bg-[#FEF3C7]/55 hover:bg-[#FEF3C7]/75' : 'bg-[#DDE3EF]/45 hover:bg-[#DDE3EF]/65'} border-b border-[#C1C7D3] flex items-center justify-between gap-3 text-left transition-colors">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-lg ${isWarn ? 'bg-[#D97706]' : 'bg-[#004E8B]'} text-white flex items-center justify-center shrink-0 shadow-sm">
+                                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">policy</span>
+                            </span>
+                            <h4 class="font-headline-stitch font-semibold text-[14.5px] ${isWarn ? 'text-[#92400E]' : 'text-[#004E8B]'} tracking-tight">
+                                CHÍNH SÁCH &amp; QUYỀN LỢI BHYT
+                            </h4>
                         </div>
+                        <span class="w-7 h-7 rounded-full bg-white border border-[#C1C7D3] text-[#004E8B] flex items-center justify-center shrink-0">
+                            <span class="muc1-sec-chevron material-symbols-outlined text-[18px] transition-transform" aria-hidden="true">expand_more</span>
+                        </span>
+                    </button>
+                    <div id="${secPolicyId}" class="p-4 flex flex-col gap-2">
+                        <p class="text-[13.5px] font-semibold text-[#191C21] leading-relaxed break-words [overflow-wrap:anywhere]">
+                            ${escapeHTML(gd.ketLuanNgan)}
+                        </p>
                         ${renderDanhSachDauTronNguCanhHTML(contextBullets)}
                     </div>
+                </section>
 
-                    ${ctxQA.hoiVeChuyenVien ? renderBadgeBuoc2ChuyenVienHTML(cl, false) : ''}
+                ${ctxQA.hoiVeChuyenVien ? renderBadgeBuoc2ChuyenVienHTML(cl, false) : ''}
+                ${ctxQA.hoiVeGiayTo ? renderGiayToCanMangStitchHTML(giayToList) : ''}
 
-                    ${ctxQA.hoiVeGiayTo ? `
-                        <div class="p-3 rounded-xl bg-sky-50/80 border border-sky-200 space-y-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wide text-sky-950">Giấy tờ cần mang theo</div>
-                            <ul class="space-y-1 text-xs font-semibold text-slate-950">
-                                ${giayToList.map(g => `<li class="flex items-start gap-1.5"><span class="text-sky-700 shrink-0">🪪</span><span>${escapeHTML(g)}</span></li>`).join('')}
-                            </ul>
-                        </div>
-                    ` : ''}
-                </div>
-
-                <!-- CHỈ 1 ĐIỀU LUẬT TRỌNG TÂM + BÔI VÀNG -->
-                ${luatObj ? renderDieuLuatTrongTamBoxHTML(luatObj.dieu_khoan || gd.dieuLuatTrichDan, luatObj.noi_dung_quyen_loi, gd.doanBoiVang, 'xemLuatGiaiDapNhanh()') : ''}
+                <!-- Căn cứ pháp lý áp dụng -->
+                ${luatObj ? renderDieuLuatTrongTamBoxHTML(luatObj.dieu_khoan || gd.dieuLuatTrichDan, luatObj.noi_dung_quyen_loi, gd.doanBoiVang, 'xemLuatGiaiDapNhanh()', gd.cauHoiGoc || '') : ''}
 
                 ${gd.coTheGuiDonHoanTien ? `
-                    <div class="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-100">
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
                         <button type="button" onclick="moGuiDonHoanTienNhanh()"
-                            class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs">
-                            📝 Nộp đơn hoàn tiền &rarr;
+                            class="inline-flex items-center gap-1.5 bg-[#D97706] hover:bg-[#B45309] text-white font-semibold px-4 py-2 rounded-xl text-[12.5px] shadow-sm transition-colors">
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit_document</span>
+                            <span>Nộp đơn hoàn tiền</span>
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
                         </button>
                     </div>
                 ` : ''}
             </div>
-        </div>
+        </section>
     `;
 }
 
@@ -2622,7 +3096,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
     if (muc1BenhVienLoadingMsg) {
         panel.classList.remove('hidden');
         panel.innerHTML = `
-            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900 font-semibold animate-pulse">
+            <div class="px-4 py-3 rounded-2xl bg-[#DDE3EF]/50 border border-[#004E8B]/25 text-[13px] text-[#004E8B] font-semibold animate-pulse">
                 ${escapeHTML(muc1BenhVienLoadingMsg)}
             </div>
         `;
@@ -2636,60 +3110,27 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
         const khuVucDKQA = muc1HoSo?.khu_vuc_sinh_song || '';
         const subDKQA = khuVucDKQA ? `${noiDKQA} • ${khuVucDKQA}` : noiDKQA;
         const errHtmlQA = muc1BenhVienErrorMsg
-            ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-950">${escapeHTML(muc1BenhVienErrorMsg)}</div>`
+            ? `<div class="px-3.5 py-2.5 rounded-xl bg-[#FEF3C7] border border-[#F59E0B]/40 text-[12px] text-[#92400E] font-medium">${escapeHTML(muc1BenhVienErrorMsg)}</div>`
             : '';
         const khongDungHoSoCaNhanQA = muc1LastGiaiDapNhanh.suDungHoSoCaNhan === false || Boolean(muc1LastGiaiDapNhanh.checklistGiayTo?.laHoSoNguCanh);
         const qaCardHtml = renderTheGiaiDapNhanhHTML(muc1LastGiaiDapNhanh);
 
         if (muc1LocationMode && item) {
-            const isExplicitQA = muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE';
-            const isRegQA = muc1LocationMode === 'BHYT_REGISTERED';
-            const isGpsQA = muc1LocationMode === 'MY_GPS';
-            const locSwitchQA = `
-                <div class="space-y-1.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <button type="button" onclick="quayLaiHoiYesNoMuc1()"
-                            class="px-2.5 py-1 rounded-lg font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 transition-colors">
-                            &larr; Quay lại chọn Có / Không
-                        </button>
-                        <button type="button" onclick="moPopupXacNhanTatChinhSachBV()"
-                            class="text-[11px] font-semibold text-slate-500 hover:text-rose-700">
-                            ✕ Tắt danh sách bệnh viện
-                        </button>
-                    </div>
-                    ${isExplicitQA ? '' : `
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                        <button type="button" onclick="chonViTriCuaToiMuc1()"
-                            class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
-                                isGpsQA ? 'bg-sky-700 text-white border-sky-700' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
-                            }">
-                            📍 Vị trí hiện tại của tôi
-                        </button>
-                        ${khongDungHoSoCaNhanQA ? '' : `
-                            <button type="button" onclick="chonViTriTheoBHYTMuc1()"
-                                class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
-                                    isRegQA ? 'bg-sky-700 text-white border-sky-700' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
-                                }">
-                                🏥 Theo nơi ĐK BHYT ban đầu
-                            </button>
-                        `}
-                    </div>
-                    `}
-                </div>
-            `;
             panel.innerHTML = `
-                <div class="space-y-3">
+                <div class="space-y-3.5">
                     ${qaCardHtml}
-                    ${locSwitchQA}
-                    ${errHtmlQA}
-                    ${renderDanhSachBenhVienXepHangHTML(item, diseaseIdx)}
+                    ${renderDanhSachBenhVienXepHangHTML(item, diseaseIdx, {
+                        khongDungHoSoCaNhan: khongDungHoSoCaNhanQA,
+                        isMultiVisit: false,
+                        errHtml: errHtmlQA
+                    })}
                 </div>
             `;
             return;
         }
 
         panel.innerHTML = `
-            <div class="space-y-3">
+            <div class="space-y-3.5">
                 ${qaCardHtml}
                 ${renderHopHoiXemBenhVienVaChinhSachHTML(khongDungHoSoCaNhanQA, subDKQA, errHtmlQA)}
             </div>
@@ -2701,7 +3142,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
         if (muc1BenhVienErrorMsg) {
             panel.classList.remove('hidden');
             panel.innerHTML = `
-                <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950">
+                <div class="px-4 py-3.5 rounded-2xl bg-[#FEF3C7] border border-[#F59E0B]/40 text-[13px] text-[#92400E] font-medium">
                     ${escapeHTML(muc1BenhVienErrorMsg)}
                 </div>
             `;
@@ -2718,7 +3159,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
     const subDK = khuVucDK ? `${noiDK} • ${khuVucDK}` : noiDK;
 
     const errHtml = muc1BenhVienErrorMsg
-        ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-950">${escapeHTML(muc1BenhVienErrorMsg)}</div>`
+        ? `<div class="px-3.5 py-2.5 rounded-xl bg-[#FEF3C7] border border-[#F59E0B]/40 text-[12px] text-[#92400E] font-medium">${escapeHTML(muc1BenhVienErrorMsg)}</div>`
         : '';
 
     const isMultiVisit = muc1LastKetQua.length > 1;
@@ -2726,30 +3167,13 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
         ? renderKhungNhieuLuotKhamHTML(muc1LastKetQua, muc1LastTongUocTinh)
         : renderTheKetQua3DongChotHTML(item, diseaseIdx);
 
-    const multiVisitHospitalSwitcherHtml = isMultiVisit ? `
-        <div class="flex flex-wrap items-center gap-1.5 bg-white px-3 py-2 rounded-xl border border-slate-200 text-[11px]">
-            <span class="font-bold text-slate-600 mr-1">Đối chiếu bệnh viện theo:</span>
-            ${muc1LastKetQua.map((k, idx) => {
-                const dat = k.trangThai === 'ĐẠT ĐIỀU KIỆN';
-                const active = idx === diseaseIdx;
-                return `
-                    <button type="button" onclick="renderMuc1BenhVienPanel(${idx})"
-                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold border transition-colors ${active ? 'bg-sky-700 text-white border-sky-700' : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100'}">
-                        <span class="w-2 h-2 rounded-full ${active ? 'bg-white' : (dat ? 'bg-emerald-500' : 'bg-rose-500')}"></span>
-                        Lượt ${idx + 1}: ${escapeHTML((k.benh?.ten_benh || '').slice(0, 28))}
-                    </button>
-                `;
-            }).join('')}
-        </div>
-    ` : '';
-
     // TÙY NGỮ CẢNH:
     // - Nếu người dùng ĐÃ chỉ đích danh bệnh viện hoặc quận cụ thể (EXPLICIT / MAP_SINGLE) -> xuất thẳng danh sách bệnh viện phân cấp Công lập & Tư nhân!
     // - Nếu CHƯA chỉ đích danh bệnh viện/quận -> hiện dòng câu hỏi Yes/No (chọn Yes mới liệt kê 2 lựa chọn vị trí; chọn No mở popup xác nhận tắt hay giữ)
     const khongDungHoSoCaNhan = item.suDungHoSoCaNhan === false || Boolean(item.checklistGiayTo?.laHoSoNguCanh);
     if (!muc1LocationMode) {
         panel.innerHTML = `
-            <div class="space-y-3">
+            <div class="space-y-3.5">
                 ${summaryCardHtml}
                 ${renderHopHoiXemBenhVienVaChinhSachHTML(khongDungHoSoCaNhan, subDK, errHtml)}
             </div>
@@ -2757,53 +3181,14 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
         return;
     }
 
-    const isExplicitDistrictOrHospital = muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE';
-    const isReg = muc1LocationMode === 'BHYT_REGISTERED';
-    const isGps = muc1LocationMode === 'MY_GPS';
-    const locationSwitchHtml = `
-        <div class="space-y-1.5">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <button type="button" onclick="quayLaiHoiYesNoMuc1()"
-                    class="px-2.5 py-1 rounded-lg font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 transition-colors">
-                    &larr; Quay lại chọn Có / Không
-                </button>
-                <button type="button" onclick="moPopupXacNhanTatChinhSachBV()"
-                    class="text-[11px] font-semibold text-slate-500 hover:text-rose-700">
-                    ✕ Tắt danh sách bệnh viện
-                </button>
-            </div>
-            ${isExplicitDistrictOrHospital ? '' : `
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                <button type="button" onclick="chonViTriCuaToiMuc1()"
-                    class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
-                        isGps
-                            ? 'bg-sky-700 text-white border-sky-700'
-                            : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
-                    }">
-                    📍 Vị trí hiện tại của tôi
-                </button>
-                ${khongDungHoSoCaNhan ? '' : `
-                    <button type="button" onclick="chonViTriTheoBHYTMuc1()"
-                        class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
-                            isReg
-                                ? 'bg-sky-700 text-white border-sky-700'
-                                : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
-                        }">
-                        🏥 Theo nơi ĐK BHYT ban đầu
-                    </button>
-                `}
-            </div>
-            `}
-        </div>
-    `;
-
     panel.innerHTML = `
-        <div class="space-y-3">
+        <div class="space-y-3.5">
             ${summaryCardHtml}
-            ${locationSwitchHtml}
-            ${multiVisitHospitalSwitcherHtml}
-            ${errHtml}
-            ${renderDanhSachBenhVienXepHangHTML(item, diseaseIdx)}
+            ${renderDanhSachBenhVienXepHangHTML(item, diseaseIdx, {
+                khongDungHoSoCaNhan,
+                isMultiVisit,
+                errHtml
+            })}
         </div>
     `;
 }
@@ -2987,12 +3372,12 @@ async function thucHienTraCuuMuc1(opts = {}) {
             return;
         }
 
-        // Cập nhật đồng hồ giờ Việt Nam & Tag % chính xác ngữ cảnh AI trả về từ máy chủ
+        // Cập nhật đồng hồ giờ Việt Nam & đồng bộ realtime lịch sử tra cứu ngay sau mỗi lượt tra cứu (kể cả câu không hợp lệ)
         if (data.gioVietNam) capNhatDongHoVietNam(data.gioVietNam);
         if (data.danhGiaNguCanhAI) {
             muc1LastDanhGiaAI = data.danhGiaNguCanhAI;
-            taiLichSuTraCuuMuc1();
         }
+        taiLichSuTraCuuMuc1();
 
         // INTENT ROUTING: Câu hỏi quy định / Luật BHYT -> Hiển thị ngay thẻ "Giải đáp nhanh theo Luật BHYT"
         // Nếu người dùng đã chỉ đích danh bệnh viện/quận HOẶC chọn Yes -> Vị trí -> hiển thị luôn danh sách bệnh viện tương ứng!
@@ -3014,7 +3399,6 @@ async function thucHienTraCuuMuc1(opts = {}) {
                 ? (data.selectedBV || muc1SelectedCustomBV || muc1BVList.find(b => b.ma_bv === muc1SelectedBV) || null)
                 : (data.benhVienPhatHien ? data.selectedBV : null);
             capNhatCheDoKhamThongMinh(query, null, Boolean(data.laCapCuu) || !keepLocationMode, bvPolicy);
-            document.getElementById('muc1CheDoNote')?.classList.add('hidden');
             renderMuc1BenhVienPanel();
             capNhatBangTrangThaiMuc1(data.giaiPhap3AI ? 'DONE_AI' : 'DONE_DB', {
                 selectedBV: bvPolicy,
@@ -3029,6 +3413,7 @@ async function thucHienTraCuuMuc1(opts = {}) {
             muc1LastKetQua = [];
             muc1LocationMode = null;
             muc1BenhVienErrorMsg = data.thongBaoKhongPhuHop || 'Nội dung chưa rõ bệnh lý hoặc tên bệnh viện. Vui lòng nhập lại.';
+            capNhatCheDoKhamThongMinh('', null, true, null);
             capNhatBannerBenhVienDangChon();
             renderMuc1BenhVienPanel();
             capNhatBangTrangThaiMuc1('ERROR', { errorText: 'Nội dung ngoài phạm vi Y tế / BHYT' });
@@ -3045,16 +3430,17 @@ async function thucHienTraCuuMuc1(opts = {}) {
 
         muc1LastKetQua = data.ketQua || [];
         muc1LastTongUocTinh = data.tongUocTinhNhieuLuot || null;
-        if (!keepLocationMode) muc1CollapsedLuotSet = new Set();
+        if (!keepLocationMode) {
+            muc1CollapsedLuotSet = new Set(muc1LastKetQua.map((_, idx) => idx).filter(idx => idx > 0));
+        }
         muc1PreviewedHospitals = new Set();
         const first = muc1LastKetQua[0];
 
-        // Áp dụng nhận diện & khóa cứng Ngoại trú / Nội trú theo bệnh và cơ sở y tế (khi tìm từ Map hoặc chỉ đích danh cơ sở)
+        // Áp dụng nhận diện & khóa cứng Ngoại trú / Nội trú theo bệnh (kể cả đa lượt) và cơ sở y tế
         const bvForLock = (isMapSingleMode || Boolean(data.benhVienPhatHien))
             ? (data.selectedBV || muc1SelectedCustomBV || muc1BVList.find(b => b.ma_bv === muc1SelectedBV) || null)
             : null;
-        capNhatCheDoKhamThongMinh(query, first?.benh || benhDropdownObj, !keepLocationMode, bvForLock);
-        document.getElementById('muc1CheDoNote')?.classList.add('hidden');
+        capNhatCheDoKhamThongMinh(query, first?.benh || benhDropdownObj, !keepLocationMode, bvForLock, muc1LastKetQua);
 
         // Luôn quay về bước hỏi Yes / No cho phần Bản đồ & danh sách bệnh viện (chỉ mở thẳng khi user bấm "Chọn cơ sở" trực tiếp trên Bản đồ)
         muc1LastDetectedDistrict = data.quanPhatHien || data.benhVienPhatHien?.ten_benh_vien || '';
@@ -3159,7 +3545,6 @@ function moPopupPreviewChinhSach(diseaseIdx, bvIdx = 0) {
         ? 'Cấp cứu'
         : (bvItem.hinhThuc === 'NGOAI_TRU' ? 'Ngoại trú' : 'Nội trú');
     const ctxPopup = phanTichNguCanhHienThiMuc1(item.cauHoiGoc || '', bvItem);
-    const gmapsUrl = bvItem.benhVien?.google_maps_uri || taoLinkGoogleMapsClient(bvItem.benhVien || {});
 
     const contextTags = [];
     if (ctxPopup.hoiVeCheDoKham) {
@@ -3220,16 +3605,6 @@ function moPopupPreviewChinhSach(diseaseIdx, bvIdx = 0) {
             </div>
 
             ${khungGiaHtml}
-
-            ${ctxPopup.hoiVeGiayTo ? renderChecklistGiayToHTML(bvItem) : ''}
-
-            <div class="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-800">
-                <span><strong class="font-bold text-black">Công thức:</strong> ${escapeHTML(bvItem.congThucTyLe || `${bvItem.tyLeBHYT}%`)}.</span>
-                <a href="${escapeHTML(gmapsUrl)}" target="_blank" rel="noopener noreferrer"
-                    class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3 py-1.5 rounded-lg text-xs whitespace-nowrap">
-                    📍 Chỉ đường & Xem đánh giá Google Maps
-                </a>
-            </div>
         </div>
     `;
 
