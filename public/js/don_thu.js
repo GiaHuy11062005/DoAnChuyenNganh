@@ -46,12 +46,105 @@ function renderDanhSachTepCompact(don) {
 }
 
 const slotPreviewUrls = {};
+let previewAnhScale = 1;
+let previewAnhPanX = 0;
+let previewAnhPanY = 0;
+let previewAnhDragging = false;
+let previewAnhDragStartX = 0;
+let previewAnhDragStartY = 0;
+
+function capNhatTransformAnhZoom(smooth = true) {
+    const imgEl = document.getElementById('previewAnhImg');
+    const badgeEl = document.getElementById('previewAnhZoomBadge');
+    const vpEl = document.getElementById('previewAnhViewport');
+    if (imgEl) {
+        imgEl.style.transition = smooth ? 'transform 140ms ease-out' : 'none';
+        imgEl.style.transform = `translate(${previewAnhPanX}px, ${previewAnhPanY}px) scale(${previewAnhScale})`;
+    }
+    if (badgeEl) {
+        badgeEl.innerText = `${Math.round(previewAnhScale * 100)}%`;
+    }
+    if (vpEl) {
+        vpEl.classList.remove('cursor-zoom-in', 'cursor-grab', 'cursor-grabbing');
+        if (previewAnhDragging) vpEl.classList.add('cursor-grabbing');
+        else if (previewAnhScale > 1) vpEl.classList.add('cursor-grab');
+        else vpEl.classList.add('cursor-zoom-in');
+    }
+}
+
+function datLaiZoomAnh() {
+    previewAnhScale = 1;
+    previewAnhPanX = 0;
+    previewAnhPanY = 0;
+    previewAnhDragging = false;
+    capNhatTransformAnhZoom(true);
+}
+
+function dieuChinhZoomAnh(delta) {
+    const next = Math.min(4, Math.max(0.5, Math.round((previewAnhScale + delta) * 100) / 100));
+    previewAnhScale = next;
+    if (previewAnhScale <= 1) {
+        previewAnhPanX = 0;
+        previewAnhPanY = 0;
+    }
+    capNhatTransformAnhZoom(true);
+}
+
+function chuyenDoiZoomNhanhAnh() {
+    if (previewAnhScale > 1.05) {
+        datLaiZoomAnh();
+    } else {
+        previewAnhScale = 2.25;
+        previewAnhPanX = 0;
+        previewAnhPanY = 0;
+        capNhatTransformAnhZoom(true);
+    }
+}
+
+function xuLyLanChuotZoomAnh(event) {
+    event.preventDefault();
+    const step = event.deltaY < 0 ? 0.25 : -0.25;
+    dieuChinhZoomAnh(step);
+}
+
+function batDauKeoAnhZoom(event) {
+    if (previewAnhScale <= 1) return;
+    event.preventDefault();
+    previewAnhDragging = true;
+    previewAnhDragStartX = event.clientX - previewAnhPanX;
+    previewAnhDragStartY = event.clientY - previewAnhPanY;
+    capNhatTransformAnhZoom(false);
+}
+
+window.addEventListener('mousemove', (event) => {
+    if (!previewAnhDragging) return;
+    previewAnhPanX = event.clientX - previewAnhDragStartX;
+    previewAnhPanY = event.clientY - previewAnhDragStartY;
+    capNhatTransformAnhZoom(false);
+});
+
+window.addEventListener('mouseup', () => {
+    if (!previewAnhDragging) return;
+    previewAnhDragging = false;
+    capNhatTransformAnhZoom(false);
+});
+
+document.addEventListener('keydown', (e) => {
+    const modal = document.getElementById('modalPreviewAnh');
+    if (!modal || modal.classList.contains('hidden')) return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); dieuChinhZoomAnh(0.25); }
+    else if (e.key === '-') { e.preventDefault(); dieuChinhZoomAnh(-0.25); }
+    else if (e.key === '0') { e.preventDefault(); datLaiZoomAnh(); }
+});
 
 function moXemTruocAnh(src, title = 'Xem trước hình ảnh') {
     const imgEl = document.getElementById('previewAnhImg');
     const titleEl = document.getElementById('previewAnhTitle');
+    const tabLink = document.getElementById('previewAnhOpenTab');
     if (imgEl) imgEl.src = src || '';
     if (titleEl) titleEl.innerText = title || 'Xem trước hình ảnh';
+    if (tabLink) tabLink.href = src || '#';
+    datLaiZoomAnh();
     openModal('modalPreviewAnh');
 }
 
@@ -151,8 +244,7 @@ async function moVanBanChinhSachTheoNhom(idx) {
             return alert('Chưa có văn bản chính sách tương ứng trong cơ sở dữ liệu.');
         }
 
-        const tenShow = nhom.tenHienThi || nhom.ten;
-        moPopupLuatTheoObj(luat, '', `Quyền lợi & chính sách áp dụng: ${tenShow}`);
+        moPopupLuatTheoObj(luat, '');
     } catch {
         alert('Không thể tải văn bản chính sách lúc này.');
     }
@@ -1186,9 +1278,52 @@ async function khoiTaoTrangCaNhan() {
 }
 
 let lichTuanOffset = 0;
+let tkbRealtimeTimer = null;
+let cbTodayRealtimeTimer = null;
+let tkbDragState = null; // { source: 'PALETTE' | 'CELL', maCanBo, maLich, tenCanBo }
+let tkbDropHandled = false;
+let tkbToastTimer = null;
+let tkbSelectedSpecialist = null; // Hỗ trợ bấm chọn nhanh rồi bấm ô lịch (phụ thêm cho kéo-thả)
+
+async function parseJsonAnToanTKB(res) {
+    const rawText = await res.text();
+    try {
+        return { ok: res.ok, status: res.status, data: JSON.parse(rawText), rawText };
+    } catch {
+        const msg = res.status === 404
+            ? 'Máy chủ chưa nạp API Thời khóa biểu mới (404). Vui lòng khởi động lại "node server.js" rồi bấm Ctrl + Shift + R.'
+            : `Máy chủ trả về phản hồi không hợp lệ (HTTP ${res.status}): ${rawText.replace(/<[^>]+>/g, ' ').trim().slice(0, 140)}`;
+        return { ok: false, status: res.status, data: { success: false, error: msg }, rawText };
+    }
+}
+
+function dungTatCaRealtimeLich() {
+    if (tkbRealtimeTimer) {
+        clearInterval(tkbRealtimeTimer);
+        tkbRealtimeTimer = null;
+    }
+    if (cbTodayRealtimeTimer) {
+        clearInterval(cbTodayRealtimeTimer);
+        cbTodayRealtimeTimer = null;
+    }
+}
+
+function hienThongBaoTKB(msg, tone = 'success') {
+    const el = document.getElementById('cbScheduleToast');
+    if (!el) return;
+    el.innerText = msg;
+    el.className = tone === 'danger'
+        ? 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-300 text-rose-900'
+        : (tone === 'error'
+            ? 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 border border-amber-300 text-amber-950'
+            : 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50 border border-emerald-300 text-emerald-900');
+    el.classList.remove('hidden');
+    if (tkbToastTimer) clearTimeout(tkbToastTimer);
+    tkbToastTimer = setTimeout(() => el.classList.add('hidden'), 3800);
+}
 
 function chuyenCheDoXemCanBo(mode = 'LIST', silent = false) {
-    // Chỉ Bộ phận Tiếp nhận mới được bật chế độ Lịch xử lý tuần
+    // Chỉ Bộ phận Tiếp nhận mới được bật chế độ Thời khóa biểu thông minh
     if (mode === 'SCHEDULE' && currentUser?.vai_tro !== 'TIEP_NHAN') {
         mode = 'LIST';
     }
@@ -1209,13 +1344,351 @@ function chuyenCheDoXemCanBo(mode = 'LIST', silent = false) {
             : 'px-3 py-1 rounded-md text-slate-700 hover:bg-white font-semibold';
     }
 
+    if (tkbRealtimeTimer) {
+        clearInterval(tkbRealtimeTimer);
+        tkbRealtimeTimer = null;
+    }
+
     if (!silent) {
-        if (isSched) taiLichXuLyTuan(lichTuanOffset);
-        else loadDonThu();
+        if (isSched) {
+            taiLichXuLyTuan(lichTuanOffset, false);
+            tkbRealtimeTimer = setInterval(() => {
+                if (currentUser?.vai_tro !== 'TIEP_NHAN') return dungTatCaRealtimeLich();
+                const panel = document.getElementById('cbWeeklySchedulePanel');
+                if (!panel || panel.classList.contains('hidden') || tkbDragState) return;
+                taiLichXuLyTuan(lichTuanOffset, true);
+            }, 10000);
+        } else {
+            loadDonThu();
+        }
     }
 }
 
-async function taiLichXuLyTuan(offset = 0) {
+function renderChamTrangThaiHoatDongHTML(mucHoatDong = 'CHUA_HOAT_DONG') {
+    if (mucHoatDong === 'ONLINE') {
+        return '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 ring-4 ring-emerald-100 animate-pulse shrink-0"></span>';
+    }
+    if (mucHoatDong === 'RECENT_TODAY') {
+        return '<span class="w-2.5 h-2.5 rounded-full bg-amber-400 ring-4 ring-amber-100 shrink-0"></span>';
+    }
+    return '<span class="w-2.5 h-2.5 rounded-full bg-slate-300 ring-2 ring-slate-100 shrink-0"></span>';
+}
+
+function batDauKeoCanBoTuKhay(event, maCanBo, tenCanBo) {
+    tkbDropHandled = false;
+    tkbDragState = { source: 'PALETTE', maCanBo, maLich: '', tenCanBo };
+    if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'copyMove';
+        event.dataTransfer.setData('text/plain', JSON.stringify(tkbDragState));
+    }
+    event.currentTarget?.classList.add('opacity-60', 'ring-2', 'ring-sky-500');
+}
+
+function batDauKeoTheTrongLich(event, maLich, maCanBo, tenCanBo) {
+    event.stopPropagation();
+    tkbDropHandled = false;
+    tkbDragState = { source: 'CELL', maCanBo, maLich, tenCanBo };
+    if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'copyMove';
+        event.dataTransfer.setData('text/plain', JSON.stringify(tkbDragState));
+    }
+    event.currentTarget?.classList.add('opacity-50', 'scale-95');
+    document.getElementById('cbScheduleRemoveDropZone')?.classList.remove('hidden');
+}
+
+function chonNhanhCanBoXepLich(maCanBo, tenCanBo) {
+    if (tkbSelectedSpecialist && tkbSelectedSpecialist.maCanBo === maCanBo) {
+        tkbSelectedSpecialist = null;
+        hienThongBaoTKB('Đã bỏ chọn cán bộ xếp nhanh.', 'success');
+    } else {
+        tkbSelectedSpecialist = { maCanBo, tenCanBo };
+        hienThongBaoTKB(`📌 Đang chọn ${tenCanBo} — Bạn có thể KÉO THẢ hoặc BẤM TRỰC TIẾP vào ô Ngày/Buổi bên dưới để xếp lịch.`, 'success');
+    }
+    document.querySelectorAll('.tkb-palette-card').forEach(el => {
+        const isSel = tkbSelectedSpecialist && el.dataset.macb === tkbSelectedSpecialist.maCanBo;
+        el.classList.toggle('ring-2', Boolean(isSel));
+        el.classList.toggle('ring-sky-600', Boolean(isSel));
+        el.classList.toggle('bg-sky-50', Boolean(isSel));
+    });
+}
+
+async function xepLichCanBoVaoO(maCanBo, tenCanBo, dateKey, buoi, moveFromMaLich = '') {
+    try {
+        const res = await fetch('/api/don-thu/thoi-khoa-bieu/phan-cong', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                maCanBo,
+                dateKey,
+                buoi,
+                moveFromMaLich
+            })
+        });
+        const parsed = await parseJsonAnToanTKB(res);
+        if (!parsed.ok || !parsed.data?.success) {
+            return hienThongBaoTKB(parsed.data?.error || 'Không thể lưu lịch trực vào thời khóa biểu.', 'error');
+        }
+        const nhanBuoi = buoi === 'CHIEU' ? 'Buổi Chiều' : 'Buổi Sáng';
+        const [, mm, dd] = dateKey.split('-');
+        hienThongBaoTKB(`✅ Đã xếp ${parsed.data.tenCanBo || tenCanBo || maCanBo} vào ${nhanBuoi} ngày ${dd}/${mm} (đã đồng bộ Realtime sang Cán bộ chuyên môn).`, 'success');
+        await taiLichXuLyTuan(lichTuanOffset, true);
+    } catch (err) {
+        hienThongBaoTKB(`Lỗi kết nối khi xếp thời khóa biểu: ${err.message}. Hãy kiểm tra node server.js đang chạy.`, 'error');
+    }
+}
+
+async function bamChonOLichXepNhanh(dateKey, buoi) {
+    if (!tkbSelectedSpecialist || !tkbSelectedSpecialist.maCanBo) return;
+    await xepLichCanBoVaoO(tkbSelectedSpecialist.maCanBo, tkbSelectedSpecialist.tenCanBo, dateKey, buoi, '');
+}
+
+function ketThucKeoCanBo(event) {
+    event.currentTarget?.classList.remove('opacity-60', 'ring-2', 'ring-sky-500');
+    document.querySelectorAll('.tkb-slot-cell').forEach(td => td.classList.remove('ring-2', 'ring-inset', 'ring-sky-500', 'bg-sky-100/80'));
+    tkbDragState = null;
+}
+
+async function ketThucKeoTheTrongLich(event, maLich, tenCanBo) {
+    event.currentTarget?.classList.remove('opacity-50', 'scale-95');
+    const removeZone = document.getElementById('cbScheduleRemoveDropZone');
+    removeZone?.classList.add('hidden');
+    removeZone?.classList.remove('bg-rose-200', 'border-rose-600', 'scale-[1.01]');
+    document.querySelectorAll('.tkb-slot-cell').forEach(td => td.classList.remove('ring-2', 'ring-inset', 'ring-sky-500', 'bg-sky-100/80'));
+
+    const wasHandled = tkbDropHandled;
+    const stateBackup = tkbDragState;
+    tkbDragState = null;
+
+    // Nếu người dùng kéo thẻ từ trong bảng lịch và thả hẳn ra ngoài phạm vi bảng lịch -> tự động gỡ lịch ngay không dấu vết!
+    // Bỏ qua tọa độ (0,0) khi trình duyệt hủy drag (nhấn Esc / trượt nhẹ) để tránh xóa nhầm ngoài ý muốn
+    if (!wasHandled && stateBackup && stateBackup.source === 'CELL') {
+        const tableEl = document.getElementById('cbWeeklyScheduleTable');
+        if (tableEl) {
+            const rect = tableEl.getBoundingClientRect();
+            const x = Number(event.clientX);
+            const y = Number(event.clientY);
+            const hasValidCoords = !(x === 0 && y === 0);
+            const droppedOutsideTable = hasValidCoords
+                && (x < rect.left - 8 || x > rect.right + 8 || y < rect.top - 8 || y > rect.bottom + 8);
+            if (droppedOutsideTable) {
+                await goLichKhoiThoiKhoaBieu(maLich, tenCanBo);
+            }
+        }
+    }
+}
+
+function xuLyDragOverOLich(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = tkbDragState?.source === 'CELL' ? 'move' : 'copy';
+    }
+    event.currentTarget?.classList.add('ring-2', 'ring-inset', 'ring-sky-500', 'bg-sky-100/80');
+}
+
+function xuLyDragLeaveOLich(event) {
+    event.currentTarget?.classList.remove('ring-2', 'ring-inset', 'ring-sky-500', 'bg-sky-100/80');
+}
+
+async function xuLyDropVaoOLich(event, dateKey, buoi) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget?.classList.remove('ring-2', 'ring-inset', 'ring-sky-500', 'bg-sky-100/80');
+
+    let payload = tkbDragState;
+    if ((!payload || !payload.maCanBo) && event.dataTransfer) {
+        try { payload = JSON.parse(event.dataTransfer.getData('text/plain') || '{}'); } catch {}
+    }
+    if (!payload || !payload.maCanBo) return;
+
+    tkbDropHandled = true;
+    document.getElementById('cbScheduleRemoveDropZone')?.classList.add('hidden');
+    await xepLichCanBoVaoO(
+        payload.maCanBo,
+        payload.tenCanBo,
+        dateKey,
+        buoi,
+        payload.source === 'CELL' ? (payload.maLich || '') : ''
+    );
+}
+
+function xuLyDragOverVungXoaLich(event) {
+    if (!tkbDragState || tkbDragState.source !== 'CELL') return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    event.currentTarget?.classList.add('bg-rose-200', 'border-rose-600', 'scale-[1.01]');
+}
+
+function xuLyDragLeaveVungXoaLich(event) {
+    event.currentTarget?.classList.remove('bg-rose-200', 'border-rose-600', 'scale-[1.01]');
+}
+
+async function xuLyDropVungXoaLich(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget?.classList.remove('bg-rose-200', 'border-rose-600', 'scale-[1.01]');
+    if (!tkbDragState || tkbDragState.source !== 'CELL' || !tkbDragState.maLich) return;
+    tkbDropHandled = true;
+    await goLichKhoiThoiKhoaBieu(tkbDragState.maLich, tkbDragState.tenCanBo);
+}
+
+function xuLyDragOverNgoaiBangLich(event) {
+    if (!tkbDragState || tkbDragState.source !== 'CELL') return;
+    if (event.target?.closest?.('.tkb-slot-cell')) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+}
+
+async function xuLyDropNgoaiBangLich(event) {
+    if (!tkbDragState || tkbDragState.source !== 'CELL' || !tkbDragState.maLich) return;
+    if (event.target?.closest?.('.tkb-slot-cell')) return;
+    event.preventDefault();
+    tkbDropHandled = true;
+    await goLichKhoiThoiKhoaBieu(tkbDragState.maLich, tkbDragState.tenCanBo);
+}
+
+async function goLichKhoiThoiKhoaBieu(maLich, tenCanBo = '') {
+    if (!maLich) return;
+    try {
+        const res = await fetch(`/api/don-thu/thoi-khoa-bieu/${encodeURIComponent(maLich)}`, {
+            method: 'DELETE'
+        });
+        const parsed = await parseJsonAnToanTKB(res);
+        if (!parsed.ok || !parsed.data?.success) {
+            return hienThongBaoTKB(parsed.data?.error || 'Không thể gỡ lịch trực.', 'error');
+        }
+        hienThongBaoTKB(`🗑️ Đã gỡ lịch trực của ${tenCanBo || 'cán bộ'} — bên Cán bộ chuyên môn tự động xóa sạch không dấu vết.`, 'danger');
+        await taiLichXuLyTuan(lichTuanOffset, true);
+    } catch (err) {
+        hienThongBaoTKB(`Lỗi kết nối khi gỡ lịch: ${err.message}`, 'error');
+    }
+}
+
+// THẺ THỐNG NHẤT (XANH DƯƠNG CHUẨN / TỰ ĐỔI MÀU VÀNG KHI ĐANG CHỜ BỔ SUNG HỒ SƠ)
+// Dùng đồng bộ cho cả Thời khóa biểu Bộ phận Tiếp nhận & Lịch Realtime bên Cán bộ chuyên môn!
+function renderTheCanBoThongNhatHTML(it, opts = {}) {
+    const isChoBoSung = it.trangThaiHoSo === 'CHO_BO_SUNG' || Number(it.so_don_cho_bo_sung) > 0;
+    const isDraggable = Boolean(opts.draggable);
+    const showSlotHeader = Boolean(opts.showSlotHeader);
+    const safeMaLich = escapeHTML(it.ma_lich_tiep || '');
+    const safeMaCB = escapeHTML(it.ma_can_bo || '');
+    const safeTen = escapeHTML(it.ten_can_bo || it.ma_can_bo || '');
+
+    // Màu thẻ thống nhất: mặc định XANH DƯƠNG NHẠT VIỀN XANH (giống hình mẫu), tự chuyển VÀNG khi đang Chờ bổ sung hồ sơ
+    const cardCls = isChoBoSung
+        ? 'bg-gradient-to-br from-amber-50 to-yellow-50/90 border-2 border-amber-400 hover:border-amber-500'
+        : 'bg-gradient-to-br from-sky-50 to-teal-50/75 border-2 border-sky-300 hover:border-sky-500';
+    const statusTextCls = isChoBoSung
+        ? 'text-amber-900'
+        : (it.mucHoatDong === 'ONLINE'
+            ? 'text-emerald-800'
+            : (it.mucHoatDong === 'RECENT_TODAY' ? 'text-amber-800' : 'text-slate-500'));
+    const roleTextCls = isChoBoSung ? 'text-amber-950' : 'text-sky-900';
+
+    const statusBadgeHtml = isChoBoSung
+        ? `<div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-300 text-[9px] font-extrabold">⏳ Chờ bổ sung hồ sơ${it.ma_don_lien_quan ? ` • ${escapeHTML(it.ma_don_lien_quan)}` : ''}</div>`
+        : (Number(it.so_don_dang_xu_ly) > 0
+            ? `<div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-300 text-[9px] font-bold">📋 Đang xử lý (${it.so_don_dang_xu_ly} đơn)</div>`
+            : '');
+
+    const dragAttrs = isDraggable
+        ? `draggable="true"
+           ondragstart="batDauKeoTheTrongLich(event, '${safeMaLich}', '${safeMaCB}', '${safeTen}')"
+           ondragend="ketThucKeoTheTrongLich(event, '${safeMaLich}', '${safeTen}')"
+           title="Kéo sang ô khác để đổi lịch, hoặc kéo thả ra ngoài bảng lịch để gỡ ngay"`
+        : '';
+
+    return `
+        <div ${dragAttrs}
+            class="relative group ${isDraggable ? 'cursor-grab active:cursor-grabbing' : ''} p-2.5 rounded-xl ${cardCls} shadow-2xs transition-all text-[11px] space-y-1 select-none">
+            ${isDraggable ? `
+                <button type="button" onclick="event.stopPropagation(); goLichKhoiThoiKhoaBieu('${safeMaLich}', '${safeTen}')"
+                    title="Gỡ khỏi lịch biểu"
+                    class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-white/90 hover:bg-rose-100 text-slate-400 hover:text-rose-700 border border-slate-200 flex items-center justify-center text-[10px] font-bold opacity-85 group-hover:opacity-100">
+                    ✕
+                </button>
+            ` : ''}
+            ${showSlotHeader ? `
+                <div class="flex flex-wrap items-center justify-between gap-1 pb-1 border-b ${isChoBoSung ? 'border-amber-200/80' : 'border-sky-200/70'}">
+                    <span class="font-extrabold text-[10px] ${isChoBoSung ? 'text-amber-950' : 'text-sky-950'}">${escapeHTML(it.nhanBuoi || '')}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold ${it.laHomNay ? 'bg-sky-700 text-white' : 'bg-white text-slate-700 border border-slate-300'}">${escapeHTML(it.thuNgayLabel || '')}</span>
+                </div>
+            ` : ''}
+            <div class="flex items-center gap-1.5 ${isDraggable ? 'pr-5' : ''}">
+                <span class="text-xs leading-none">🧑‍⚕️</span>
+                ${isChoBoSung
+                    ? '<span class="w-2.5 h-2.5 rounded-full bg-amber-500 ring-4 ring-amber-100 animate-pulse shrink-0"></span>'
+                    : renderChamTrangThaiHoatDongHTML(it.mucHoatDong)}
+                <strong class="text-slate-950 truncate">${safeTen}</strong>
+            </div>
+            <div class="text-[10px] font-bold ${statusTextCls} leading-tight">
+                ${escapeHTML(it.nhanTrangThai || 'Đang trực chuyên môn')}
+            </div>
+            <div class="text-[10px] text-slate-700 leading-tight line-clamp-2">
+                <span class="font-semibold ${roleTextCls}">${escapeHTML(it.chuc_vu || 'Cán bộ chuyên môn BHYT')}</span> • ${escapeHTML(it.chuyen_mon_ngan || '')}
+            </div>
+            ${statusBadgeHtml ? `<div class="pt-0.5">${statusBadgeHtml}</div>` : ''}
+        </div>
+    `;
+}
+
+function renderKhayCanBoKeoTha(specialists = []) {
+    const paletteEl = document.getElementById('cbSpecialistPalette');
+    if (!paletteEl) return;
+    if (!Array.isArray(specialists) || specialists.length === 0) {
+        paletteEl.innerHTML = '<div class="text-xs text-slate-400 col-span-full py-2">Chưa có tài khoản Cán bộ chuyên môn nào.</div>';
+        return;
+    }
+
+    paletteEl.innerHTML = specialists.map(cb => {
+        const statusCls = cb.mucHoatDong === 'ONLINE'
+            ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
+            : (cb.mucHoatDong === 'RECENT_TODAY'
+                ? 'text-amber-900 bg-amber-50 border-amber-200'
+                : 'text-slate-500 bg-slate-100 border-slate-200');
+        const safeMa = escapeHTML(cb.ma_can_bo);
+        const safeTen = escapeHTML(cb.ten_can_bo);
+        const isSel = tkbSelectedSpecialist && tkbSelectedSpecialist.maCanBo === cb.ma_can_bo;
+        return `
+            <div draggable="true"
+                data-macb="${safeMa}"
+                onclick="chonNhanhCanBoXepLich('${safeMa}', '${safeTen}')"
+                ondragstart="batDauKeoCanBoTuKhay(event, '${safeMa}', '${safeTen}')"
+                ondragend="ketThucKeoCanBo(event)"
+                title="Kéo thẻ này thả vào ô Buổi Sáng / Buổi Chiều bên dưới (hoặc bấm chọn rồi bấm vào ô lịch)"
+                class="tkb-palette-card group cursor-grab active:cursor-grabbing ${isSel ? 'bg-sky-50 ring-2 ring-sky-600' : 'bg-white'} hover:bg-sky-50/60 border border-slate-200 hover:border-sky-400 rounded-xl p-3 shadow-2xs hover:shadow-sm transition-all space-y-1.5 select-none">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-900 border border-sky-200 flex items-center justify-center text-sm shrink-0">
+                            🧑‍⚕️
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-xs text-slate-950 truncate">${safeTen}</div>
+                            <div class="text-[10px] text-slate-500 font-semibold">${escapeHTML(cb.chuc_vu)} • <span class="font-mono text-sky-800">${safeMa}</span></div>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 group-hover:text-sky-700 font-bold text-sm leading-none shrink-0" title="Kéo thả">⋮⋮</span>
+                </div>
+
+                <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-bold ${statusCls} max-w-full">
+                    ${renderChamTrangThaiHoatDongHTML(cb.mucHoatDong)}
+                    <span class="truncate">${escapeHTML(cb.nhanTrangThai)}</span>
+                </div>
+
+                <div class="text-[11px] text-slate-700 leading-snug line-clamp-2">
+                    <strong class="text-slate-900">Xử lý về:</strong> ${escapeHTML(cb.chuyen_mon_ngan)}
+                </div>
+                <div class="flex items-center justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-100">
+                    <span>Hôm nay: <strong class="text-slate-800">${cb.soThaoTacHomNay || 0}</strong> lượt xử lý</span>
+                    <span>Đang thụ lý: <strong class="text-sky-800">${cb.so_don_dang_phu_trach || 0}</strong> đơn</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+async function taiLichXuLyTuan(offset = 0, silent = false) {
     if (currentUser?.vai_tro !== 'TIEP_NHAN') return;
     lichTuanOffset = Number(offset) || 0;
     const gridEl = document.getElementById('cbWeeklyScheduleGrid');
@@ -1223,8 +1696,8 @@ async function taiLichXuLyTuan(offset = 0) {
     const selCB = document.getElementById('lichTuanFilterCanBo');
     const maCanBo = selCB?.value || '';
 
-    if (gridEl) {
-        gridEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-500 animate-pulse">⏳ Đang tải lịch xử lý đơn thư trong tuần...</div>';
+    if (gridEl && !silent) {
+        gridEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-500 animate-pulse">⏳ Đang tải thời khóa biểu thông minh...</div>';
     }
 
     try {
@@ -1238,6 +1711,9 @@ async function taiLichXuLyTuan(offset = 0) {
         }
 
         if (rangeEl) rangeEl.innerText = `Tuần: ${data.tuNgay} → ${data.denNgay}`;
+
+        // Hiển thị Khay Cán bộ chuyên môn kéo thả (với trạng thái hoạt động tính từ lịch sử xử lý đơn trong ngày)
+        renderKhayCanBoKeoTha(data.specialists || []);
 
         // Nạp danh sách Cán bộ chuyên môn vào bộ lọc (giữ nguyên lựa chọn hiện tại)
         if (selCB && Array.isArray(data.specialists)) {
@@ -1257,9 +1733,12 @@ async function taiLichXuLyTuan(offset = 0) {
         const renderCellItems = (dateKey, buoiKey) => {
             const cellItems = items.filter(it => it.dateKey === dateKey && it.buoi === buoiKey);
             if (cellItems.length === 0) {
-                return '<div class="text-[10px] text-slate-300 italic text-center py-3">— Trống —</div>';
+                return '<div class="text-[10px] text-slate-300 italic text-center py-5 pointer-events-none">Kéo cán bộ thả vào đây</div>';
             }
             return cellItems.map(it => {
+                if (it.loaiMuc === 'PHAN_CONG_TKB') {
+                    return renderTheCanBoThongNhatHTML(it, { draggable: true, showSlotHeader: false });
+                }
                 if (it.loaiMuc === 'LICH_TRUC') {
                     return `
                         <div class="p-2 rounded-lg bg-indigo-50 border border-indigo-200 text-[10px] space-y-0.5">
@@ -1275,7 +1754,7 @@ async function taiLichXuLyTuan(offset = 0) {
                         ? 'border-emerald-200 bg-emerald-50/60'
                         : (it.trang_thai_hien_tai === 'Yêu cầu bổ sung hồ sơ'
                             ? 'border-amber-300 bg-amber-50/70'
-                            : 'border-sky-200 bg-white'));
+                            : 'border-slate-200 bg-white'));
                 return `
                     <div onclick="moPopupChiTietDon('${escapeHTML(it.ma_don_thu)}')"
                         class="p-2 rounded-lg border ${cardBorder} hover:shadow-sm cursor-pointer transition-all text-[10px] space-y-1">
@@ -1299,7 +1778,7 @@ async function taiLichXuLyTuan(offset = 0) {
 
         if (gridEl) {
             gridEl.innerHTML = `
-                <table class="w-full min-w-[880px] text-xs border-collapse">
+                <table id="cbWeeklyScheduleTable" class="w-full min-w-[900px] text-xs border-collapse">
                     <thead>
                         <tr class="bg-slate-100 text-slate-700">
                             <th class="p-2 border w-28 text-center">Buổi / Ngày</th>
@@ -1319,8 +1798,15 @@ async function taiLichXuLyTuan(offset = 0) {
                                     <div class="text-[10px] text-slate-500 mt-0.5">${b.sub}</div>
                                 </td>
                                 ${days.map(d => `
-                                    <td class="p-1.5 border ${d.laHomNay ? 'bg-sky-50/30' : 'bg-white'} space-y-1.5 min-w-[125px]">
-                                        ${renderCellItems(d.dateKey, b.key)}
+                                    <td data-date="${escapeHTML(d.dateKey)}" data-buoi="${b.key}"
+                                        onclick="bamChonOLichXepNhanh('${escapeHTML(d.dateKey)}', '${b.key}')"
+                                        ondragover="xuLyDragOverOLich(event)"
+                                        ondragleave="xuLyDragLeaveOLich(event)"
+                                        ondrop="xuLyDropVaoOLich(event, '${escapeHTML(d.dateKey)}', '${b.key}')"
+                                        class="tkb-slot-cell p-2 border ${d.laHomNay ? 'bg-sky-50/35' : 'bg-white'} min-w-[140px] transition-colors align-top">
+                                        <div class="min-h-[185px] space-y-2 flex flex-col">
+                                            ${renderCellItems(d.dateKey, b.key)}
+                                        </div>
                                     </td>
                                 `).join('')}
                             </tr>
@@ -1330,7 +1816,65 @@ async function taiLichXuLyTuan(offset = 0) {
             `;
         }
     } catch (err) {
-        if (gridEl) gridEl.innerHTML = `<p class="text-rose-600 text-xs p-3">Không tải được lịch tuần: ${escapeHTML(err.message)}</p>`;
+        if (gridEl && !silent) gridEl.innerHTML = `<p class="text-rose-600 text-xs p-3">Không tải được thời khóa biểu: ${escapeHTML(err.message)}</p>`;
+    }
+}
+
+// ==========================================================
+// LỊCH HÔM NAY REALTIME CHO CÁN BỘ CHUYÊN MÔN
+// ==========================================================
+function batRealtimeLichCanBo() {
+    if (cbTodayRealtimeTimer) {
+        clearInterval(cbTodayRealtimeTimer);
+        cbTodayRealtimeTimer = null;
+    }
+    if (currentUser?.vai_tro !== 'CAN_BO' || !currentUser?.ma_lien_ket) return;
+    taiLichHomNayCanBo(false);
+    cbTodayRealtimeTimer = setInterval(() => {
+        if (currentUser?.vai_tro !== 'CAN_BO') return dungTatCaRealtimeLich();
+        taiLichHomNayCanBo(true);
+    }, 4000);
+}
+
+async function taiLichHomNayCanBo(silent = false) {
+    if (currentUser?.vai_tro !== 'CAN_BO' || !currentUser?.ma_lien_ket) return;
+    const slotsEl = document.getElementById('cbTodayScheduleSlots');
+    const dateEl = document.getElementById('cbTodayDateLabel');
+    const actEl = document.getElementById('cbTodayActivityBadge');
+    const syncEl = document.getElementById('cbTodaySyncTime');
+    if (!slotsEl) return;
+
+    if (!silent) {
+        slotsEl.innerHTML = '<div class="text-slate-400 text-xs py-2 col-span-full animate-pulse">⏳ Đang đồng bộ lịch hôm nay...</div>';
+    }
+
+    try {
+        const res = await fetch(`/api/don-thu/lich-hom-nay-can-bo?maCanBo=${encodeURIComponent(currentUser.ma_lien_ket)}&_t=${Date.now()}`);
+        const data = await res.json();
+        if (data.error) return;
+
+        if (dateEl && data.todayLabel) dateEl.innerText = data.todayLabel;
+        if (syncEl && data.serverTimeVN) syncEl.innerText = `Cập nhật ${data.serverTimeVN}`;
+        if (actEl && data.canBoInfo) {
+            const cb = data.canBoInfo;
+            actEl.innerHTML = `<span class="inline-flex items-center gap-1.5">${renderChamTrangThaiHoatDongHTML(cb.mucHoatDong)}<span>${escapeHTML(cb.nhanTrangThai)}</span></span>`;
+        }
+
+        const slots = Array.isArray(data.slots) ? data.slots : [];
+        if (slots.length === 0) {
+            // Khi Bộ phận Tiếp nhận kéo thả ra ngoài lịch biểu -> biến mất sạch không để lại dấu vết!
+            slotsEl.innerHTML = `
+                <div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-white/80 px-4 py-3 text-xs text-slate-500 text-center">
+                    Hiện chưa có lịch phân công trực. Khi Bộ phận Tiếp nhận kéo thả bạn vào Thời khóa biểu hoặc chuyển đơn xử lý, thẻ lịch sẽ tự động xuất hiện ngay tại đây.
+                </div>
+            `;
+            return;
+        }
+
+        // Thống nhất 100% cùng mẫu thẻ màu xanh dương (và tự chuyển sang màu vàng khi đang Chờ bổ sung hồ sơ) như bên Thời khóa biểu Tiếp nhận!
+        slotsEl.innerHTML = slots.map(s => renderTheCanBoThongNhatHTML(s, { draggable: false, showSlotHeader: true })).join('');
+    } catch {
+        // Bỏ qua lỗi mạng tạm thời trong quá trình polling nền
     }
 }
 
@@ -1451,11 +1995,25 @@ async function loadDonThu() {
                 } else if (d.trang_thai_hien_tai === 'Từ chối tiếp nhận') {
                     actionHtml = `<span class="text-xs text-rose-700 font-semibold block">✕ Đã từ chối tiếp nhận</span>`;
                 } else {
+                    const isChoBS = d.trang_thai_hien_tai === 'Yêu cầu bổ sung hồ sơ';
+                    const boxCls = isChoBS
+                        ? 'bg-gradient-to-br from-amber-50 to-yellow-50/90 border-2 border-amber-400 text-amber-950'
+                        : 'bg-gradient-to-br from-sky-50 to-teal-50/75 border-2 border-sky-300 text-slate-900';
+                    const dotCls = isChoBS
+                        ? 'bg-amber-500 ring-amber-100'
+                        : 'bg-emerald-500 ring-emerald-100';
+                    const shortSpec = (d.nhiem_vu_can_bo || '').replace(/^Chuyên môn:\s*/i, '').slice(0, 58);
                     actionHtml = `
-                        <div class="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded p-2">
-                            Đã chuyển sang chuyên môn:<br/>
-                            <strong class="text-slate-900">${escapeHTML(d.ten_can_bo || d.ma_can_bo || 'Cán bộ chuyên môn')}</strong>
-                            ${d.ma_can_bo ? `<span class="text-slate-500"> (${escapeHTML(d.ma_can_bo)})</span>` : ''}
+                        <div class="p-2 rounded-xl ${boxCls} text-[10px] space-y-1 shadow-2xs">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs leading-none">🧑‍⚕️</span>
+                                <span class="w-2 h-2 rounded-full ${dotCls} ring-2 shrink-0"></span>
+                                <strong class="text-slate-950 truncate">${escapeHTML(d.ten_can_bo || d.ma_can_bo || 'Cán bộ chuyên môn')}</strong>
+                            </div>
+                            <div class="font-bold ${isChoBS ? 'text-amber-900' : 'text-sky-900'}">
+                                ${isChoBS ? '⏳ Đang chờ bổ sung hồ sơ' : '✓ Đang xử lý chuyên môn'}
+                            </div>
+                            ${shortSpec ? `<div class="text-[9px] text-slate-700 line-clamp-2">${escapeHTML(d.chuc_vu_can_bo || 'Cán bộ chuyên môn BHYT')} • ${escapeHTML(shortSpec)}</div>` : ''}
                         </div>
                     `;
                 }
@@ -1761,6 +2319,7 @@ async function submitBoSungHoSo(e) {
     if (!data.success) return alert(data.error || 'Không thể gửi yêu cầu bổ sung hồ sơ.');
     closeModal('modalBoSungHoSo');
     loadDonThu();
+    taiLichHomNayCanBo(true);
 }
 
 function moPopupPhanHoi(maDon, maCanBo) {
@@ -1787,6 +2346,7 @@ async function submitPhanHoi(e) {
     if (!data.success) return alert(data.error || 'Không thể trả kết quả giải quyết.');
     closeModal('modalPhanHoi');
     loadDonThu();
+    taiLichHomNayCanBo(true);
 }
 
 async function guiBoSungTuNguoiDan(e, maDon) {
@@ -1818,6 +2378,139 @@ async function guiBoSungTuNguoiDan(e, maDon) {
     }
 }
 
+let chiTietDonStepperState = null;
+
+function phanNhomCotMocVao4Buoc(lsList = []) {
+    const grouped = { 1: [], 2: [], 3: [], 4: [] };
+    lsList.forEach((ls, idx) => {
+        const st = normalizeClient(ls.trang_thai || '');
+        const entry = { ...ls, _mocSo: idx + 1 };
+        if (idx === 0 || st.includes('da gui')) {
+            grouped[1].push(entry);
+        } else if (st.includes('hoan thanh') || st.includes('phan hoi')) {
+            grouped[4].push(entry);
+        } else if (st.includes('bo sung') || st.includes('chuyen can bo') || st.includes('dang xu ly')) {
+            grouped[3].push(entry);
+        } else if (st.includes('tiep nhan') || st.includes('tu choi') || st.includes('kiem duyet')) {
+            grouped[2].push(entry);
+        } else {
+            grouped[3].push(entry);
+        }
+    });
+    return grouped;
+}
+
+function chonBuocCotMocHoSo(stepKey) {
+    if (!chiTietDonStepperState) return;
+    chiTietDonStepperState.selected = stepKey; // 1 | 2 | 3 | 4 | 'ALL'
+    renderKhungStepperTichHopHoSo();
+}
+
+function renderKhungStepperTichHopHoSo() {
+    const host = document.getElementById('ct_stepperIntegratedHost');
+    if (!host || !chiTietDonStepperState) return;
+    const { steps, grouped, lsList, selected } = chiTietDonStepperState;
+
+    const circleStyle = (st, isSelected) => {
+        const ring = isSelected ? ' ring-4 ring-sky-200 scale-105' : '';
+        if (st === 'done') return `bg-emerald-600 text-white border-emerald-600${ring}`;
+        if (st === 'current') return `bg-sky-600 text-white border-sky-600${ring}`;
+        if (st === 'warn') return `bg-amber-500 text-slate-950 border-amber-500${ring}`;
+        if (st === 'error') return `bg-rose-600 text-white border-rose-600${ring}`;
+        return `bg-white text-slate-400 border-slate-300${ring}`;
+    };
+
+    const circleGlyph = (st, num) => {
+        if (st === 'done') return '✓';
+        if (st === 'warn') return '!';
+        if (st === 'error') return '✕';
+        return String(num);
+    };
+
+    const connectorCls = (leftStep, rightStep) => {
+        if (rightStep.state === 'error') return 'bg-rose-400';
+        if (leftStep.state === 'done' && rightStep.state !== 'wait') return 'bg-emerald-500';
+        if (leftStep.state === 'done') return 'bg-sky-300';
+        return 'bg-slate-200';
+    };
+
+    // Dải tròn o───o───o───o
+    const stepperHtml = `
+        <div class="flex items-start justify-between px-1">
+            ${steps.map((s, idx) => {
+                const isSel = selected === s.num;
+                const countMoc = (grouped[s.num] || []).length;
+                const clickable = s.state !== 'wait' || countMoc > 0;
+                const nodeBtn = `
+                    <button type="button"
+                        ${clickable ? `onclick="chonBuocCotMocHoSo(${s.num})"` : 'disabled'}
+                        class="flex flex-col items-center gap-1 group focus:outline-none ${clickable ? 'cursor-pointer' : 'cursor-default opacity-65'} min-w-[68px]">
+                        <span class="w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-extrabold transition-all ${circleStyle(s.state, isSel)}">
+                            ${circleGlyph(s.state, s.num)}
+                        </span>
+                        <span class="text-[10px] font-bold text-center leading-tight ${isSel ? 'text-sky-900' : (s.state === 'wait' ? 'text-slate-400' : 'text-slate-700')}">
+                            ${escapeHTML(s.shortLabel)}
+                        </span>
+                    </button>
+                `;
+                const lineHtml = idx < steps.length - 1
+                    ? `<div class="flex-1 h-[2.5px] mt-4 mx-1 rounded-full ${connectorCls(s, steps[idx + 1])}"></div>`
+                    : '';
+                return nodeBtn + lineHtml;
+            }).join('')}
+        </div>
+    `;
+
+    // Chi tiết xử lý tích hợp ngay dưới dải o-o-o-o
+    const activeItems = selected === 'ALL'
+        ? lsList.map((ls, i) => ({ ...ls, _mocSo: i + 1 }))
+        : (grouped[selected] || []);
+
+    const activeStepObj = steps.find(s => s.num === selected);
+    const detailHeaderTitle = selected === 'ALL'
+        ? `Toàn bộ tiến trình (${lsList.length} mốc)`
+        : `${activeStepObj?.shortLabel || `Bước ${selected}`} (${activeItems.length} mốc)`;
+
+    const renderCompactLogRow = (ls) => {
+        const timeText = ls.ngay_va_gio
+            ? new Date(ls.ngay_va_gio).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+            : '';
+        return `
+            <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 space-y-1">
+                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold shrink-0">M${ls._mocSo}</span>
+                        <strong class="text-slate-950 text-[11px]">${escapeHTML(ls.trang_thai || '')}</strong>
+                        ${ls.ma_can_bo ? `<span class="text-[10px] font-semibold text-sky-900 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">👤 ${escapeHTML(ls.ten_can_bo || ls.ma_can_bo)} (${escapeHTML(ls.ma_can_bo)})</span>` : ''}
+                    </div>
+                    <span class="text-[10px] font-mono text-slate-500 shrink-0">${escapeHTML(timeText)}</span>
+                </div>
+                ${ls.noi_dung_xu_ly ? `<p class="text-[11px] text-slate-600 leading-snug">${escapeHTML(ls.noi_dung_xu_ly)}</p>` : ''}
+            </div>
+        `;
+    };
+
+    host.innerHTML = `
+        <div class="bg-slate-50/90 border border-slate-200 rounded-2xl p-3.5 space-y-3">
+            ${stepperHtml}
+            <div class="pt-2.5 border-t border-slate-200/80 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold text-slate-800 uppercase tracking-wide">📌 ${escapeHTML(detailHeaderTitle)}</span>
+                    <button type="button" onclick="chonBuocCotMocHoSo(${selected === 'ALL' ? (chiTietDonStepperState.defaultStep || 1) : `'ALL'`})"
+                        class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border transition-colors ${selected === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'}">
+                        ${selected === 'ALL' ? 'Thu gọn 1 bước' : `Xem tất cả (${lsList.length})`}
+                    </button>
+                </div>
+                <div class="space-y-1.5">
+                    ${activeItems.length > 0
+                        ? activeItems.map(renderCompactLogRow).join('')
+                        : '<div class="text-[11px] text-slate-400 italic py-1">Chưa có cập nhật xử lý ở bước này.</div>'}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
 async function moPopupChiTietDon(maDon, focusBoSung = false) {
     const qParams = new URLSearchParams();
     if (currentUser?.vai_tro) qParams.set('vaiTro', currentUser.vai_tro);
@@ -1834,94 +2527,94 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
     const isDone = tt === 'Đã hoàn thành';
     const hasAccepted = Boolean(d.ma_can_bo) || tt === 'Đang xử lý' || isNeedMore || isDone;
 
-    // 4 cột mốc tổng quan đơn giản cho người dân nhìn 1 giây hiểu ngay
+    // 4 cột mốc tròn o-o-o-o tích hợp trực tiếp chi tiết xử lý ngay bên dưới
     const stepsOverview = [
-        { label: '1. Đã gửi đơn', active: true, state: 'done' },
-        {
-            label: isRejected ? '2. Từ chối tiếp nhận' : '2. Tiếp nhận & chuyển',
-            active: hasAccepted || isRejected,
-            state: isRejected ? 'error' : (hasAccepted ? 'done' : 'wait')
-        },
-        {
-            label: isNeedMore ? '3. Chờ bổ sung hồ sơ' : '3. Chuyên môn xử lý',
-            active: hasAccepted && !isRejected,
-            state: isDone ? 'done' : (isNeedMore ? 'warn' : (hasAccepted ? 'current' : 'wait'))
-        },
-        {
-            label: '4. Có kết quả',
-            active: isDone,
-            state: isDone ? 'done' : 'wait'
-        }
+        { num: 1, shortLabel: 'Đã gửi', state: 'done' },
+        { num: 2, shortLabel: isRejected ? 'Từ chối' : 'Tiếp nhận', state: isRejected ? 'error' : (hasAccepted ? 'done' : 'current') },
+        { num: 3, shortLabel: isNeedMore ? 'Bổ sung' : 'Chuyên môn', state: isDone ? 'done' : (isNeedMore ? 'warn' : (hasAccepted && !isRejected ? 'current' : 'wait')) },
+        { num: 4, shortLabel: 'Kết quả', state: isDone ? 'done' : 'wait' }
     ];
 
-    const stepColor = (st) => {
-        if (st === 'done') return 'bg-emerald-600 text-white border-emerald-600';
-        if (st === 'current') return 'bg-sky-600 text-white border-sky-600';
-        if (st === 'warn') return 'bg-amber-500 text-slate-950 border-amber-500';
-        if (st === 'error') return 'bg-rose-600 text-white border-rose-600';
-        return 'bg-slate-100 text-slate-400 border-slate-200';
+    const grouped = phanNhomCotMocVao4Buoc(lsList);
+    let defaultStep = 1;
+    if (isDone && grouped[4].length > 0) defaultStep = 4;
+    else if (hasAccepted && !isRejected && grouped[3].length > 0) defaultStep = 3;
+    else if ((hasAccepted || isRejected) && grouped[2].length > 0) defaultStep = 2;
+
+    chiTietDonStepperState = {
+        steps: stepsOverview,
+        grouped,
+        lsList,
+        defaultStep,
+        selected: defaultStep
     };
 
     const isOwnerCitizen = currentUser?.vai_tro === 'NGUOI_DAN' && (!currentUser?.ma_lien_ket || currentUser.ma_lien_ket === d.ma_dinh_danh);
     const isStaffViewer = currentUser?.vai_tro === 'CAN_BO' || currentUser?.vai_tro === 'TIEP_NHAN' || currentUser?.vai_tro === 'ADMIN';
     const nhomInfo = timNhomQuyenLoiTheoTen(d.loai_thu);
     const hsBHYT = data.hoSoBHYT || null;
+    const ngayGuiGon = d.ngay_gui
+        ? new Date(d.ngay_gui).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
+        : '---';
+    const loaiDonGon = (nhomInfo.tenHienThi || d.loai_thu || '')
+        .replace(/^Đề nghị\s+/i, '')
+        .replace(/^Yêu cầu\s+/i, '');
 
     document.getElementById('ct_title').innerText = `Hồ Sơ ${d.ma_don_thu} — ${nhanTrangThaiDonGian(tt)}`;
     document.getElementById('ct_body').innerHTML = `
-        <!-- Thanh tiến trình 4 bước tổng quan -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            ${stepsOverview.map(st => `
-                <div class="px-2.5 py-2 rounded-xl border text-center text-[11px] font-bold ${stepColor(st.state)}">
-                    ${escapeHTML(st.label)}
-                </div>
-            `).join('')}
-        </div>
+        <!-- 1. CỘT MỐC TRÒN o-o-o-o TÍCH HỢP CHI TIẾT XỬ LÝ NGAY BÊN DƯỚI -->
+        <div id="ct_stepperIntegratedHost"></div>
 
-        <!-- Thông tin tóm tắt đơn -->
-        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-                <strong class="text-sm text-slate-950">${escapeHTML(d.tieu_de)}</strong>
-                <div class="flex flex-wrap items-center gap-1.5">
+        <!-- 2. THÔNG TIN HỒ SƠ TINH GỌN (ÍT CHỮ, ĐẦY ĐỦ THÔNG TIN) -->
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+            <div class="flex flex-wrap justify-between items-start gap-2 pb-2 border-b border-slate-100">
+                <strong class="text-sm text-slate-950 leading-snug">${escapeHTML(d.tieu_de)}</strong>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     ${renderBadgeSLA(d.sla)}
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${badgeTrangThai(tt)}">${escapeHTML(nhanTrangThaiDonGian(tt))}</span>
                 </div>
             </div>
-            <div class="text-slate-700"><strong>Người gửi:</strong> ${escapeHTML(d.ten_nguoi_dan || d.ma_dinh_danh)} (CCCD: ${escapeHTML(d.ma_dinh_danh)}) • <strong>Ngày gửi:</strong> ${d.ngay_gui ? new Date(d.ngay_gui).toLocaleString('vi-VN') : '---'}</div>
-            <div class="text-slate-700"><strong>Loại đơn:</strong> <span class="font-semibold text-teal-800">${escapeHTML(nhomInfo.tenHienThi || d.loai_thu)}</span></div>
-            <div class="text-[11px] text-teal-900 bg-teal-50/70 border border-teal-200 rounded-lg px-2.5 py-1.5">
-                <strong>🔎 Phạm vi đối chiếu chuyên môn:</strong> ${escapeHTML(nhomInfo.canBoXuLy || '')}
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] text-slate-700">
+                <div><span class="text-slate-500">Người gửi:</span> <strong class="text-slate-950">${escapeHTML(d.ten_nguoi_dan || d.ma_dinh_danh)}</strong> <span class="font-mono text-slate-500">(${escapeHTML(d.ma_dinh_danh)})</span></div>
+                <div><span class="text-slate-500">Ngày gửi:</span> <strong class="text-slate-900">${escapeHTML(ngayGuiGon)}</strong></div>
+                <div class="truncate" title="${escapeHTML(nhomInfo.tenHienThi || d.loai_thu)}"><span class="text-slate-500">Loại đơn:</span> <strong class="text-teal-800">${escapeHTML(loaiDonGon)}</strong></div>
+                <div><span class="text-slate-500">Phụ trách:</span> ${d.ten_can_bo ? `<strong class="text-slate-950">${escapeHTML(d.ten_can_bo)}</strong> <span class="font-mono text-slate-500">(${escapeHTML(d.ma_can_bo || '')})</span>` : '<span class="text-slate-400">Chờ phân công</span>'}</div>
             </div>
-            ${d.ten_can_bo ? `<div class="text-slate-700"><strong>Cán bộ chuyên môn xử lý:</strong> <span class="font-bold text-slate-950">${escapeHTML(d.ten_can_bo)}</span> <span class="text-slate-500">(Mã: ${escapeHTML(d.ma_can_bo || '')})</span></div>` : ''}
-            <div><strong>Nội dung đơn:</strong><pre class="whitespace-pre-wrap font-sans bg-white p-2.5 rounded-lg border border-slate-200 mt-1 text-slate-700">${escapeHTML(d.noi_dung)}</pre></div>
+
+            <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 text-xs text-slate-800">
+                <div class="text-[10px] font-bold uppercase text-slate-500 mb-0.5">Nội dung</div>
+                <div class="whitespace-pre-wrap leading-relaxed">${escapeHTML(d.noi_dung)}</div>
+            </div>
+
             ${(() => {
                 const tepList = layDanhSachTepDon(d);
                 if (tepList.length === 0) {
-                    return '<div class="text-[11px] text-amber-800">⚠️ Công dân chưa đính kèm tệp chứng từ nào cho đơn này.</div>';
+                    return '<div class="text-[11px] text-amber-800">⚠️ Chưa đính kèm chứng từ.</div>';
                 }
                 return `
-                    <div class="space-y-1.5 pt-1">
-                        <div class="text-[11px] font-bold text-slate-800">📎 Giấy tờ công dân đã nộp (${tepList.length} tệp riêng):</div>
-                        <div class="divide-y divide-slate-200 border border-slate-200 rounded-lg bg-white overflow-hidden">
+                    <div class="space-y-1.5">
+                        <div class="text-[11px] font-bold text-slate-700">📎 Chứng từ (${tepList.length})</div>
+                        <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50/50 overflow-hidden">
                             ${tepList.map((f, idx) => {
                                 const isPdf = String(f.kieu || '').toUpperCase() === 'PDF' || String(f.url || '').toLowerCase().endsWith('.pdf');
                                 return `
-                                    <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                                            ${!isPdf ? `<img src="${escapeHTML(f.url)}" alt="${escapeHTML(f.loaiGiayTo)}" onclick='moXemTruocAnh(${JSON.stringify(f.url)}, ${JSON.stringify(f.loaiGiayTo)})' class="w-11 h-11 object-cover rounded-lg border border-slate-300 cursor-zoom-in shrink-0">` : '<span class="w-11 h-11 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-lg shrink-0">📄</span>'}
+                                    <div class="px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]">
+                                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                                            ${!isPdf ? `<img src="${escapeHTML(f.url)}" alt="${escapeHTML(f.loaiGiayTo)}" onclick='moXemTruocAnh(${JSON.stringify(f.url)}, ${JSON.stringify(f.loaiGiayTo)})' class="w-10 h-10 object-cover rounded-lg border border-slate-300 hover:border-sky-500 cursor-zoom-in shrink-0 transition-colors">` : '<span class="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-base shrink-0">📄</span>'}
                                             <div class="min-w-0">
-                                                <div class="font-semibold text-slate-900">${idx + 1}. ${escapeHTML(f.loaiGiayTo)}</div>
-                                                <div class="text-[10px] text-slate-500 truncate">${isPdf ? 'PDF' : 'Hình ảnh'} • ${escapeHTML(f.tenTep || '')}</div>
+                                                <div class="font-semibold text-slate-900 truncate">${idx + 1}. ${escapeHTML(f.loaiGiayTo)}</div>
+                                                <div class="text-[10px] text-slate-500 truncate">${escapeHTML(f.tenTep || (isPdf ? 'PDF' : 'Hình ảnh'))}</div>
                                             </div>
                                         </div>
                                         ${!isPdf ? `
                                             <button type="button" onclick='moXemTruocAnh(${JSON.stringify(f.url)}, ${JSON.stringify(f.loaiGiayTo)})'
-                                                class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-semibold shrink-0">
-                                                👁️ Xem ảnh
+                                                class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] shrink-0 transition-colors">
+                                                🔍 Xem &amp; Zoom
                                             </button>
                                         ` : `
                                             <a href="${escapeHTML(f.url)}" target="_blank"
-                                                class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-semibold shrink-0">
+                                                class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-bold text-[10px] shrink-0">
                                                 Mở PDF &nearr;
                                             </a>
                                         `}
@@ -1934,38 +2627,31 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
             })()}
         </div>
 
-        <!-- Khung đối chiếu Thẻ BHYT cơ bản dành cho Cán bộ (BẢO MẬT: KHÔNG hiển thị bệnh án riêng tư) -->
+        <!-- 3. THẺ BHYT ĐỐI CHIẾU GỌN 1 DÒNG (CHỈ CÁN BỘ — BẤM ĐỂ MỞ RỘNG) -->
         ${isStaffViewer && hsBHYT ? `
-            <details open class="bg-sky-50/70 border border-sky-200 rounded-xl overflow-hidden text-xs">
-                <summary class="px-3.5 py-2.5 font-bold text-sky-950 cursor-pointer select-none flex justify-between items-center gap-2">
-                    <span>🪪 Đối chiếu Thẻ BHYT cơ bản của công dân</span>
-                    <span class="text-[10px] font-medium text-sky-700">🔒 Bảo mật: Không tự đọc bệnh án</span>
+            <details class="bg-sky-50/70 border border-sky-200 rounded-xl overflow-hidden text-xs">
+                <summary class="px-3 py-2 font-bold text-sky-950 cursor-pointer select-none flex flex-wrap justify-between items-center gap-2 text-[11px]">
+                    <span>🪪 Thẻ BHYT: <span class="font-mono">${escapeHTML(hsBHYT.ma_the_bhyt || '---')}</span> • Mức ${escapeHTML(hsBHYT.muc_huong_co_ban || 80)}% • ${escapeHTML(hsBHYT.noi_dang_ky_kcb || '---')}</span>
+                    <span class="text-[10px] font-semibold text-sky-700">Chi tiết thẻ ▾</span>
                 </summary>
-                <div class="px-3.5 pb-3 pt-2 border-t border-sky-200/70 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-700">
-                    <div>Mã thẻ BHYT: <strong class="font-mono text-slate-950">${escapeHTML(hsBHYT.ma_the_bhyt || '---')}</strong></div>
-                    <div>Mức hưởng cơ bản: <strong class="text-slate-950">Mã ${escapeHTML(hsBHYT.ma_quyen_loi || 4)} (${escapeHTML(hsBHYT.muc_huong_co_ban || 80)}%)</strong></div>
-                    <div class="sm:col-span-2">Nơi ĐK KCB ban đầu: <strong class="text-slate-950">${escapeHTML(hsBHYT.noi_dang_ky_kcb || '---')}</strong></div>
-                    <div>Mốc 5 năm liên tục: <strong class="text-slate-950">${hsBHYT.du_5_nam_lien_tuc ? 'Đã đủ 5 năm liên tục' : 'Chưa đủ 5 năm'}</strong></div>
-                    <div>Khu vực: <strong class="text-slate-950">${escapeHTML(hsBHYT.khu_vuc_sinh_song || 'TP. Hồ Chí Minh')}</strong></div>
-                    <div class="sm:col-span-2 text-[10px] text-slate-500 pt-1 border-t border-sky-200/60">
-                        * Chi tiết ca khám/phẫu thuật/vật tư chỉ đối chiếu trên file chứng từ công dân tự đính kèm. Nếu thiếu, bấm <strong>Yêu cầu bổ sung giấy tờ</strong>.
-                    </div>
+                <div class="px-3 pb-2.5 pt-2 border-t border-sky-200/70 grid grid-cols-2 gap-1.5 text-[11px] text-slate-700">
+                    <div>Mã quyền lợi: <strong>Mã ${escapeHTML(hsBHYT.ma_quyen_loi || 4)} (${escapeHTML(hsBHYT.muc_huong_co_ban || 80)}%)</strong></div>
+                    <div>5 năm liên tục: <strong>${hsBHYT.du_5_nam_lien_tuc ? 'Đã đủ' : 'Chưa đủ'}</strong></div>
+                    <div class="col-span-2">Khu vực: <strong>${escapeHTML(hsBHYT.khu_vuc_sinh_song || 'TP. Hồ Chí Minh')}</strong></div>
                 </div>
             </details>
         ` : ''}
 
-        <!-- Khung người dân bổ sung giấy tờ trực tiếp khi đang Chờ bổ sung hồ sơ -->
+        <!-- 4. KHUNG BỔ SUNG GIẤY TỜ (KHI CHỜ BỔ SUNG) -->
         ${isNeedMore && isOwnerCitizen ? `
             <form id="formNguoiDanBoSung" onsubmit="guiBoSungTuNguoiDan(event, '${escapeHTML(d.ma_don_thu)}')"
-                class="bg-amber-50 border-2 border-amber-300 rounded-xl p-3.5 space-y-2.5">
+                class="bg-amber-50 border-2 border-amber-300 rounded-xl p-3 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-1">
-                    <div class="font-bold text-amber-950 text-xs">📎 Nộp bổ sung từng giấy tờ còn thiếu</div>
-                    <span class="text-[10px] text-amber-900 bg-white border border-amber-300 px-2 py-0.5 rounded-full font-medium">
-                        Ảnh (.JPG, .PNG, .WEBP) &amp; .PDF • Tối đa 10MB/tệp
-                    </span>
+                    <div class="font-bold text-amber-950 text-xs">📎 Nộp bổ sung giấy tờ còn thiếu</div>
+                    <span class="text-[10px] text-amber-900 bg-white border border-amber-300 px-2 py-0.5 rounded-full font-medium">Ảnh / .PDF ≤10MB</span>
                 </div>
                 <textarea name="ghiChuBoSung" rows="2" placeholder="Ghi ngắn gọn giấy tờ bạn vừa bổ sung..."
-                    class="w-full border border-amber-300 rounded-lg px-3 py-2 text-xs bg-white"></textarea>
+                    class="w-full border border-amber-300 rounded-lg px-3 py-1.5 text-xs bg-white"></textarea>
                 <div class="space-y-1.5">
                     ${[...(nhomInfo.giayToCanNop || []).map(x => x.replace(/^Thiếu\s+/i, '')), 'Giấy tờ bổ sung khác'].map((lbl, idx) => {
                         const iId = `bsSlotFile_${idx}`;
@@ -1973,11 +2659,11 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
                         const cId = `bsSlotClear_${idx}`;
                         const pId = `bsSlotPrev_${idx}`;
                         return `
-                            <div class="p-2 rounded-lg border border-amber-200 bg-white space-y-2">
+                            <div class="p-2 rounded-lg border border-amber-200 bg-white space-y-1.5">
                                 <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
                                     <div class="min-w-0 flex-1">
                                         <div class="text-[11px] font-semibold text-slate-800">${idx + 1}. ${escapeHTML(lbl)}</div>
-                                        <div id="${nId}" class="text-[10px] text-slate-400 truncate">Chưa chọn tệp (.JPG, .PNG, .WEBP, .PDF)</div>
+                                        <div id="${nId}" class="text-[10px] text-slate-400 truncate">Chưa chọn tệp</div>
                                     </div>
                                     <div class="flex items-center gap-1.5 shrink-0">
                                         <input type="file" id="${iId}" class="hidden bs-doc-file" data-doc-label="${escapeHTML(lbl)}"
@@ -1996,65 +2682,32 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
                         `;
                     }).join('')}
                 </div>
-                <div class="flex justify-end pt-1">
+                <div class="flex justify-end">
                     <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-1.5 rounded-lg text-xs">
-                        Gửi bổ sung để xử lý tiếp
+                        Gửi bổ sung
                     </button>
                 </div>
             </form>
         ` : ''}
 
-        <!-- Phiếu phản hồi kết quả cuối cùng -->
+        <!-- 5. KẾT QUẢ GIẢI QUYẾT CUỐI CÙNG (NẾU ĐÃ CÓ) -->
         ${data.phieuPhanHoi.length > 0 ? `
-            <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-300 space-y-1.5">
-                <div class="font-bold text-emerald-900">✓ Kết Quả Giải Quyết Đơn</div>
+            <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-300 space-y-1.5">
+                <div class="font-bold text-emerald-900 text-xs">✓ Kết Quả Giải Quyết</div>
                 ${data.phieuPhanHoi.map(p => `
-                    <div class="bg-white p-3 rounded-lg border border-emerald-200 space-y-1">
-                        <div class="font-bold text-slate-950">${escapeHTML(p.ma_phieu)} — ${escapeHTML(p.tieu_de)}</div>
+                    <div class="bg-white p-2.5 rounded-lg border border-emerald-200 space-y-1 text-xs">
+                        <div class="flex flex-wrap justify-between gap-1">
+                            <strong class="text-slate-950">${escapeHTML(p.ma_phieu)} — ${escapeHTML(p.tieu_de)}</strong>
+                            <span class="text-[10px] text-slate-500">👤 ${escapeHTML(p.ten_can_bo || 'Chuyên môn')}${p.ma_can_bo ? ` (${escapeHTML(p.ma_can_bo)})` : ''}</span>
+                        </div>
                         <p class="text-slate-700 leading-relaxed">${escapeHTML(p.noi_dung)}</p>
-                        <div class="text-[11px] text-slate-500">Cán bộ trả kết quả: <strong>${escapeHTML(p.ten_can_bo || 'Cán bộ chuyên môn')}</strong>${p.ma_can_bo ? ` (Mã: ${escapeHTML(p.ma_can_bo)})` : ''}</div>
                     </div>
                 `).join('')}
             </div>
         ` : ''}
-
-        <!-- DẢI CỘT MỐC XỬ LÝ DỌC CHI TIẾT THEO THỜI GIAN -->
-        <div class="space-y-2.5">
-            <div class="flex justify-between items-center">
-                <span class="font-bold text-slate-900 uppercase text-[11px]">📍 Các Cột Mốc Xử Lý Hồ Sơ (${lsList.length} mốc)</span>
-                <span class="text-[10px] text-slate-500">Tự động cập nhật thêm mỗi khi có bước mới</span>
-            </div>
-            <div class="relative pl-6 space-y-3 before:content-[''] before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                ${lsList.map((ls, idx) => {
-                    const st = ls.trang_thai || '';
-                    const isWarn = st.includes('bổ sung');
-                    const isErr = st.includes('Từ chối') || st.includes('ROLLBACK');
-                    const isOk = st.includes('hoàn thành');
-                    const dotClass = isOk
-                        ? 'bg-emerald-600 text-white'
-                        : (isWarn ? 'bg-amber-500 text-slate-950' : (isErr ? 'bg-rose-600 text-white' : 'bg-sky-600 text-white'));
-                    const timeText = ls.ngay_va_gio ? new Date(ls.ngay_va_gio).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
-                    return `
-                        <div class="relative bg-white border border-slate-200 rounded-xl p-3 shadow-2xs space-y-1">
-                            <span class="absolute -left-6 top-3 w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ring-2 ring-white ${dotClass}">
-                                ${idx + 1}
-                            </span>
-                            <div class="flex flex-wrap justify-between items-start gap-2">
-                                <div class="font-bold text-slate-950">Mốc ${idx + 1}: ${escapeHTML(st)}</div>
-                                <span class="text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded shrink-0">🕐 ${escapeHTML(timeText)}</span>
-                            </div>
-                            ${ls.ma_can_bo ? `
-                                <div class="text-[11px] text-sky-900 bg-sky-50 border border-sky-200 rounded px-2 py-1 inline-block">
-                                    👤 Cán bộ: <strong>${escapeHTML(ls.ten_can_bo || ls.ma_can_bo)}</strong> • Mã: <strong class="font-mono">${escapeHTML(ls.ma_can_bo)}</strong>${ls.chuc_vu ? ` (${escapeHTML(ls.chuc_vu)})` : ''}
-                                </div>
-                            ` : ''}
-                            <p class="text-slate-700 leading-relaxed">${escapeHTML(ls.noi_dung_xu_ly || '')}</p>
-                        </div>
-                    `;
-                }).join('') || '<p class="text-slate-400">Chưa có cột mốc nào được ghi nhận.</p>'}
-            </div>
-        </div>
     `;
+
+    renderKhungStepperTichHopHoSo();
     openModal('modalChiTietDon');
     if (focusBoSung) {
         setTimeout(() => {

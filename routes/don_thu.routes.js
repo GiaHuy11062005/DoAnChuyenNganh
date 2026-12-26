@@ -312,7 +312,137 @@ function layBuoiVaNgayVN(dateInput) {
     };
 }
 
-// Lịch xử lý đơn thư trong tuần dành riêng cho Bộ phận Tiếp nhận (theo Ngày & Buổi Sáng/Chiều + Cán bộ chuyên môn + Trạng thái)
+function rutGonChuyenMonCanBo(nhiemVu = '', chucVu = '') {
+    const clean = String(nhiemVu || '')
+        .replace(/^Chuyên môn:\s*/i, '')
+        .trim();
+    if (clean) return clean;
+    return String(chucVu || 'Cán bộ chuyên môn BHYT').trim();
+}
+
+function dinhDangTrangThaiHoatDongHomNay(lastTodayTs, soThaoTacHomNay = 0) {
+    if (!lastTodayTs) {
+        return {
+            dangHoatDong: false,
+            mucHoatDong: 'CHUA_HOAT_DONG',
+            soPhutTruoc: null,
+            soThaoTacHomNay: 0,
+            nhanTrangThai: 'Chưa có lịch sử xử lý đơn hôm nay'
+        };
+    }
+    const dt = new Date(lastTodayTs);
+    if (Number.isNaN(dt.getTime())) {
+        return {
+            dangHoatDong: false,
+            mucHoatDong: 'CHUA_HOAT_DONG',
+            soPhutTruoc: null,
+            soThaoTacHomNay: Number(soThaoTacHomNay) || 0,
+            nhanTrangThai: 'Chưa xác định thời gian hoạt động'
+        };
+    }
+    const diffMin = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 60000));
+    const gioPhut = layBuoiVaNgayVN(dt)?.gioPhut || '';
+    let nhan = '';
+    if (diffMin === 0) nhan = `Đang hoạt động • Vừa xử lý xong (<1 phút trước)`;
+    else if (diffMin < 60) nhan = `Đang hoạt động • ${diffMin} phút trước`;
+    else {
+        const h = Math.floor(diffMin / 60);
+        const m = diffMin % 60;
+        nhan = `Hoạt động ${h} giờ${m > 0 ? ` ${m} phút` : ''} trước (${gioPhut})`;
+    }
+    return {
+        dangHoatDong: diffMin <= 45,
+        mucHoatDong: diffMin <= 45 ? 'ONLINE' : 'RECENT_TODAY',
+        soPhutTruoc: diffMin,
+        gioGanNhat: gioPhut,
+        soThaoTacHomNay: Number(soThaoTacHomNay) || 0,
+        nhanTrangThai: nhan
+    };
+}
+
+function taoMaLichTKB(dateKey, buoi, maCanBo) {
+    // Ràng buộc cột LICH_TIEP_DAN.MA_LICH_TIEP là VARCHAR(20)
+    const compactDate = String(dateKey || '').replace(/-/g, '').slice(2, 8); // YYMMDD (6 ký tự)
+    const bCode = buoi === 'CHIEU' ? 'C' : 'S';
+    const rawCb = String(maCanBo || '').toUpperCase().replace(/[^A-Z0-9_]/g, '');
+    const shortCb = rawCb.length <= 10 ? rawCb : rawCb.slice(-10);
+    return `T${compactDate}${bCode}_${shortCb}`.slice(0, 20);
+}
+
+function parseHinhThucTKB(hinhThuc = '') {
+    const raw = String(hinhThuc || '').trim();
+    if (!raw.startsWith('TKB|')) return null;
+    const parts = raw.split('|');
+    const buoi = parts[1] === 'CHIEU' ? 'CHIEU' : 'SANG';
+    const ghiChu = (parts.slice(2).join('|') || 'Trực xử lý chuyên môn').trim();
+    return { buoi, ghiChu };
+}
+
+async function taiTrangThaiHoatDongCanBoHomNay(maCanBoFilter = '') {
+    const todayKey = layBuoiVaNgayVN(new Date()).dateKey;
+    const res = await pool.query(
+        `SELECT c.MA_CAN_BO, c.TEN_CAN_BO, c.CHUC_VU, c.NHIEM_VU, c.SDT,
+                t.VAI_TRO AS VAI_TRO_TK, t.TEN_DANG_NHAP,
+                act.LAST_TODAY_TS,
+                COALESCE(act.SO_THAO_TAC_HOM_NAY, 0)::int AS SO_THAO_TAC_HOM_NAY,
+                act.DON_GAN_NHAT,
+                COALESCE(cur.SO_DON_DANG_PHU_TRACH, 0)::int AS SO_DON_DANG_PHU_TRACH,
+                COALESCE(cur.SO_DON_DANG_XU_LY, 0)::int AS SO_DON_DANG_XU_LY,
+                COALESCE(cur.SO_DON_CHO_BO_SUNG, 0)::int AS SO_DON_CHO_BO_SUNG,
+                cur.DON_LIEN_QUAN_GAN_NHAT
+         FROM CAN_BO c
+         LEFT JOIN TAI_KHOAN t ON t.MA_LIEN_KET = c.MA_CAN_BO
+         LEFT JOIN LATERAL (
+             SELECT
+                 MAX(ct.NGAY_VA_GIO) AS LAST_TODAY_TS,
+                 COUNT(*)::int AS SO_THAO_TAC_HOM_NAY,
+                 (ARRAY_AGG(ct.MA_DON_THU ORDER BY ct.NGAY_VA_GIO DESC, ct.MA_CHI_TIET DESC))[1] AS DON_GAN_NHAT
+             FROM CHI_TIET_XU_LY_DON_THU ct
+             WHERE ct.MA_CAN_BO = c.MA_CAN_BO
+               AND TO_CHAR(ct.NGAY_VA_GIO, 'YYYY-MM-DD') = $2
+         ) act ON TRUE
+         LEFT JOIN LATERAL (
+             SELECT
+                 COUNT(*) FILTER (WHERE d.TRANG_THAI_HIEN_TAI IN ('Đang xử lý', 'Yêu cầu bổ sung hồ sơ'))::int AS SO_DON_DANG_PHU_TRACH,
+                 COUNT(*) FILTER (WHERE d.TRANG_THAI_HIEN_TAI = 'Đang xử lý')::int AS SO_DON_DANG_XU_LY,
+                 COUNT(*) FILTER (WHERE d.TRANG_THAI_HIEN_TAI = 'Yêu cầu bổ sung hồ sơ')::int AS SO_DON_CHO_BO_SUNG,
+                 (ARRAY_AGG(d.MA_DON_THU ORDER BY CASE WHEN d.TRANG_THAI_HIEN_TAI = 'Yêu cầu bổ sung hồ sơ' THEN 0 WHEN d.TRANG_THAI_HIEN_TAI = 'Đang xử lý' THEN 1 ELSE 2 END, d.NGAY_GUI DESC))[1] AS DON_LIEN_QUAN_GAN_NHAT
+             FROM DON_THU d
+             WHERE d.MA_CAN_BO = c.MA_CAN_BO
+               AND d.TRANG_THAI_HIEN_TAI IN ('Đang xử lý', 'Yêu cầu bổ sung hồ sơ')
+         ) cur ON TRUE
+         WHERE (t.VAI_TRO = 'CAN_BO' OR c.MA_CAN_BO LIKE 'CB_CM%')
+           AND ($1 = '' OR c.MA_CAN_BO = $1)
+         ORDER BY act.LAST_TODAY_TS DESC NULLS LAST, c.MA_CAN_BO ASC`,
+        [maCanBoFilter, todayKey]
+    );
+
+    return res.rows.map(cb => {
+        const hd = dinhDangTrangThaiHoatDongHomNay(cb.last_today_ts, cb.so_thao_tac_hom_nay);
+        const soChoBS = Number(cb.so_don_cho_bo_sung) || 0;
+        const soDangXL = Number(cb.so_don_dang_xu_ly) || 0;
+        const trangThaiHoSo = soChoBS > 0 ? 'CHO_BO_SUNG' : (soDangXL > 0 ? 'DANG_XU_LY' : 'SAN_SANG');
+        return {
+            ma_can_bo: cb.ma_can_bo,
+            ten_can_bo: cb.ten_can_bo,
+            chuc_vu: cb.chuc_vu || 'Cán bộ chuyên môn BHYT',
+            nhiem_vu: cb.nhiem_vu || '',
+            chuyen_mon_ngan: rutGonChuyenMonCanBo(cb.nhiem_vu, cb.chuc_vu),
+            sdt: cb.sdt || '',
+            ten_dang_nhap: cb.ten_dang_nhap || '',
+            so_don_dang_phu_trach: Number(cb.so_don_dang_phu_trach) || 0,
+            so_don_dang_xu_ly: soDangXL,
+            so_don_cho_bo_sung: soChoBS,
+            trangThaiHoSo,
+            ma_don_lien_quan: cb.don_lien_quan_gan_nhat || null,
+            don_xu_ly_gan_nhat: cb.don_gan_nhat || null,
+            last_today_ts: cb.last_today_ts || null,
+            ...hd
+        };
+    });
+}
+
+// Lịch xử lý đơn thư & Thời khóa biểu thông minh kéo-thả dành cho Bộ phận Tiếp nhận
 router.get('/api/don-thu/lich-tuan', async (req, res) => {
     try {
         await damBaoTaiKhoanChuyenMon();
@@ -328,6 +458,7 @@ router.get('/api/don-thu/lich-tuan', async (req, res) => {
         monday.setDate(monday.getDate() + diffToMonday + weekOffset * 7);
 
         const thuNames = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+        const todayKey = layBuoiVaNgayVN(new Date()).dateKey;
         const days = [];
         for (let i = 0; i < 7; i++) {
             const d = new Date(monday);
@@ -341,13 +472,12 @@ router.get('/api/don-thu/lich-tuan', async (req, res) => {
                 thu: thuNames[i],
                 ngayHienThi: `${dd}/${m}`,
                 ngayDayDu: `${dd}/${m}/${y}`,
-                laHomNay: dateKey === layBuoiVaNgayVN(new Date()).dateKey
+                laHomNay: dateKey === todayKey
             });
         }
         const dayKeySet = new Set(days.map(x => x.dateKey));
-        const todayKey = layBuoiVaNgayVN(new Date()).dateKey;
 
-        const [donRes, lichRes, cbRes] = await Promise.all([
+        const [donRes, lichRes, specialists] = await Promise.all([
             pool.query(
                 `SELECT d.*, n.HO_VA_TEN AS TEN_NGUOI_DAN,
                         c.TEN_CAN_BO, c.CHUC_VU AS CHUC_VU_CAN_BO, c.NHIEM_VU AS NHIEM_VU_CAN_BO,
@@ -362,31 +492,71 @@ router.get('/api/don-thu/lich-tuan', async (req, res) => {
                 [maCanBoFilter]
             ),
             pool.query(
-                `SELECT l.*, c.TEN_CAN_BO, c.CHUC_VU
+                `SELECT l.*, TO_CHAR(l.NGAY_TIEP, 'YYYY-MM-DD') AS NGAY_TIEP_STR,
+                        c.TEN_CAN_BO, c.CHUC_VU, c.NHIEM_VU
                  FROM LICH_TIEP_DAN l
                  LEFT JOIN CAN_BO c ON l.MA_CAN_BO = c.MA_CAN_BO
                  WHERE ($1 = '' OR l.MA_CAN_BO = $1)
-                 ORDER BY l.NGAY_TIEP ASC`,
+                 ORDER BY l.NGAY_TIEP ASC, l.MA_LICH_TIEP ASC`,
                 [maCanBoFilter]
             ),
-            pool.query(
-                `SELECT c.MA_CAN_BO, c.TEN_CAN_BO, c.CHUC_VU, c.NHIEM_VU, t.VAI_TRO AS VAI_TRO_TK
-                 FROM CAN_BO c
-                 LEFT JOIN TAI_KHOAN t ON t.MA_LIEN_KET = c.MA_CAN_BO
-                 WHERE t.VAI_TRO = 'CAN_BO' OR c.MA_CAN_BO LIKE 'CB_CM%'
-                 ORDER BY c.MA_CAN_BO ASC`
-            )
+            taiTrangThaiHoatDongCanBoHomNay('')
         ]);
 
+        const specialistMap = new Map(specialists.map(s => [s.ma_can_bo, s]));
         const items = [];
+
+        // 1. Các ô Thời khóa biểu phân công kéo-thả (lưu trong bảng LICH_TIEP_DAN với tiền tố TKB|SANG| / TKB|CHIEU|)
+        for (const l of lichRes.rows) {
+            const dateKey = l.ngay_tiep_str || layBuoiVaNgayVN(l.ngay_tiep)?.dateKey;
+            if (!dateKey || !dayKeySet.has(dateKey)) continue;
+            const tkb = parseHinhThucTKB(l.hinh_thuc);
+            const spInfo = specialistMap.get(l.ma_can_bo) || null;
+            if (tkb) {
+                items.push({
+                    loaiMuc: 'PHAN_CONG_TKB',
+                    ma_lich_tiep: l.ma_lich_tiep,
+                    dateKey,
+                    buoi: tkb.buoi,
+                    nhanBuoi: tkb.buoi === 'CHIEU' ? 'Buổi Chiều' : 'Buổi Sáng',
+                    ghi_chu: tkb.ghiChu,
+                    ma_can_bo: l.ma_can_bo,
+                    ten_can_bo: l.ten_can_bo || spInfo?.ten_can_bo || l.ma_can_bo,
+                    chuc_vu: l.chuc_vu || spInfo?.chuc_vu || 'Cán bộ chuyên môn BHYT',
+                    chuyen_mon_ngan: spInfo?.chuyen_mon_ngan || rutGonChuyenMonCanBo(l.nhiem_vu, l.chuc_vu),
+                    dangHoatDong: Boolean(spInfo?.dangHoatDong),
+                    mucHoatDong: spInfo?.mucHoatDong || 'CHUA_HOAT_DONG',
+                    soPhutTruoc: spInfo?.soPhutTruoc ?? null,
+                    soThaoTacHomNay: spInfo?.soThaoTacHomNay || 0,
+                    nhanTrangThai: spInfo?.nhanTrangThai || 'Chưa có lịch sử xử lý đơn hôm nay',
+                    trangThaiHoSo: spInfo?.trangThaiHoSo || 'SAN_SANG',
+                    so_don_cho_bo_sung: spInfo?.so_don_cho_bo_sung || 0,
+                    so_don_dang_xu_ly: spInfo?.so_don_dang_xu_ly || 0,
+                    ma_don_lien_quan: spInfo?.ma_don_lien_quan || null
+                });
+            } else {
+                items.push({
+                    loaiMuc: 'LICH_TRUC',
+                    dateKey,
+                    buoi: 'SANG',
+                    nhanBuoi: 'Buổi Sáng',
+                    gioPhut: '07:30',
+                    ma_lich_tiep: l.ma_lich_tiep,
+                    ma_can_bo: l.ma_can_bo,
+                    ten_can_bo: l.ten_can_bo || l.ma_can_bo,
+                    hinh_thuc: l.hinh_thuc || 'Trực xử lý hồ sơ',
+                    so_phieu: `${l.so_phieu_da_nhan || 0}/${l.gioi_han_so_phieu || 20}`
+                });
+            }
+        }
+
+        // 2. Các đơn thư đang có hoạt động xử lý trong tuần
         for (const d of donRes.rows) {
             const sla = tinhThongTinSLA(d.ngay_gui, d.trang_thai_hien_tai);
             const rawTs = d.thoi_gian_cap_nhat || d.ngay_gui;
             const info = layBuoiVaNgayVN(rawTs);
             if (!info) continue;
 
-            // Nếu đơn có hoạt động nằm trong tuần đang xem -> hiện đúng ngày & buổi đó;
-            // Nếu đang xem tuần hiện tại (weekOffset === 0) mà đơn từ tuần trước vẫn chưa xong -> ghim vào hôm nay để Tiếp nhận theo dõi không bị sót!
             let targetDateKey = info.dateKey;
             let ghimTonDong = false;
             if (!dayKeySet.has(targetDateKey)) {
@@ -417,33 +587,179 @@ router.get('/api/don-thu/lich-tuan', async (req, res) => {
             });
         }
 
-        // Kết hợp thêm lịch trực tiếp công dân trong bảng LICH_TIEP_DAN hiện có (nếu rơi vào tuần đang xem)
-        for (const l of lichRes.rows) {
-            const info = layBuoiVaNgayVN(l.ngay_tiep);
-            if (!info || !dayKeySet.has(info.dateKey)) continue;
-            items.push({
-                loaiMuc: 'LICH_TRUC',
-                dateKey: info.dateKey,
-                buoi: info.buoi,
-                nhanBuoi: info.nhanBuoi,
-                gioPhut: info.gioPhut,
-                ma_lich_tiep: l.ma_lich_tiep,
-                ma_can_bo: l.ma_can_bo,
-                ten_can_bo: l.ten_can_bo || l.ma_can_bo,
-                hinh_thuc: l.hinh_thuc || 'Trực xử lý hồ sơ',
-                so_phieu: `${l.so_phieu_da_nhan || 0}/${l.gioi_han_so_phieu || 20}`
-            });
-        }
-
         res.json({
             weekOffset,
+            todayKey,
+            serverTimeVN: layBuoiVaNgayVN(new Date())?.gioPhut || '',
             tuNgay: days[0].ngayDayDu,
             denNgay: days[6].ngayDayDu,
             days,
-            specialists: cbRes.rows,
+            specialists,
             items
         });
     } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Bộ phận Tiếp nhận kéo thả Cán bộ chuyên môn vào 1 ô Ngày + Buổi trên Thời khóa biểu (lưu trực tiếp vào LICH_TIEP_DAN)
+router.post('/api/don-thu/thoi-khoa-bieu/phan-cong', async (req, res) => {
+    try {
+        await damBaoTaiKhoanChuyenMon();
+        const maCanBo = String(req.body?.maCanBo || '').trim();
+        const dateKey = String(req.body?.dateKey || '').trim();
+        const buoi = String(req.body?.buoi || 'SANG').trim().toUpperCase() === 'CHIEU' ? 'CHIEU' : 'SANG';
+        const ghiChu = String(req.body?.ghiChu || 'Trực xử lý chuyên môn').trim().slice(0, 34);
+        const moveFromMaLich = String(req.body?.moveFromMaLich || '').trim();
+
+        if (!maCanBo || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+            return res.status(400).json({ success: false, error: 'Thiếu mã cán bộ hoặc ngày phân công hợp lệ (YYYY-MM-DD).' });
+        }
+
+        const cbInfo = await kiemTraCanBoTheoMa(pool, maCanBo);
+        if (!cbInfo) {
+            return res.status(404).json({ success: false, error: `Không tìm thấy cán bộ chuyên môn ${maCanBo}.` });
+        }
+
+        const maLichMoi = taoMaLichTKB(dateKey, buoi, maCanBo);
+        const hinhThucVal = `TKB|${buoi}|${ghiChu}`.slice(0, 50);
+
+        if (moveFromMaLich && moveFromMaLich !== maLichMoi) {
+            await pool.query(`DELETE FROM LICH_TIEP_DAN WHERE MA_LICH_TIEP = $1`, [moveFromMaLich]);
+        }
+
+        await pool.query(
+            `INSERT INTO LICH_TIEP_DAN (MA_LICH_TIEP, MA_CAN_BO, NGAY_TIEP, HINH_THUC, GIOI_HAN_SO_PHIEU, SO_PHIEU_DA_NHAN)
+             VALUES ($1, $2, $3::date, $4, 20, 0)
+             ON CONFLICT (MA_LICH_TIEP) DO UPDATE SET
+               MA_CAN_BO = EXCLUDED.MA_CAN_BO,
+               NGAY_TIEP = EXCLUDED.NGAY_TIEP,
+               HINH_THUC = EXCLUDED.HINH_THUC`,
+            [maLichMoi, maCanBo, dateKey, hinhThucVal]
+        );
+
+        res.json({
+            success: true,
+            maLich: maLichMoi,
+            maCanBo,
+            tenCanBo: cbInfo.ten_can_bo,
+            dateKey,
+            buoi
+        });
+    } catch (err) {
+        console.error('[POST /api/don-thu/thoi-khoa-bieu/phan-cong]', err);
+        res.status(500).json({ success: false, error: `Lỗi CSDL khi xếp lịch: ${err.message}` });
+    }
+});
+
+// Bộ phận Tiếp nhận kéo thả thẻ ra ngoài lịch biểu -> XÓA HOÀN TOÀN không để lại dấu vết (bên Cán bộ chuyên môn tự mất realtime!)
+router.delete('/api/don-thu/thoi-khoa-bieu/:maLich', async (req, res) => {
+    try {
+        const maLich = String(req.params.maLich || '').trim();
+        if (!maLich) return res.status(400).json({ success: false, error: 'Thiếu mã lịch cần gỡ.' });
+        const delRes = await pool.query(
+            `DELETE FROM LICH_TIEP_DAN WHERE MA_LICH_TIEP = $1 AND HINH_THUC LIKE 'TKB|%'`,
+            [maLich]
+        );
+        res.json({ success: true, deleted: delRes.rowCount > 0, maLich });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// Realtime "Lịch trực / Lịch hôm nay" dành riêng cho Cán bộ chuyên môn
+// Đồng bộ toàn bộ lịch phân công trong tuần (ưu tiên Hôm nay lên đầu) — khi Tiếp nhận kéo thả ra ngoài sẽ biến mất sạch không dấu vết!
+router.get('/api/don-thu/lich-hom-nay-can-bo', async (req, res) => {
+    try {
+        await damBaoTaiKhoanChuyenMon();
+        const maCanBo = String(req.query.maCanBo || '').trim();
+        if (!maCanBo) {
+            return res.status(400).json({ error: 'Thiếu mã cán bộ chuyên môn.' });
+        }
+
+        const nowVNInfo = layBuoiVaNgayVN(new Date());
+        const todayKey = nowVNInfo.dateKey;
+        const [y, m, d] = todayKey.split('-');
+        const nowVNDate = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+        const thuMap = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+        const todayLabel = `${thuMap[nowVNDate.getDay()]}, ${d}/${m}/${y}`;
+
+        // Lấy khung tuần hiện tại (Thứ 2 -> Chủ nhật) và 14 ngày tới để mọi ô Tiếp nhận kéo vào đều hiện ngay bên Cán bộ chuyên môn!
+        const currentDow = nowVNDate.getDay();
+        const diffToMonday = currentDow === 0 ? -6 : (1 - currentDow);
+        const monday = new Date(nowVNDate);
+        monday.setHours(0, 0, 0, 0);
+        monday.setDate(monday.getDate() + diffToMonday);
+        const mondayKey = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+
+        const endRange = new Date(monday);
+        endRange.setDate(monday.getDate() + 13);
+        const endKey = `${endRange.getFullYear()}-${String(endRange.getMonth() + 1).padStart(2, '0')}-${String(endRange.getDate()).padStart(2, '0')}`;
+
+        const [lichRes, spList] = await Promise.all([
+            pool.query(
+                `SELECT l.MA_LICH_TIEP, l.MA_CAN_BO, TO_CHAR(l.NGAY_TIEP, 'YYYY-MM-DD') AS NGAY_TIEP_STR, l.HINH_THUC,
+                        c.TEN_CAN_BO, c.CHUC_VU, c.NHIEM_VU
+                 FROM LICH_TIEP_DAN l
+                 LEFT JOIN CAN_BO c ON l.MA_CAN_BO = c.MA_CAN_BO
+                 WHERE l.MA_CAN_BO = $1
+                   AND TO_CHAR(l.NGAY_TIEP, 'YYYY-MM-DD') BETWEEN $2 AND $3
+                   AND l.HINH_THUC LIKE 'TKB|%'
+                 ORDER BY
+                   CASE WHEN TO_CHAR(l.NGAY_TIEP, 'YYYY-MM-DD') = $4 THEN 0 ELSE 1 END,
+                   l.NGAY_TIEP ASC,
+                   CASE WHEN l.HINH_THUC LIKE 'TKB|SANG|%' THEN 0 ELSE 1 END,
+                   l.MA_LICH_TIEP ASC`,
+                [maCanBo, mondayKey, endKey, todayKey]
+            ),
+            taiTrangThaiHoatDongCanBoHomNay(maCanBo)
+        ]);
+
+        const sp = spList[0] || null;
+        const slots = lichRes.rows.map(row => {
+            const tkb = parseHinhThucTKB(row.hinh_thuc);
+            const buoi = tkb?.buoi || 'SANG';
+            const dateStr = row.ngay_tiep_str;
+            const [ry, rm, rd] = String(dateStr || todayKey).split('-');
+            const dtObj = new Date(Number(ry), Number(rm) - 1, Number(rd));
+            const thuText = thuMap[dtObj.getDay()] || '';
+            const laHomNay = dateStr === todayKey;
+            return {
+                ma_lich_tiep: row.ma_lich_tiep,
+                dateKey: dateStr,
+                laHomNay,
+                thuNgayLabel: laHomNay ? `Hôm nay (${rd}/${rm})` : `${thuText}, ${rd}/${rm}`,
+                buoi,
+                nhanBuoi: buoi === 'CHIEU' ? '🌤️ Buổi Chiều (13:00 – 17:00)' : '☀️ Buổi Sáng (07:30 – 11:30)',
+                khungGio: buoi === 'CHIEU' ? '13:00 – 17:00' : '07:30 – 11:30',
+                ghi_chu: tkb?.ghiChu || 'Trực xử lý chuyên môn',
+                ma_can_bo: row.ma_can_bo,
+                ten_can_bo: row.ten_can_bo || sp?.ten_can_bo || maCanBo,
+                chuc_vu: row.chuc_vu || sp?.chuc_vu || 'Cán bộ chuyên môn BHYT',
+                chuyen_mon_ngan: sp?.chuyen_mon_ngan || rutGonChuyenMonCanBo(row.nhiem_vu, row.chuc_vu),
+                mucHoatDong: sp?.mucHoatDong || 'CHUA_HOAT_DONG',
+                nhanTrangThai: sp?.nhanTrangThai || 'Chưa có lịch sử xử lý đơn hôm nay',
+                trangThaiHoSo: sp?.trangThaiHoSo || 'SAN_SANG',
+                so_don_cho_bo_sung: sp?.so_don_cho_bo_sung || 0,
+                so_don_dang_xu_ly: sp?.so_don_dang_xu_ly || 0,
+                ma_don_lien_quan: sp?.ma_don_lien_quan || null
+            };
+        });
+
+        const todaySlots = slots.filter(s => s.laHomNay);
+
+        res.json({
+            maCanBo,
+            todayKey,
+            todayLabel,
+            serverTimeVN: nowVNInfo.gioPhut,
+            hasScheduleToday: todaySlots.length > 0,
+            hasAnySchedule: slots.length > 0,
+            todaySlots,
+            slots,
+            canBoInfo: sp
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 router.get('/api/don-thu/han-muc-ngay', async (req, res) => {
@@ -858,8 +1174,23 @@ router.post('/api/don-thu/:id/tiep-nhan', async (req, res) => {
             ]
         );
 
+        // ĐỒNG BỘ THỜI KHÓA BIỂU THÔNG MINH: Tự động xếp thẻ xanh cho Cán bộ chuyên môn được chọn vào ngày & buổi hiện tại
+        // -> hiển thị thống nhất ngay trên Thời khóa biểu Tiếp nhận & Lịch hôm nay Realtime của Cán bộ chuyên môn!
+        const nowVN = layBuoiVaNgayVN(new Date());
+        const maLichAuto = taoMaLichTKB(nowVN.dateKey, nowVN.buoi, cbChuyenMon.ma_can_bo);
+        const hinhThucAuto = `TKB|${nowVN.buoi}|Xử lý ${maDon}`.slice(0, 50);
+        await client.query(
+            `INSERT INTO LICH_TIEP_DAN (MA_LICH_TIEP, MA_CAN_BO, NGAY_TIEP, HINH_THUC, GIOI_HAN_SO_PHIEU, SO_PHIEU_DA_NHAN)
+             VALUES ($1, $2, $3::date, $4, 20, 0)
+             ON CONFLICT (MA_LICH_TIEP) DO UPDATE SET
+               MA_CAN_BO = EXCLUDED.MA_CAN_BO,
+               NGAY_TIEP = EXCLUDED.NGAY_TIEP,
+               HINH_THUC = EXCLUDED.HINH_THUC`,
+            [maLichAuto, cbChuyenMon.ma_can_bo, nowVN.dateKey, hinhThucAuto]
+        );
+
         await client.query('COMMIT');
-        res.json({ success: true, maCanBoChuyenMon: cbChuyenMon.ma_can_bo, tenCanBoChuyenMon: cbChuyenMon.ten_can_bo });
+        res.json({ success: true, maCanBoChuyenMon: cbChuyenMon.ma_can_bo, tenCanBoChuyenMon: cbChuyenMon.ten_can_bo, maLichAuto });
     } catch (err) {
         await client.query('ROLLBACK');
         res.status(500).json({ success: false, error: err.message });
