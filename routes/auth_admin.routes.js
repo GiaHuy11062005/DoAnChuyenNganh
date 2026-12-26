@@ -204,7 +204,23 @@ router.get('/api/admin/benh-vien', async (req, res) => { res.json((await pool.qu
 router.post('/api/admin/benh-vien', async (req, res) => {
     try {
         const { ma_bv, ten_benh_vien, khu_vuc, tuyen_kham, ty_le_chi_tra_noi_tru, ty_le_chi_tra_ngoai_tru, khoang_cach_km } = req.body;
-        await pool.query(`INSERT INTO CO_SO_Y_TE (MA_BV, TEN_BENH_VIEN, KHU_VUC, TUYEN_KHAM, TY_LE_CHI_TRA_NOI_TRU, TY_LE_CHI_TRA_NGOAI_TRU, KHOANG_CACH_KM) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (MA_BV) DO UPDATE SET TEN_BENH_VIEN=EXCLUDED.TEN_BENH_VIEN, KHU_VUC=EXCLUDED.KHU_VUC, TUYEN_KHAM=EXCLUDED.TUYEN_KHAM, TY_LE_CHI_TRA_NOI_TRU=EXCLUDED.TY_LE_CHI_TRA_NOI_TRU, TY_LE_CHI_TRA_NGOAI_TRU=EXCLUDED.TY_LE_CHI_TRA_NGOAI_TRU, KHOANG_CACH_KM=EXCLUDED.KHOANG_CACH_KM`, [ma_bv, ten_benh_vien, khu_vuc, tuyen_kham, ty_le_chi_tra_noi_tru, ty_le_chi_tra_ngoai_tru, khoang_cach_km]);
+        await pool.query(
+            `INSERT INTO CO_SO_Y_TE (MA_BV, TEN_BENH_VIEN, KHU_VUC, TUYEN_KHAM, TY_LE_CHI_TRA_NOI_TRU, TY_LE_CHI_TRA_NGOAI_TRU, KHOANG_CACH_KM)
+             VALUES ($1,$2,$3,$4,$5,$6,$7)
+             ON CONFLICT (MA_BV) DO UPDATE SET
+                TEN_BENH_VIEN=EXCLUDED.TEN_BENH_VIEN, KHU_VUC=EXCLUDED.KHU_VUC, TUYEN_KHAM=EXCLUDED.TUYEN_KHAM,
+                TY_LE_CHI_TRA_NOI_TRU=EXCLUDED.TY_LE_CHI_TRA_NOI_TRU, TY_LE_CHI_TRA_NGOAI_TRU=EXCLUDED.TY_LE_CHI_TRA_NGOAI_TRU,
+                KHOANG_CACH_KM=EXCLUDED.KHOANG_CACH_KM`,
+            [
+                String(ma_bv || '').trim().slice(0, 20),
+                String(ten_benh_vien || '').trim().slice(0, 150),
+                String(khu_vuc || '').trim().slice(0, 100),
+                String(tuyen_kham || '').trim().slice(0, 50),
+                Number(ty_le_chi_tra_noi_tru) || 0,
+                Number(ty_le_chi_tra_ngoai_tru) || 0,
+                Number(khoang_cach_km) || 0
+            ]
+        );
         res.json({ success: true });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
@@ -217,7 +233,25 @@ router.get('/api/admin/benh', async (req, res) => { res.json((await pool.query(`
 router.post('/api/admin/benh', async (req, res) => {
     try {
         const { ma_benh, ten_benh, duoc_chi_tra, chi_phi_du_kien, ly_do_quy_dinh, dieu_luat_tham_chieu, la_phau_thuat, la_benh_hiem_ngheo, ma_dieu_luat } = req.body;
-        await pool.query(`INSERT INTO DANH_MUC_BENH_BHYT (MA_BENH, TEN_BENH, DUOC_CHI_TRA, CHI_PHI_DU_KIEN, LY_DO_QUY_DINH, DIEU_LUAT_THAM_CHIEU, LA_PHAU_THUAT, LA_BENH_HIEM_NGHEO, MA_DIEU_LUAT) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (MA_BENH) DO UPDATE SET TEN_BENH=EXCLUDED.TEN_BENH, DUOC_CHI_TRA=EXCLUDED.DUOC_CHI_TRA, CHI_PHI_DU_KIEN=EXCLUDED.CHI_PHI_DU_KIEN, LY_DO_QUY_DINH=EXCLUDED.LY_DO_QUY_DINH, DIEU_LUAT_THAM_CHIEU=EXCLUDED.DIEU_LUAT_THAM_CHIEU, LA_PHAU_THUAT=EXCLUDED.LA_PHAU_THUAT, LA_BENH_HIEM_NGHEO=EXCLUDED.LA_BENH_HIEM_NGHEO, MA_DIEU_LUAT=EXCLUDED.MA_DIEU_LUAT`, [ma_benh, ten_benh, Boolean(duoc_chi_tra), Number(chi_phi_du_kien) || 0, ly_do_quy_dinh, dieu_luat_tham_chieu, Boolean(la_phau_thuat), Boolean(la_benh_hiem_ngheo), ma_dieu_luat || null]);
+        await pool.query(
+            `INSERT INTO DANH_MUC_BENH_BHYT (MA_BENH, TEN_BENH, DUOC_CHI_TRA, CHI_PHI_DU_KIEN, LY_DO_QUY_DINH, DIEU_LUAT_THAM_CHIEU, LA_PHAU_THUAT, LA_BENH_HIEM_NGHEO, MA_DIEU_LUAT)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+             ON CONFLICT (MA_BENH) DO UPDATE SET
+                TEN_BENH=EXCLUDED.TEN_BENH, DUOC_CHI_TRA=EXCLUDED.DUOC_CHI_TRA, CHI_PHI_DU_KIEN=EXCLUDED.CHI_PHI_DU_KIEN,
+                LY_DO_QUY_DINH=EXCLUDED.LY_DO_QUY_DINH, DIEU_LUAT_THAM_CHIEU=EXCLUDED.DIEU_LUAT_THAM_CHIEU,
+                LA_PHAU_THUAT=EXCLUDED.LA_PHAU_THUAT, LA_BENH_HIEM_NGHEO=EXCLUDED.LA_BENH_HIEM_NGHEO, MA_DIEU_LUAT=EXCLUDED.MA_DIEU_LUAT`,
+            [
+                String(ma_benh || '').trim().slice(0, 20),
+                String(ten_benh || '').trim().slice(0, 150),
+                Boolean(duoc_chi_tra),
+                Number(chi_phi_du_kien) || 0,
+                String(ly_do_quy_dinh || '').trim(),
+                String(dieu_luat_tham_chieu || '').trim().slice(0, 100),
+                Boolean(la_phau_thuat),
+                Boolean(la_benh_hiem_ngheo),
+                ma_dieu_luat ? String(ma_dieu_luat).trim().slice(0, 20) : null
+            ]
+        );
         res.json({ success: true });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
@@ -230,7 +264,20 @@ router.get('/api/admin/luat', async (req, res) => { res.json((await pool.query(`
 router.post('/api/admin/luat', async (req, res) => {
     try {
         const { ma_dieu_luat, dieu_khoan, so_trang, tu_khoa, noi_dung_quyen_loi } = req.body;
-        await pool.query(`INSERT INTO VAN_BAN_LUAT_BHYT (MA_DIEU_LUAT, DIEU_KHOAN, SO_TRANG, TU_KHOA, NOI_DUNG_QUYEN_LOI) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (MA_DIEU_LUAT) DO UPDATE SET DIEU_KHOAN=EXCLUDED.DIEU_KHOAN, SO_TRANG=EXCLUDED.SO_TRANG, TU_KHOA=EXCLUDED.TU_KHOA, NOI_DUNG_QUYEN_LOI=EXCLUDED.NOI_DUNG_QUYEN_LOI`, [ma_dieu_luat, dieu_khoan, Number(so_trang) || 1, tu_khoa || '', noi_dung_quyen_loi]);
+        await pool.query(
+            `INSERT INTO VAN_BAN_LUAT_BHYT (MA_DIEU_LUAT, DIEU_KHOAN, SO_TRANG, TU_KHOA, NOI_DUNG_QUYEN_LOI)
+             VALUES ($1,$2,$3,$4,$5)
+             ON CONFLICT (MA_DIEU_LUAT) DO UPDATE SET
+                DIEU_KHOAN=EXCLUDED.DIEU_KHOAN, SO_TRANG=EXCLUDED.SO_TRANG, TU_KHOA=EXCLUDED.TU_KHOA,
+                NOI_DUNG_QUYEN_LOI=EXCLUDED.NOI_DUNG_QUYEN_LOI`,
+            [
+                String(ma_dieu_luat || '').trim().slice(0, 20),
+                String(dieu_khoan || '').trim().slice(0, 100),
+                Number(so_trang) || 1,
+                String(tu_khoa || '').trim().slice(0, 255),
+                String(noi_dung_quyen_loi || '').trim()
+            ]
+        );
         res.json({ success: true });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
@@ -562,7 +609,7 @@ async function yeuCauQuyenAdmin(req, res, next) {
 router.get('/api/admin/thong-ke-ai-ngu-canh', yeuCauQuyenAdmin, async (req, res) => {
     try {
         await damBaoBangLichSuTraCuu();
-        const [summaryRes, bucketRes, byIntentRes, groupedRes, listRes, luatRes, benhRes, sizeRes] = await Promise.all([
+        const [summaryRes, bucketRes, byIntentRes, groupedRes, listRes, luatRes, benhRes, bvRes, bmRes, sizeRes] = await Promise.all([
             pool.query(`
                 SELECT
                     COUNT(*)::int AS tong_luot,
@@ -641,6 +688,8 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', yeuCauQuyenAdmin, async (req, res)
             `),
             pool.query(`SELECT MA_DIEU_LUAT, DIEU_KHOAN, SO_TRANG, TU_KHOA, NOI_DUNG_QUYEN_LOI FROM VAN_BAN_LUAT_BHYT ORDER BY SO_TRANG ASC, MA_DIEU_LUAT ASC`),
             pool.query(`SELECT MA_BENH, TEN_BENH, DUOC_CHI_TRA, CHI_PHI_DU_KIEN, DIEU_LUAT_THAM_CHIEU, LY_DO_QUY_DINH FROM DANH_MUC_BENH_BHYT ORDER BY MA_BENH ASC`),
+            pool.query(`SELECT MA_BV, TEN_BENH_VIEN, KHU_VUC, TUYEN_KHAM, TY_LE_CHI_TRA_NOI_TRU, TY_LE_CHI_TRA_NGOAI_TRU FROM CO_SO_Y_TE ORDER BY MA_BV ASC`),
+            pool.query(`SELECT MA_BIEU_MAU, TEN_BIEU_MAU, LINH_VUC, LOAI_THU_TUC, MO_TA_NGAN FROM BIEU_MAU_THU_TUC ORDER BY MA_BIEU_MAU ASC`).catch(() => ({ rows: [] })),
             pool.query(`SELECT COALESCE(ROUND(pg_total_relation_size('lich_su_tra_cuu_bhyt') / 1024.0, 1), 0) AS size_kb`).catch(() => ({ rows: [{ size_kb: 0 }] }))
         ]);
 
@@ -686,9 +735,15 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', yeuCauQuyenAdmin, async (req, res)
             }
         ];
 
+        const luatRows = luatRes.rows || [];
+        const benhRows = benhRes.rows || [];
+        const bvRows = bvRes.rows || [];
+        const bmRows = bmRes.rows || [];
+
         const khoCauHoiCoSan = [
-            ...(luatRes.rows || []).map(l => ({
+            ...luatRows.map(l => ({
                 loaiKho: 'VAN_BAN_LUAT',
+                bangPG: 'VAN_BAN_LUAT_BHYT',
                 ma: l.ma_dieu_luat,
                 tieuDe: l.dieu_khoan,
                 tuKhoa: l.tu_khoa || '',
@@ -696,19 +751,38 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', yeuCauQuyenAdmin, async (req, res)
                 soTrang: l.so_trang || 1,
                 adminThem: /^LUAT_(?:BS|QA)_/i.test(String(l.ma_dieu_luat || ''))
             })),
-            ...(benhRes.rows || []).map(b => ({
+            ...benhRows.map(b => ({
                 loaiKho: 'DANH_MUC_BENH',
+                bangPG: 'DANH_MUC_BENH_BHYT',
                 ma: b.ma_benh,
                 tieuDe: b.ten_benh,
                 tuKhoa: b.dieu_luat_tham_chieu || '',
                 tomTat: `${b.duoc_chi_tra ? 'Được BHYT chi trả' : 'Không chi trả (Điều 23)'} • ${b.ly_do_quy_dinh || ''}`,
                 soTrang: null,
                 adminThem: false
+            })),
+            ...bvRows.map(v => ({
+                loaiKho: 'CO_SO_Y_TE',
+                bangPG: 'CO_SO_Y_TE',
+                ma: v.ma_bv,
+                tieuDe: v.ten_benh_vien,
+                tuKhoa: `${v.tuyen_kham || ''} • ${v.khu_vuc || ''}`,
+                tomTat: `Nội trú: ${v.ty_le_chi_tra_noi_tru ?? 0}% • Ngoại trú: ${v.ty_le_chi_tra_ngoai_tru ?? 0}%`,
+                soTrang: null,
+                adminThem: false
+            })),
+            ...bmRows.map(m => ({
+                loaiKho: 'BIEU_MAU',
+                bangPG: 'BIEU_MAU_THU_TUC',
+                ma: m.ma_bieu_mau,
+                tieuDe: m.ten_bieu_mau,
+                tuKhoa: `${m.linh_vuc || ''} • ${m.loai_thu_tuc || ''}`,
+                tomTat: m.mo_ta_ngan || '',
+                soTrang: null,
+                adminThem: false
             }))
         ];
 
-        const luatRows = luatRes.rows || [];
-        const benhRows = benhRes.rows || [];
         const enrichWithDBMatch = (r) => {
             const match = doiChieuCauHoiVoiCSDL(r, luatRows, benhRows);
             const daBoQua = Boolean(r.da_bo_sung) && String(r.goi_y_bo_sung || '').startsWith('[ADMIN_BO_QUA]');
@@ -735,6 +809,8 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', yeuCauQuyenAdmin, async (req, res)
                 soCauHoiCoSanKho: khoCauHoiCoSan.length,
                 soLuatKho: luatRows.length,
                 soBenhKho: benhRows.length,
+                soCoSoYTeKho: bvRows.length,
+                soBieuMauKho: bmRows.length,
                 soChuaCoTrongCSDL: lichSuGomNhom.filter(x => !x.da_co_trong_csdl && !x.admin_bo_qua).length,
                 soDaCoTrongCSDL: lichSuGomNhom.filter(x => x.da_co_trong_csdl).length,
                 tyLeChinhXacTrungBinh: Number(s.ty_le_tb) || 0,
@@ -757,6 +833,21 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', yeuCauQuyenAdmin, async (req, res)
             khoCauHoiCoSan
         });
     } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// === ADMIN: AI ĐỀ XUẤT BIẾN THỂ ĐA KHU VỰC & CÂU HỎI RẼ NHÁNH TỪ 1 LOG CÂU HỎI ===
+router.post('/api/admin/goi-y-bien-the-cau-hoi-ai', yeuCauQuyenAdmin, async (req, res) => {
+    try {
+        const { cauHoi = '', dieuLuat = '', ketQua = '' } = req.body || {};
+        if (!String(cauHoi || '').trim()) {
+            return res.status(400).json({ success: false, error: 'Vui lòng nhập hoặc chọn câu hỏi để AI gợi ý biến thể.' });
+        }
+        const out = await chatboxRouter.deXuatBienTheVaReNhanhCauHoiAI({ cauHoi, dieuLuat, ketQua });
+        if (out?.error) return res.status(400).json({ success: false, error: out.error });
+        res.json({ success: true, deXuat: out });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
 });
 
 // === ADMIN: THÊM TRỰC TIẾP CÂU HỎI & CHÍNH SÁCH CHUẨN VÀO KHO DỮ LIỆU ĐỂ AI TRA NHANH TẦNG 1 ===
@@ -784,9 +875,12 @@ router.post('/api/admin/them-cau-hoi-chinh-sach', yeuCauQuyenAdmin, async (req, 
             });
         }
 
+        // Khớp đúng giới hạn cột PostgreSQL: MA_DIEU_LUAT VARCHAR(20), DIEU_KHOAN VARCHAR(100), TU_KHOA VARCHAR(255), NOI_DUNG_QUYEN_LOI TEXT
         const maDieuLuat = `LUAT_BS_${String(Date.now()).slice(-7)}`.slice(0, 20);
-        const tieuDeLuat = (dkClean ? `${dkClean} — ${qClean}` : qClean).slice(0, 240);
-        const tuKhoaDayDu = [qClean, kwClean].filter(Boolean).join(', ').slice(0, 480);
+        const tieuDeLuat = (dkClean ? (dkClean.length >= 70 ? dkClean : `${dkClean} — ${qClean}`) : qClean).slice(0, 100);
+        const kwParts = [qClean];
+        if (kwClean && kwClean.toLowerCase() !== qClean.toLowerCase()) kwParts.push(kwClean);
+        const tuKhoaDayDu = kwParts.join(', ').slice(0, 255);
 
         await pool.query(
             `INSERT INTO VAN_BAN_LUAT_BHYT (MA_DIEU_LUAT, DIEU_KHOAN, SO_TRANG, TU_KHOA, NOI_DUNG_QUYEN_LOI)
