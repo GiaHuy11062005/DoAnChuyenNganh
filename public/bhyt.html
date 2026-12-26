@@ -771,90 +771,145 @@
                 </div>
             </div>
 
-            <!-- Bảng 0: Thống kê Tỷ lệ % Chính xác AI Ngữ cảnh & Bổ sung Dữ liệu còn thiếu -->
+            <!-- Bảng 0: Biểu đồ Độ chính xác AI (Chỉ ADMIN) & Kho Câu Hỏi / Log Tra Cứu Hợp Nhất -->
             <div class="bg-white p-5 rounded-2xl shadow-xs border border-indigo-200 space-y-4">
                 <div class="flex flex-wrap justify-between items-center gap-2 border-b border-indigo-100 pb-3">
                     <div>
-                        <h2 class="font-bold text-indigo-950 text-base">0. Thống Kê Tỷ Lệ % Chính Xác AI Ngữ Cảnh &amp; Đề Xuất Bổ Sung Dữ Liệu</h2>
-                        <p class="text-xs text-slate-600">Theo dõi lịch sử tra cứu công dân kèm điểm % chính xác ngữ cảnh do AI phân tích, phát hiện bệnh/quy định còn thiếu trong CSDL để Admin bổ sung ngay.</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="font-bold text-indigo-950 text-base">0. Biểu Đồ Độ Chính Xác AI &amp; Kho Câu Hỏi Tra Cứu (Chỉ ADMIN)</h2>
+                            <span class="text-[10px] bg-indigo-900 text-white font-bold px-2.5 py-0.5 rounded-full">
+                                🔒 Chỉ tài khoản ADMIN
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-600 mt-0.5">Một bên đo liên tục tỷ lệ % chính xác AI theo phân nhóm điểm số trên toàn bộ DB; một bên quản lý toàn bộ câu hỏi người dùng hỏi &amp; chính sách có sẵn để Admin bổ sung nhanh cho AI.</p>
                     </div>
-                    <span class="text-[11px] bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold px-2.5 py-1 rounded-full">
-                        🎯 AI Context Accuracy Analytics
-                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="moPopupThemCauHoiAI()"
+                            class="bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-xs whitespace-nowrap">
+                            ➕ Thêm câu hỏi &amp; chính sách cho AI
+                        </button>
+                        <button type="button" onclick="donDepLogTrungAdmin()"
+                            class="bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-bold px-3 py-2 rounded-xl text-xs whitespace-nowrap"
+                            title="Gộp & dọn các dòng log bị hỏi lặp lại giống hệt nhau để CSDL luôn gọn nhẹ">
+                            🧹 Dọn log trùng
+                        </button>
+                    </div>
                 </div>
 
-                <!-- 4 KPI cards -->
+                <!-- 4 KPI cards tổng quan toàn DB -->
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                        <div class="text-[11px] text-slate-500 font-semibold">Tổng lượt tra cứu đã ghi</div>
+                        <div class="text-[11px] text-slate-500 font-semibold">Tổng log tra cứu trong CSDL</div>
                         <div id="adminAI_tongLuot" class="text-2xl font-extrabold text-slate-950 mt-1">0</div>
-                        <div id="adminAI_daBoSungSub" class="text-[10px] text-slate-500 mt-0.5">Đã bổ sung: 0 • Gemini AI chấm: 0</div>
+                        <div id="adminAI_daBoSungSub" class="text-[10px] text-slate-500 mt-0.5">0 câu hỏi duy nhất • 0 log trùng</div>
                     </div>
                     <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
-                        <div class="text-[11px] text-emerald-900 font-semibold">Tỷ lệ % chính xác AI ngữ cảnh TB</div>
+                        <div class="text-[11px] text-emerald-900 font-semibold">Độ chính xác AI trung bình toàn web</div>
                         <div id="adminAI_tyLeTB" class="text-2xl font-extrabold text-emerald-900 mt-1">0%</div>
-                        <div class="text-[10px] text-emerald-800 mt-0.5">Trung bình toàn bộ lịch sử tra cứu</div>
+                        <div id="adminAI_datChuan" class="text-[10px] text-emerald-800 mt-0.5">Đạt chuẩn ≥80%: 0%</div>
                     </div>
-                    <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200">
-                        <div class="text-[11px] text-sky-900 font-semibold">Tỷ lệ đạt chuẩn ngữ cảnh (≥80%)</div>
-                        <div id="adminAI_datChuan" class="text-lg font-extrabold text-sky-950 mt-1">0%</div>
-                        <div class="text-[10px] text-sky-800 mt-0.5">Mục tiêu chất lượng tra cứu BHYT</div>
+                    <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 cursor-pointer hover:bg-sky-100/70 transition-colors" onclick="locBangLichSuAIAdmin('KHO_CO_SAN')">
+                        <div class="text-[11px] text-sky-900 font-semibold">Kho chính sách &amp; bệnh có sẵn cho AI</div>
+                        <div id="adminAI_khoCoSan" class="text-2xl font-extrabold text-sky-950 mt-1">0</div>
+                        <div id="adminAI_khoSub" class="text-[10px] text-sky-800 mt-0.5">0 văn bản luật • 0 danh mục bệnh</div>
                     </div>
                     <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-300 cursor-pointer hover:bg-rose-100/70 transition-colors" onclick="locBangLichSuAIAdmin('THIEU_NANG')">
-                        <div class="text-[11px] text-rose-950 font-semibold">Thiếu dữ liệu nặng (&lt;65% • Giải pháp 3 AI)</div>
+                        <div class="text-[11px] text-rose-950 font-semibold">Thiếu dữ liệu nặng (&lt;65% • AI Tầng 3)</div>
                         <div id="adminAI_thieuDL" class="text-base font-extrabold text-rose-900 mt-1">0 cần bổ sung</div>
-                        <div class="text-[10px] text-rose-800 mt-0.5">Bấm để lọc &amp; bổ sung vào kho CSDL</div>
+                        <div class="text-[10px] text-rose-800 mt-0.5">Bấm để lọc &amp; thêm ngay vào kho AI</div>
                     </div>
                 </div>
 
-                <!-- Biểu đồ Chart.js phân tích % chính xác theo nhóm ngữ cảnh -->
-                <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200">
-                    <div class="text-xs font-bold text-slate-800 mb-2">📊 Biểu đồ Tỷ lệ % Chính xác Ngữ cảnh AI &amp; Số lượt theo Nhóm Ý định</div>
-                    <div class="h-56">
-                        <canvas id="chartAdminAINguCanh"></canvas>
-                    </div>
-                </div>
+                <!-- Bố cục 2 bên song song: TRÁI = Biểu đồ đo % chính xác AI | PHẢI = Toàn bộ log người dùng + câu hỏi có sẵn -->
+                <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+                    <!-- CỘT TRÁI: BIỂU ĐỒ ĐO ĐỘ CHÍNH XÁC AI & SỨC KHỎE DỮ LIỆU -->
+                    <div class="xl:col-span-5 space-y-3">
+                        <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-xs font-bold text-slate-900">📊 Biểu đồ phân loại câu hỏi theo mức % chính xác AI</div>
+                                <div class="inline-flex rounded-lg bg-white border border-slate-200 p-0.5 text-[10px]">
+                                    <button type="button" id="btnChartModePct" onclick="doiCheDoBieuDoAI('PHAN_TRAM')"
+                                        class="px-2 py-1 rounded-md font-bold bg-indigo-700 text-white transition-colors">
+                                        Theo mức %
+                                    </button>
+                                    <button type="button" id="btnChartModeIntent" onclick="doiCheDoBieuDoAI('Y_DINH')"
+                                        class="px-2 py-1 rounded-md font-semibold text-slate-700 hover:bg-slate-100 transition-colors">
+                                        Theo ý định
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="h-64">
+                                <canvas id="chartAdminAINguCanh"></canvas>
+                            </div>
+                            <div id="adminAIBucketSummary" class="grid grid-cols-2 gap-1.5 text-[11px]"></div>
+                        </div>
 
-                <!-- Bộ lọc nhanh bảng lịch sử tra cứu & bổ sung dữ liệu -->
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <button type="button" data-filter="ALL" onclick="locBangLichSuAIAdmin('ALL')"
-                            class="admin-ai-filter-btn px-3 py-1 rounded-full text-[11px] font-bold border bg-slate-900 text-white border-slate-900">
-                            Tất cả lịch sử
-                        </button>
-                        <button type="button" data-filter="THIEU_NANG" onclick="locBangLichSuAIAdmin('THIEU_NANG')"
-                            class="admin-ai-filter-btn px-3 py-1 rounded-full text-[11px] font-bold border bg-rose-50 text-rose-900 border-rose-300 hover:bg-rose-100">
-                            🚨 Thiếu dữ liệu nặng (&lt;65% — AI Tầng 3)
-                        </button>
-                        <button type="button" data-filter="THIEU" onclick="locBangLichSuAIAdmin('THIEU')"
-                            class="admin-ai-filter-btn px-3 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
-                            ⚠️ Tất cả thiếu dữ liệu
-                        </button>
-                        <button type="button" data-filter="CAO" onclick="locBangLichSuAIAdmin('CAO')"
-                            class="admin-ai-filter-btn px-3 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
-                            🎯 Chính xác cao (≥85%)
-                        </button>
-                        <button type="button" data-filter="DA_BO_SUNG" onclick="locBangLichSuAIAdmin('DA_BO_SUNG')"
-                            class="admin-ai-filter-btn px-3 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
-                            ✅ Đã bổ sung CSDL
-                        </button>
+                        <!-- Thanh trạng thái chống tràn / quá tải dữ liệu -->
+                        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-[11px] text-slate-800 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-emerald-950">🛡️ Cơ chế chống tràn &amp; quá tải dữ liệu log</span>
+                                <span id="adminAI_storageBadge" class="px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-900 font-bold text-[10px]">0 / 2.000 dòng</span>
+                            </div>
+                            <div class="w-full h-2 bg-emerald-100 rounded-full overflow-hidden">
+                                <div id="adminAI_storageBar" class="h-full bg-emerald-600 rounded-full transition-all" style="width: 1%;"></div>
+                            </div>
+                            <div id="adminAI_storageNote" class="text-[10px] text-slate-600 leading-relaxed">
+                                Tự động gộp câu hỏi trùng trong 10 phút • Giới hạn xoay vòng 2.000 log (luôn giữ lại log thiếu dữ liệu chưa bổ sung) • Tính biểu đồ trực tiếp trên SQL.
+                            </div>
+                        </div>
                     </div>
-                </div>
 
-                <div class="overflow-x-auto">
-                    <table class="w-full text-xs text-left border-collapse">
-                        <thead class="bg-indigo-50/70 text-slate-700">
-                            <tr>
-                                <th class="p-2.5 border">Mã &amp; Giờ</th>
-                                <th class="p-2.5 border">Công dân &amp; Câu hỏi tra cứu</th>
-                                <th class="p-2.5 border">Ý định &amp; Kết quả</th>
-                                <th class="p-2.5 border">Tag % Chính xác AI</th>
-                                <th class="p-2.5 border">Tình trạng dữ liệu</th>
-                                <th class="p-2.5 border">Bổ sung dữ liệu / AI chấm lại</th>
-                            </tr>
-                        </thead>
-                        <tbody id="adminTableLichSuAI"></tbody>
-                    </table>
+                    <!-- CỘT PHẢI: DANH SÁCH HỢP NHẤT (LOG NGƯỜI DÙNG HỎI + CÂU HỎI/CHÍNH SÁCH CÓ SẴN) -->
+                    <div class="xl:col-span-7 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" data-filter="ALL" onclick="locBangLichSuAIAdmin('ALL')"
+                                    class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-slate-900 text-white border-slate-900">
+                                    Tất cả (Log + Kho CSDL)
+                                </button>
+                                <button type="button" data-filter="THIEU_NANG" onclick="locBangLichSuAIAdmin('THIEU_NANG')"
+                                    class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-rose-50 text-rose-900 border-rose-300 hover:bg-rose-100">
+                                    🚨 Thiếu nặng (&lt;65%)
+                                </button>
+                                <button type="button" data-filter="USER_LOG" onclick="locBangLichSuAIAdmin('USER_LOG')"
+                                    class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
+                                    💬 Người dùng hỏi
+                                </button>
+                                <button type="button" data-filter="KHO_CO_SAN" onclick="locBangLichSuAIAdmin('KHO_CO_SAN')"
+                                    class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
+                                    📚 Có sẵn trong CSDL
+                                </button>
+                                <button type="button" data-filter="DA_BO_SUNG" onclick="locBangLichSuAIAdmin('DA_BO_SUNG')"
+                                    class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
+                                    ✅ Đã bổ sung
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="text" id="adminAISearchInput" oninput="renderBangLichSuAIAdmin()"
+                                placeholder="🔍 Lọc nhanh theo câu hỏi, từ khóa, điều luật..."
+                                class="flex-1 min-w-[200px] border border-slate-300 rounded-xl px-3 py-1.5 text-xs focus:border-indigo-600 outline-none">
+                            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer select-none bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-xl">
+                                <input type="checkbox" id="adminAIGroupToggle" checked onchange="renderBangLichSuAIAdmin()" class="rounded text-indigo-700">
+                                <span>Gom câu hỏi trùng</span>
+                            </label>
+                        </div>
+
+                        <div class="overflow-x-auto max-h-[430px] overflow-y-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-xs text-left border-collapse">
+                                <thead class="bg-indigo-50 text-slate-800 sticky top-0 z-10">
+                                    <tr>
+                                        <th class="p-2.5 border-b">Nguồn &amp; Câu hỏi / Chính sách</th>
+                                        <th class="p-2.5 border-b whitespace-nowrap">Độ chính xác AI</th>
+                                        <th class="p-2.5 border-b">Trạng thái dữ liệu</th>
+                                        <th class="p-2.5 border-b text-right whitespace-nowrap">Thao tác cập nhật</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminTableLichSuAI"></tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -1988,6 +2043,63 @@
         </div>
     </div>
 
+    <!-- POPUP ADMIN: THÊM NHANH CÂU HỎI & CHÍNH SÁCH CHUẨN CHO AI TRA TẦNG 1 -->
+    <div id="modalAdminThemCauHoiAI" onclick="closeOnBackdrop(event, 'modalAdminThemCauHoiAI')"
+        class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-[62] p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-indigo-200">
+            <div class="bg-indigo-900 text-white px-5 py-3.5 flex justify-between items-center gap-2">
+                <div>
+                    <h3 id="titleModalThemCauHoiAI" class="font-bold text-sm uppercase">➕ Thêm Câu Hỏi &amp; Chính Sách Chuẩn Cho AI</h3>
+                    <p class="text-[11px] text-indigo-200 mt-0.5">Lưu trực tiếp vào kho VAN_BAN_LUAT_BHYT để lần sau AI chọn đúng chính sách ở Tầng 1 siêu nhanh</p>
+                </div>
+                <button type="button" onclick="closeModal('modalAdminThemCauHoiAI')"
+                    class="text-white hover:text-amber-300 font-bold text-xl leading-none px-1">&times;</button>
+            </div>
+            <form id="formAdminThemCauHoiAI" onsubmit="luuCauHoiChinhSachAI(event)" class="p-5 space-y-3 text-xs">
+                <input type="hidden" id="qa_ma_tra_cuu">
+                <div>
+                    <label class="font-bold text-slate-700 block mb-1">Câu hỏi / Tình huống người dân hay hỏi *</label>
+                    <input type="text" id="qa_cau_hoi" required
+                        placeholder="VD: Thẻ BHYT của người thân có dùng chung cho cả hai người đi khám được không?"
+                        class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs focus:border-indigo-600 outline-none">
+                </div>
+                <div>
+                    <label class="font-bold text-slate-700 block mb-1">Các cụm từ khóa nhận diện nhanh (cách nhau bằng dấu phẩy)</label>
+                    <input type="text" id="qa_tu_khoa"
+                        placeholder="VD: dung chung the, muon the bhyt, bhyt nguoi than, ap dung cho ca hai"
+                        class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs focus:border-indigo-600 outline-none">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div class="sm:col-span-2">
+                        <label class="font-bold text-slate-700 block mb-1">Điều luật / Căn cứ áp dụng *</label>
+                        <input type="text" id="qa_dieu_khoan" required
+                            placeholder="VD: Khoản 1 Điều 20 Luật BHYT (40/VBHN-VPQH)"
+                            class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs focus:border-indigo-600 outline-none">
+                    </div>
+                    <div>
+                        <label class="font-bold text-slate-700 block mb-1">Trang (40/VBHN)</label>
+                        <input type="number" id="qa_so_trang" value="12" min="1" max="200"
+                            class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs focus:border-indigo-600 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="font-bold text-slate-700 block mb-1">Nội dung chính sách &amp; câu trả lời chuẩn cho AI *</label>
+                    <textarea id="qa_noi_dung" rows="5" required
+                        placeholder="Dòng 1: Kết luận ngắn gọn, chính xác để AI trả ngay...&#10;Dòng 2: Giải thích căn cứ cụ thể...&#10;Lưu ý: Điều quan trọng cần nhắc người dân (sẽ tự động tô đỏ * Lưu ý:)"
+                        class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs leading-relaxed focus:border-indigo-600 outline-none"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modalAdminThemCauHoiAI')"
+                        class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold">Hủy</button>
+                    <button type="submit"
+                        class="px-5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold shadow-xs">
+                        ✓ Lưu vào kho AI ngay
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- POPUP XEM TRƯỚC HÌNH ẢNH CHỨNG TỪ -->
     <div id="modalPreviewAnh" onclick="closeOnBackdrop(event, 'modalPreviewAnh')"
         class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center z-[60] p-4">
@@ -2004,10 +2116,10 @@
     </div>
 
     <!-- Tách rõ JS theo chức năng: Dùng chung -> Chức năng 1 (Tra cứu & Bản đồ) -> Chức năng 2 (Đơn thư 2 tuyến) -> Quản trị -->
-    <script src="js/core.js?v=20261226e"></script>
-    <script src="js/bhyt_tracuu.js?v=20261226e"></script>
-    <script src="js/don_thu.js?v=20261226e"></script>
-    <script src="js/admin.js?v=20261226e"></script>
+    <script src="js/core.js?v=20261226f"></script>
+    <script src="js/bhyt_tracuu.js?v=20261226f"></script>
+    <script src="js/don_thu.js?v=20261226f"></script>
+    <script src="js/admin.js?v=20261226f"></script>
 </body>
 
 </html>

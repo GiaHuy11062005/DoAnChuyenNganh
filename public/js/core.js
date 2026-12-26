@@ -192,7 +192,7 @@ const ALL_MODALS = [
     'authOverlay', 'modalGuiDon', 'modalChatbox', 'modalLuatBHYT', 'modalBieuDo',
     'modalPhanHoi', 'modalBoSungHoSo', 'modalKiemDuyetAI', 'modalChiTietDon',
     'modalAdminBV', 'modalAdminBenh', 'modalAdminLuat',
-    'modalAdminTaiKhoanTN', 'modalAdminRollback',
+    'modalAdminTaiKhoanTN', 'modalAdminRollback', 'modalAdminThemCauHoiAI',
     'modalHoSoCaNhan', 'modalChiTietLichSuKham', 'modalBanDoBV', 'modalPreviewAnh',
     'modalDanhMucChiTra', 'modalLienKetTheBHYT', 'modalConfirmTatChinhSachBV'
 ];

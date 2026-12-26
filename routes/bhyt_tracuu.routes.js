@@ -2024,10 +2024,20 @@ function timLuatBoSungTuKhoDuLieu(rawQuery = '', allLuat = [], hoSo = null) {
     let bestRatio = 0;
 
     for (const l of allLuat) {
-        // Ưu tiên văn bản do Admin bổ sung (LUAT_BS_...) hoặc bản ghi có từ khóa khớp sâu
-        const isAdminAdded = /^LUAT_BS_/i.test(String(l.ma_dieu_luat || ''));
+        // Ưu tiên văn bản do Admin bổ sung (LUAT_BS_... / LUAT_QA_...) hoặc bản ghi có từ khóa khớp sâu
+        const isAdminAdded = /^LUAT_(?:BS|QA)_/i.test(String(l.ma_dieu_luat || ''));
         const normKey = normalizeText(`${l.tu_khoa || ''} ${l.dieu_khoan || ''}`);
         if (!normKey) continue;
+
+        // Khớp trực tiếp theo từng cụm từ khóa phân tách bởi dấu phẩy do Admin nhập
+        if (isAdminAdded && l.tu_khoa) {
+            const phrases = String(l.tu_khoa).split(/[,;\n]+/).map(p => normalizeText(p)).filter(p => p.length >= 4);
+            if (phrases.some(p => normQ.includes(p) || p.includes(normQ))) {
+                bestLaw = l;
+                bestRatio = 1;
+                break;
+            }
+        }
 
         if (isAdminAdded && (normKey.includes(normQ) || normQ.includes(normalizeText(l.tu_khoa || '')))) {
             bestLaw = l;
@@ -2038,7 +2048,7 @@ function timLuatBoSungTuKhoDuLieu(rawQuery = '', allLuat = [], hoSo = null) {
         if (keyWords.length === 0) continue;
         const hitQ = qWords.filter(w => normKey.includes(w)).length;
         const ratio = hitQ / qWords.length;
-        const threshold = isAdminAdded ? 0.55 : 0.8;
+        const threshold = isAdminAdded ? 0.5 : 0.8;
         if (hitQ >= 2 && ratio >= threshold && ratio > bestRatio) {
             bestRatio = ratio;
             bestLaw = l;
@@ -2696,21 +2706,62 @@ async function luuLichSuVaDanhGiaNguCanhAI(reqBody = {}, result = {}) {
             }
         }
 
-        const ins = await pool.query(
-            `INSERT INTO LICH_SU_TRA_CUU_BHYT (
-                MA_DINH_DANH, HO_TEN_NGUOI_TRA_CUU, CAU_HOI_TRA_CUU, LOAI_Y_DINH,
-                DO_CHINH_XAC_NGU_CANH, MUC_DO_TIN_CAY, NGUON_DANH_GIA, LY_DO_PHAN_TICH_AI,
-                THIEU_DU_LIEU, LOAI_DU_LIEU_THIEU, GOI_Y_BO_SUNG, DA_BO_SUNG,
-                KET_QUA_TOM_TAT, DOI_TUONG_TRA_CUU, DIEU_LUAT_AP_DUNG, BENH_VIEN_DOI_CHIEU, KHU_VUC_AP_DUNG
-            ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,FALSE,$12,$13,$14,$15,$16)
-            RETURNING MA_TRA_CUU, THOI_GIAN_TRA_CUU`,
-            [
-                maDinhDanh, hoTen, cauHoiLuu, loaiYDinh,
-                finalEval.doChinhXacNguCanh, finalEval.mucDoTinCay, finalEval.nguonDanhGia, finalEval.lyDoPhanTichAI,
-                Boolean(finalEval.thieuDuLieu), finalEval.loaiDuLieuThieu || 'KHONG', finalEval.goiYBoSung || '',
-                ketQuaTomTat, doiTuongTraCuu, dieuLuatApDung, benhVienDoiChieu || null, result.khuVucApDung || null
-            ]
+        // CHỐNG TRÀN / TRÙNG LOG: Nếu cùng người dùng hỏi đúng cùng 1 câu trong vòng 10 phút -> cập nhật lại bản ghi gần nhất thay vì chèn trùng nhiều dòng
+        const recentDup = await pool.query(
+            `SELECT MA_TRA_CUU FROM LICH_SU_TRA_CUU_BHYT
+             WHERE COALESCE(MA_DINH_DANH, '') = COALESCE($1, '')
+               AND LOWER(TRIM(CAU_HOI_TRA_CUU)) = LOWER(TRIM($2))
+               AND THOI_GIAN_TRA_CUU >= NOW() - INTERVAL '10 minutes'
+             ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC
+             LIMIT 1`,
+            [maDinhDanh || '', cauHoiLuu]
         );
+
+        let ins;
+        if (recentDup.rows.length > 0) {
+            ins = await pool.query(
+                `UPDATE LICH_SU_TRA_CUU_BHYT
+                 SET LOAI_Y_DINH = $1, DO_CHINH_XAC_NGU_CANH = $2, MUC_DO_TIN_CAY = $3, NGUON_DANH_GIA = $4,
+                     LY_DO_PHAN_TICH_AI = $5, THIEU_DU_LIEU = $6, LOAI_DU_LIEU_THIEU = $7, GOI_Y_BO_SUNG = $8,
+                     KET_QUA_TOM_TAT = $9, DOI_TUONG_TRA_CUU = $10, DIEU_LUAT_AP_DUNG = $11,
+                     BENH_VIEN_DOI_CHIEU = $12, KHU_VUC_AP_DUNG = $13, THOI_GIAN_TRA_CUU = NOW()
+                 WHERE MA_TRA_CUU = $14
+                 RETURNING MA_TRA_CUU, THOI_GIAN_TRA_CUU`,
+                [
+                    loaiYDinh, finalEval.doChinhXacNguCanh, finalEval.mucDoTinCay, finalEval.nguonDanhGia,
+                    finalEval.lyDoPhanTichAI, Boolean(finalEval.thieuDuLieu), finalEval.loaiDuLieuThieu || 'KHONG',
+                    finalEval.goiYBoSung || '', ketQuaTomTat, doiTuongTraCuu, dieuLuatApDung,
+                    benhVienDoiChieu || null, result.khuVucApDung || null, recentDup.rows[0].ma_tra_cuu
+                ]
+            );
+        } else {
+            ins = await pool.query(
+                `INSERT INTO LICH_SU_TRA_CUU_BHYT (
+                    MA_DINH_DANH, HO_TEN_NGUOI_TRA_CUU, CAU_HOI_TRA_CUU, LOAI_Y_DINH,
+                    DO_CHINH_XAC_NGU_CANH, MUC_DO_TIN_CAY, NGUON_DANH_GIA, LY_DO_PHAN_TICH_AI,
+                    THIEU_DU_LIEU, LOAI_DU_LIEU_THIEU, GOI_Y_BO_SUNG, DA_BO_SUNG,
+                    KET_QUA_TOM_TAT, DOI_TUONG_TRA_CUU, DIEU_LUAT_AP_DUNG, BENH_VIEN_DOI_CHIEU, KHU_VUC_AP_DUNG
+                ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,FALSE,$12,$13,$14,$15,$16)
+                RETURNING MA_TRA_CUU, THOI_GIAN_TRA_CUU`,
+                [
+                    maDinhDanh, hoTen, cauHoiLuu, loaiYDinh,
+                    finalEval.doChinhXacNguCanh, finalEval.mucDoTinCay, finalEval.nguonDanhGia, finalEval.lyDoPhanTichAI,
+                    Boolean(finalEval.thieuDuLieu), finalEval.loaiDuLieuThieu || 'KHONG', finalEval.goiYBoSung || '',
+                    ketQuaTomTat, doiTuongTraCuu, dieuLuatApDung, benhVienDoiChieu || null, result.khuVucApDung || null
+                ]
+            );
+
+            // CƠ CHẾ CHỐNG QUÁ TẢI TỰ ĐỘNG (Rolling Cap 2.000 dòng): Chỉ tỉa log cũ đã xử lý khi vượt ngưỡng, không bao giờ xóa log thiếu dữ liệu chưa bổ sung
+            pool.query(`
+                DELETE FROM LICH_SU_TRA_CUU_BHYT
+                WHERE MA_TRA_CUU IN (
+                    SELECT MA_TRA_CUU FROM LICH_SU_TRA_CUU_BHYT
+                    WHERE (THIEU_DU_LIEU = FALSE OR DA_BO_SUNG = TRUE)
+                    ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC
+                    OFFSET 2000
+                )
+            `).catch(() => {});
+        }
         const maTraCuu = ins.rows[0]?.ma_tra_cuu || null;
 
         // Nếu Gemini AI chưa kịp xong trong 2.2s -> cập nhật nền khi có kết quả thật để bảng thống kê Admin luôn có điểm AI chuẩn

@@ -465,16 +465,47 @@ router.delete('/api/admin/don-thu/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// === ADMIN: THỐNG KÊ TỶ LỆ % CHÍNH XÁC AI NGỮ CẢNH & ĐỀ XUẤT BỔ SUNG DỮ LIỆU CÒN THIẾU ===
-router.get('/api/admin/thong-ke-ai-ngu-canh', async (req, res) => {
+// === MIDDLEWARE BẢO VỆ CHỈ TÀI KHOẢN ADMIN MỚI ĐƯỢC XEM BIỂU ĐỒ AI & THÊM DỮ LIỆU CÂU HỎI ===
+async function yeuCauQuyenAdmin(req, res, next) {
+    try {
+        const roleHeader = String(req.headers['x-user-role'] || req.query.vaiTro || req.body?.vaiTro || '').trim().toUpperCase();
+        const usernameHeader = String(req.headers['x-user-name'] || req.query.tenDangNhap || req.body?.tenDangNhap || '').trim();
+        if (roleHeader !== 'ADMIN' || !usernameHeader) {
+            return res.status(403).json({
+                success: false,
+                error: 'Chỉ tài khoản Quản trị viên (ADMIN) mới có quyền xem biểu đồ độ chính xác AI và quản lý kho câu hỏi.'
+            });
+        }
+        const check = await pool.query(
+            `SELECT MA_TK FROM TAI_KHOAN WHERE LOWER(TEN_DANG_NHAP) = LOWER($1) AND VAI_TRO = 'ADMIN' LIMIT 1`,
+            [usernameHeader]
+        );
+        if (check.rows.length === 0) {
+            return res.status(403).json({
+                success: false,
+                error: 'Tài khoản không có quyền Quản trị viên (ADMIN).'
+            });
+        }
+        next();
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+}
+
+// === ADMIN: THỐNG KÊ TỶ LỆ % CHÍNH XÁC AI NGỮ CẢNH (CHỈ ADMIN) & KHO CÂU HỎI HỢP NHẤT ===
+router.get('/api/admin/thong-ke-ai-ngu-canh', yeuCauQuyenAdmin, async (req, res) => {
     try {
         await damBaoBangLichSuTraCuu();
-        const [summaryRes, byIntentRes, listRes] = await Promise.all([
+        const [summaryRes, bucketRes, byIntentRes, groupedRes, listRes, luatRes, benhRes, sizeRes] = await Promise.all([
             pool.query(`
                 SELECT
                     COUNT(*)::int AS tong_luot,
+                    COUNT(DISTINCT LOWER(TRIM(CAU_HOI_TRA_CUU)))::int AS so_cau_hoi_duy_nhat,
                     COALESCE(ROUND(AVG(DO_CHINH_XAC_NGU_CANH)::numeric, 1), 0) AS ty_le_tb,
+                    COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 90)::int AS muc_90_100,
                     COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 85)::int AS so_chinh_xac_cao,
+                    COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 75 AND DO_CHINH_XAC_NGU_CANH < 90)::int AS muc_75_89,
+                    COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 65 AND DO_CHINH_XAC_NGU_CANH < 75)::int AS muc_65_74,
                     COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 65 AND DO_CHINH_XAC_NGU_CANH < 85)::int AS so_trung_binh,
                     COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH < 65)::int AS so_can_bo_sung,
                     COUNT(*) FILTER (WHERE (DO_CHINH_XAC_NGU_CANH < 65 OR LOAI_Y_DINH = 'GIAI_PHAP_3_AI') AND DA_BO_SUNG = FALSE)::int AS so_thieu_du_lieu_nang,
@@ -483,6 +514,19 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', async (req, res) => {
                     COUNT(*) FILTER (WHERE DA_BO_SUNG = TRUE)::int AS so_da_bo_sung,
                     COUNT(*) FILTER (WHERE NGUON_DANH_GIA = 'GEMINI_AI')::int AS so_cham_boi_gemini
                 FROM LICH_SU_TRA_CUU_BHYT
+            `),
+            pool.query(`
+                SELECT
+                    CASE
+                        WHEN DO_CHINH_XAC_NGU_CANH >= 90 THEN '90_100'
+                        WHEN DO_CHINH_XAC_NGU_CANH >= 75 THEN '75_89'
+                        WHEN DO_CHINH_XAC_NGU_CANH >= 65 THEN '65_74'
+                        ELSE 'DUOI_65'
+                    END AS nhom_phan_tram,
+                    COUNT(*)::int AS so_luot,
+                    COUNT(DISTINCT LOWER(TRIM(CAU_HOI_TRA_CUU)))::int AS so_cau_hoi_duy_nhat
+                FROM LICH_SU_TRA_CUU_BHYT
+                GROUP BY 1
             `),
             pool.query(`
                 SELECT
@@ -495,6 +539,31 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', async (req, res) => {
                 ORDER BY so_luot DESC
             `),
             pool.query(`
+                SELECT
+                    MAX(MA_TRA_CUU)::int AS ma_tra_cuu,
+                    (ARRAY_AGG(CAU_HOI_TRA_CUU ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS cau_hoi_tra_cuu,
+                    (ARRAY_AGG(HO_TEN_NGUOI_TRA_CUU ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS ho_ten_nguoi_tra_cuu,
+                    (ARRAY_AGG(MA_DINH_DANH ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS ma_dinh_danh,
+                    (ARRAY_AGG(LOAI_Y_DINH ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS loai_y_dinh,
+                    (ARRAY_AGG(DO_CHINH_XAC_NGU_CANH ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1]::int AS do_chinh_xac_ngu_canh,
+                    ROUND(AVG(DO_CHINH_XAC_NGU_CANH)::numeric, 1) AS do_chinh_xac_tb,
+                    (ARRAY_AGG(NGUON_DANH_GIA ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS nguon_danh_gia,
+                    (ARRAY_AGG(LY_DO_PHAN_TICH_AI ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS ly_do_phan_tich_ai,
+                    BOOL_OR(THIEU_DU_LIEU) AS thieu_du_lieu,
+                    (ARRAY_AGG(LOAI_DU_LIEU_THIEU ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS loai_du_lieu_thieu,
+                    (ARRAY_AGG(GOI_Y_BO_SUNG ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS goi_y_bo_sung,
+                    BOOL_OR(DA_BO_SUNG) AS da_bo_sung,
+                    (ARRAY_AGG(KET_QUA_TOM_TAT ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS ket_qua_tom_tat,
+                    (ARRAY_AGG(DOI_TUONG_TRA_CUU ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS doi_tuong_tra_cuu,
+                    (ARRAY_AGG(DIEU_LUAT_AP_DUNG ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC))[1] AS dieu_luat_ap_dung,
+                    COUNT(*)::int AS so_luot_hoi,
+                    MAX(THOI_GIAN_TRA_CUU) AS thoi_gian_tra_cuu
+                FROM LICH_SU_TRA_CUU_BHYT
+                GROUP BY LOWER(TRIM(CAU_HOI_TRA_CUU))
+                ORDER BY MAX(THOI_GIAN_TRA_CUU) DESC, MAX(MA_TRA_CUU) DESC
+                LIMIT 100
+            `),
+            pool.query(`
                 SELECT MA_TRA_CUU, MA_DINH_DANH, HO_TEN_NGUOI_TRA_CUU, CAU_HOI_TRA_CUU, LOAI_Y_DINH,
                        DO_CHINH_XAC_NGU_CANH, MUC_DO_TIN_CAY, NGUON_DANH_GIA, LY_DO_PHAN_TICH_AI,
                        THIEU_DU_LIEU, LOAI_DU_LIEU_THIEU, GOI_Y_BO_SUNG, DA_BO_SUNG,
@@ -502,17 +571,84 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', async (req, res) => {
                        KHU_VUC_AP_DUNG, THOI_GIAN_TRA_CUU
                 FROM LICH_SU_TRA_CUU_BHYT
                 ORDER BY THOI_GIAN_TRA_CUU DESC, MA_TRA_CUU DESC
-                LIMIT 60
-            `)
+                LIMIT 100
+            `),
+            pool.query(`SELECT MA_DIEU_LUAT, DIEU_KHOAN, SO_TRANG, TU_KHOA, NOI_DUNG_QUYEN_LOI FROM VAN_BAN_LUAT_BHYT ORDER BY SO_TRANG ASC, MA_DIEU_LUAT ASC`),
+            pool.query(`SELECT MA_BENH, TEN_BENH, DUOC_CHI_TRA, CHI_PHI_DU_KIEN, DIEU_LUAT_THAM_CHIEU, LY_DO_QUY_DINH FROM DANH_MUC_BENH_BHYT ORDER BY MA_BENH ASC`),
+            pool.query(`SELECT COALESCE(ROUND(pg_total_relation_size('lich_su_tra_cuu_bhyt') / 1024.0, 1), 0) AS size_kb`).catch(() => ({ rows: [{ size_kb: 0 }] }))
         ]);
 
         const s = summaryRes.rows[0] || {};
         const tong = Number(s.tong_luot) || 0;
+        const duyNhat = Number(s.so_cau_hoi_duy_nhat) || 0;
         const datChuanPct = tong > 0 ? Math.round((Number(s.so_dat_chuan_80 || 0) / tong) * 1000) / 10 : 0;
+
+        const bucketMap = new Map();
+        (bucketRes.rows || []).forEach(r => bucketMap.set(r.nhom_phan_tram, {
+            soLuot: Number(r.so_luot) || 0,
+            soCauHoiDuyNhat: Number(r.so_cau_hoi_duy_nhat) || 0
+        }));
+
+        const phanBoTheoMucPhanTram = [
+            {
+                ma: '90_100',
+                nhan: '90% – 100% (Rất chính xác / Sẵn CSDL)',
+                mau: 'rgba(16, 185, 129, 0.85)',
+                soLuot: bucketMap.get('90_100')?.soLuot || 0,
+                soCauHoiDuyNhat: bucketMap.get('90_100')?.soCauHoiDuyNhat || 0
+            },
+            {
+                ma: '75_89',
+                nhan: '75% – 89% (Chính xác khá)',
+                mau: 'rgba(14, 165, 233, 0.85)',
+                soLuot: bucketMap.get('75_89')?.soLuot || 0,
+                soCauHoiDuyNhat: bucketMap.get('75_89')?.soCauHoiDuyNhat || 0
+            },
+            {
+                ma: '65_74',
+                nhan: '65% – 74% (Trung bình)',
+                mau: 'rgba(245, 158, 11, 0.85)',
+                soLuot: bucketMap.get('65_74')?.soLuot || 0,
+                soCauHoiDuyNhat: bucketMap.get('65_74')?.soCauHoiDuyNhat || 0
+            },
+            {
+                ma: 'DUOI_65',
+                nhan: '< 65% (Thiếu dữ liệu nặng — AI Tầng 3)',
+                mau: 'rgba(244, 63, 94, 0.85)',
+                soLuot: bucketMap.get('DUOI_65')?.soLuot || 0,
+                soCauHoiDuyNhat: bucketMap.get('DUOI_65')?.soCauHoiDuyNhat || 0
+            }
+        ];
+
+        const khoCauHoiCoSan = [
+            ...(luatRes.rows || []).map(l => ({
+                loaiKho: 'VAN_BAN_LUAT',
+                ma: l.ma_dieu_luat,
+                tieuDe: l.dieu_khoan,
+                tuKhoa: l.tu_khoa || '',
+                tomTat: String(l.noi_dung_quyen_loi || '').split(/\r?\n/)[0] || '',
+                soTrang: l.so_trang || 1,
+                adminThem: /^LUAT_(?:BS|QA)_/i.test(String(l.ma_dieu_luat || ''))
+            })),
+            ...(benhRes.rows || []).map(b => ({
+                loaiKho: 'DANH_MUC_BENH',
+                ma: b.ma_benh,
+                tieuDe: b.ten_benh,
+                tuKhoa: b.dieu_luat_tham_chieu || '',
+                tomTat: `${b.duoc_chi_tra ? 'Được BHYT chi trả' : 'Không chi trả (Điều 23)'} • ${b.ly_do_quy_dinh || ''}`,
+                soTrang: null,
+                adminThem: false
+            }))
+        ];
 
         res.json({
             tongQuan: {
                 tongLuotTraCuu: tong,
+                soCauHoiDuyNhat: duyNhat,
+                soLogTrungLap: Math.max(0, tong - duyNhat),
+                soCauHoiCoSanKho: khoCauHoiCoSan.length,
+                soLuatKho: (luatRes.rows || []).length,
+                soBenhKho: (benhRes.rows || []).length,
                 tyLeChinhXacTrungBinh: Number(s.ty_le_tb) || 0,
                 tyLeDatChuan80: datChuanPct,
                 soChinhXacCao: Number(s.so_chinh_xac_cao) || 0,
@@ -522,15 +658,115 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', async (req, res) => {
                 nguongThieuNang: 65,
                 soThieuChuaBoSung: Number(s.so_thieu_chua_bo_sung) || 0,
                 soDaBoSung: Number(s.so_da_bo_sung) || 0,
-                soChamBoiGemini: Number(s.so_cham_boi_gemini) || 0
+                soChamBoiGemini: Number(s.so_cham_boi_gemini) || 0,
+                gioiHanLuuTruLog: 2000,
+                dungLuongLogKB: Number(sizeRes.rows?.[0]?.size_kb) || 0
             },
+            phanBoTheoMucPhanTram,
             theoLoaiYDinh: byIntentRes.rows,
-            lichSuChiTiet: listRes.rows
+            lichSuGomNhom: groupedRes.rows,
+            lichSuChiTiet: listRes.rows,
+            khoCauHoiCoSan
         });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-router.post('/api/admin/lich-su-tra-cuu/:id/danh-dau-bo-sung', async (req, res) => {
+// === ADMIN: THÊM TRỰC TIẾP CÂU HỎI & CHÍNH SÁCH CHUẨN VÀO KHO DỮ LIỆU ĐỂ AI TRA NHANH TẦNG 1 ===
+router.post('/api/admin/them-cau-hoi-chinh-sach', yeuCauQuyenAdmin, async (req, res) => {
+    try {
+        await damBaoBangLichSuTraCuu();
+        const {
+            cauHoiMau = '',
+            tuKhoa = '',
+            dieuKhoan = '',
+            soTrang = 12,
+            noiDungChinhSach = '',
+            maTraCuuLienKet = null
+        } = req.body || {};
+
+        const qClean = String(cauHoiMau || '').trim();
+        const kwClean = String(tuKhoa || '').trim();
+        const dkClean = String(dieuKhoan || '').trim();
+        const ndClean = String(noiDungChinhSach || '').trim();
+
+        if (!qClean || !ndClean) {
+            return res.status(400).json({
+                success: false,
+                error: 'Vui lòng nhập đầy đủ Câu hỏi / Tình huống mẫu và Nội dung chính sách trả lời chuẩn.'
+            });
+        }
+
+        const maDieuLuat = `LUAT_BS_${String(Date.now()).slice(-7)}`.slice(0, 20);
+        const tieuDeLuat = (dkClean ? `${dkClean} — ${qClean}` : qClean).slice(0, 240);
+        const tuKhoaDayDu = [qClean, kwClean].filter(Boolean).join(', ').slice(0, 480);
+
+        await pool.query(
+            `INSERT INTO VAN_BAN_LUAT_BHYT (MA_DIEU_LUAT, DIEU_KHOAN, SO_TRANG, TU_KHOA, NOI_DUNG_QUYEN_LOI)
+             VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (MA_DIEU_LUAT) DO UPDATE SET
+                DIEU_KHOAN = EXCLUDED.DIEU_KHOAN,
+                SO_TRANG = EXCLUDED.SO_TRANG,
+                TU_KHOA = EXCLUDED.TU_KHOA,
+                NOI_DUNG_QUYEN_LOI = EXCLUDED.NOI_DUNG_QUYEN_LOI`,
+            [maDieuLuat, tieuDeLuat, Number(soTrang) || 12, tuKhoaDayDu, ndClean]
+        );
+
+        // Đánh dấu đã bổ sung cho bản ghi log liên kết (nếu có) và mọi câu hỏi trùng khớp
+        if (maTraCuuLienKet) {
+            const cur = await pool.query(
+                `UPDATE LICH_SU_TRA_CUU_BHYT SET DA_BO_SUNG = TRUE WHERE MA_TRA_CUU = $1 RETURNING CAU_HOI_TRA_CUU`,
+                [maTraCuuLienKet]
+            );
+            const matchedQ = cur.rows[0]?.cau_hoi_tra_cuu;
+            if (matchedQ) {
+                await pool.query(
+                    `UPDATE LICH_SU_TRA_CUU_BHYT SET DA_BO_SUNG = TRUE WHERE LOWER(TRIM(CAU_HOI_TRA_CUU)) = LOWER(TRIM($1))`,
+                    [matchedQ]
+                );
+            }
+        }
+        await pool.query(
+            `UPDATE LICH_SU_TRA_CUU_BHYT SET DA_BO_SUNG = TRUE WHERE LOWER(TRIM(CAU_HOI_TRA_CUU)) = LOWER(TRIM($1))`,
+            [qClean]
+        );
+
+        res.json({
+            success: true,
+            maDieuLuat,
+            thongBao: `Đã thêm câu hỏi & chính sách chuẩn (${maDieuLuat}) vào kho CSDL. Từ bây giờ AI sẽ đối chiếu trực tiếp Tầng 1 siêu nhanh!`
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// === ADMIN: DỌN DẸP LOG TRÙNG LẶP ĐỂ CHỐNG TRÀN / QUÁ TẢI DỮ LIỆU ===
+router.post('/api/admin/don-dep-log-tra-cuu', yeuCauQuyenAdmin, async (req, res) => {
+    try {
+        await damBaoBangLichSuTraCuu();
+        const delRes = await pool.query(`
+            DELETE FROM LICH_SU_TRA_CUU_BHYT a
+            USING LICH_SU_TRA_CUU_BHYT b
+            WHERE a.MA_TRA_CUU < b.MA_TRA_CUU
+              AND COALESCE(a.MA_DINH_DANH, '') = COALESCE(b.MA_DINH_DANH, '')
+              AND LOWER(TRIM(a.CAU_HOI_TRA_CUU)) = LOWER(TRIM(b.CAU_HOI_TRA_CUU))
+            RETURNING a.MA_TRA_CUU
+        `);
+        const remainRes = await pool.query(`SELECT COUNT(*)::int AS cnt FROM LICH_SU_TRA_CUU_BHYT`);
+        res.json({
+            success: true,
+            daXoaTrung: delRes.rows.length,
+            conLai: remainRes.rows[0]?.cnt || 0,
+            thongBao: delRes.rows.length > 0
+                ? `Đã gộp & dọn sạch ${delRes.rows.length} dòng log hỏi trùng lặp (còn lại ${remainRes.rows[0]?.cnt || 0} bản ghi gọn nhẹ).`
+                : 'Không có dòng log nào bị trùng lặp cần dọn.'
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+router.post('/api/admin/lich-su-tra-cuu/:id/danh-dau-bo-sung', yeuCauQuyenAdmin, async (req, res) => {
     try {
         await damBaoBangLichSuTraCuu();
         const daBoSung = req.body?.daBoSung !== false;
@@ -550,7 +786,7 @@ router.post('/api/admin/lich-su-tra-cuu/:id/danh-dau-bo-sung', async (req, res) 
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-router.post('/api/admin/lich-su-tra-cuu/:id/phan-tich-lai-ai', async (req, res) => {
+router.post('/api/admin/lich-su-tra-cuu/:id/phan-tich-lai-ai', yeuCauQuyenAdmin, async (req, res) => {
     try {
         await damBaoBangLichSuTraCuu();
         const cur = await pool.query(`SELECT * FROM LICH_SU_TRA_CUU_BHYT WHERE MA_TRA_CUU = $1`, [req.params.id]);

@@ -5,8 +5,17 @@ let adminTaiKhoanTNList = [];
 let adminDonRollbackList = [];
 let adminAIStatsData = null;
 let adminAIFilter = 'ALL';
+let adminAIChartMode = 'PHAN_TRAM'; // 'PHAN_TRAM' | 'Y_DINH'
 let adminAIChartInstance = null;
 let adminPendingEnrichTraCuuId = null;
+
+function adminAuthHeaders(extra = {}) {
+    return {
+        ...extra,
+        'X-User-Role': currentUser?.vai_tro || '',
+        'X-User-Name': currentUser?.ten_dang_nhap || ''
+    };
+}
 
 function badgeTrangThaiAdmin(st) {
     const t = st || 'Chờ tiếp nhận';
@@ -53,61 +62,155 @@ function locBangLichSuAIAdmin(filterKey) {
     renderBangLichSuAIAdmin();
 }
 
+function doiCheDoBieuDoAI(mode) {
+    adminAIChartMode = mode === 'Y_DINH' ? 'Y_DINH' : 'PHAN_TRAM';
+    const bPct = document.getElementById('btnChartModePct');
+    const bInt = document.getElementById('btnChartModeIntent');
+    if (bPct) {
+        bPct.className = adminAIChartMode === 'PHAN_TRAM'
+            ? 'px-2 py-1 rounded-md font-bold bg-indigo-700 text-white transition-colors'
+            : 'px-2 py-1 rounded-md font-semibold text-slate-700 hover:bg-slate-100 transition-colors';
+    }
+    if (bInt) {
+        bInt.className = adminAIChartMode === 'Y_DINH'
+            ? 'px-2 py-1 rounded-md font-bold bg-indigo-700 text-white transition-colors'
+            : 'px-2 py-1 rounded-md font-semibold text-slate-700 hover:bg-slate-100 transition-colors';
+    }
+    renderAdminThongKeAINguCanh();
+}
+
 function renderAdminThongKeAINguCanh() {
     const tq = adminAIStatsData?.tongQuan || {};
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
     setTxt('adminAI_tongLuot', `${tq.tongLuotTraCuu || 0}`);
     setTxt('adminAI_tyLeTB', `${tq.tyLeChinhXacTrungBinh || 0}%`);
-    setTxt('adminAI_datChuan', `${tq.tyLeDatChuan80 || 0}% (${tq.soChinhXacCao || 0} lượt ≥85%)`);
+    setTxt('adminAI_datChuan', `Đạt chuẩn ≥80%: ${tq.tyLeDatChuan80 || 0}% (${tq.soChinhXacCao || 0} lượt ≥85%)`);
+    setTxt('adminAI_khoCoSan', `${tq.soCauHoiCoSanKho || 0}`);
+    setTxt('adminAI_khoSub', `${tq.soLuatKho || 0} văn bản luật • ${tq.soBenhKho || 0} danh mục bệnh`);
     setTxt('adminAI_thieuDL', `${tq.soThieuDuLieuNang || 0} thiếu nặng (<65%) • ${tq.soThieuChuaBoSung || 0} tổng thiếu`);
-    setTxt('adminAI_daBoSungSub', `Đã bổ sung: ${tq.soDaBoSung || 0} • Gemini AI chấm: ${tq.soChamBoiGemini || 0}`);
+    setTxt('adminAI_daBoSungSub', `${tq.soCauHoiDuyNhat || 0} câu hỏi duy nhất • ${tq.soLogTrungLap || 0} log trùng • Đã bổ sung: ${tq.soDaBoSung || 0}`);
 
-    // Vẽ biểu đồ Chart.js phân bổ tỷ lệ % chính xác AI theo nhóm ngữ cảnh
+    // Cập nhật thanh sức khỏe lưu trữ chống tràn dữ liệu
+    const capMax = Number(tq.gioiHanLuuTruLog) || 2000;
+    const curTotal = Number(tq.tongLuotTraCuu) || 0;
+    const pctUsed = Math.min(100, Math.max(1, Math.round((curTotal / capMax) * 100)));
+    setTxt('adminAI_storageBadge', `${curTotal.toLocaleString('vi-VN')} / ${capMax.toLocaleString('vi-VN')} dòng (${tq.dungLuongLogKB || 0} KB)`);
+    const barEl = document.getElementById('adminAI_storageBar');
+    if (barEl) {
+        barEl.style.width = `${pctUsed}%`;
+        barEl.className = pctUsed >= 80
+            ? 'h-full bg-amber-500 rounded-full transition-all'
+            : 'h-full bg-emerald-600 rounded-full transition-all';
+    }
+    setTxt(
+        'adminAI_storageNote',
+        `Đang dùng ${pctUsed}% ngưỡng an toàn (${tq.soLogTrungLap || 0} dòng hỏi lặp có thể gộp). Tự động gộp câu trùng trong 10 phút & tỉa log cũ đã xử lý khi vượt ${capMax.toLocaleString('vi-VN')} dòng.`
+    );
+
+    // Tóm tắt 4 phân nhóm % chính xác ngay dưới biểu đồ
+    const buckets = Array.isArray(adminAIStatsData?.phanBoTheoMucPhanTram) ? adminAIStatsData.phanBoTheoMucPhanTram : [];
+    const summaryBox = document.getElementById('adminAIBucketSummary');
+    if (summaryBox && buckets.length > 0) {
+        const clsMap = {
+            '90_100': 'bg-emerald-50 border-emerald-200 text-emerald-950',
+            '75_89': 'bg-sky-50 border-sky-200 text-sky-950',
+            '65_74': 'bg-amber-50 border-amber-200 text-amber-950',
+            'DUOI_65': 'bg-rose-50 border-rose-200 text-rose-950'
+        };
+        summaryBox.innerHTML = buckets.map(b => `
+            <div class="px-2.5 py-1.5 rounded-lg border ${clsMap[b.ma] || 'bg-white border-slate-200'} flex items-center justify-between gap-2">
+                <span class="font-semibold truncate">${escapeHTML(b.nhan.split('(')[0].trim())}</span>
+                <span class="font-extrabold shrink-0">${b.soLuot} lượt (${b.soCauHoiDuyNhat} câu)</span>
+            </div>
+        `).join('');
+    }
+
+    // Vẽ biểu đồ Chart.js (mặc định: Phân loại lượng câu hỏi theo 4 mức % chính xác AI)
     const canvas = document.getElementById('chartAdminAINguCanh');
     if (canvas && typeof Chart !== 'undefined') {
-        const groups = Array.isArray(adminAIStatsData?.theoLoaiYDinh) ? adminAIStatsData.theoLoaiYDinh : [];
         if (adminAIChartInstance) {
             adminAIChartInstance.destroy();
             adminAIChartInstance = null;
         }
-        const labels = groups.length > 0
-            ? groups.map(g => nhanLoaiYDinhAdmin(g.loai_y_dinh))
-            : ['Chưa có dữ liệu tra cứu'];
-        const avgData = groups.length > 0 ? groups.map(g => Number(g.ty_le_tb) || 0) : [0];
-        const countData = groups.length > 0 ? groups.map(g => Number(g.so_luot) || 0) : [0];
-        adminAIChartInstance = new Chart(canvas.getContext('2d'), {
-            type: 'bar',
-            data: {
-                labels,
-                datasets: [
-                    {
-                        label: 'Tỷ lệ chính xác ngữ cảnh TB (%)',
-                        data: avgData,
-                        backgroundColor: avgData.map(v => v >= 85 ? 'rgba(16, 185, 129, 0.78)' : (v >= 65 ? 'rgba(245, 158, 11, 0.78)' : 'rgba(244, 63, 94, 0.78)')),
-                        borderRadius: 6,
-                        yAxisID: 'y'
-                    },
-                    {
-                        label: 'Số lượt tra cứu',
-                        data: countData,
-                        type: 'line',
-                        borderColor: '#0284c7',
-                        backgroundColor: 'rgba(2, 132, 199, 0.15)',
-                        tension: 0.25,
-                        yAxisID: 'y1'
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: { beginAtZero: true, max: 100, title: { display: true, text: '% Chính xác' } },
-                    y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 }, title: { display: true, text: 'Lượt' } }
+        if (adminAIChartMode === 'PHAN_TRAM') {
+            const labels = buckets.length > 0
+                ? buckets.map(b => b.nhan.split('(')[0].trim())
+                : ['90–100%', '75–89%', '65–74%', '< 65%'];
+            const luotData = buckets.length > 0 ? buckets.map(b => Number(b.soLuot) || 0) : [0, 0, 0, 0];
+            const uniqueData = buckets.length > 0 ? buckets.map(b => Number(b.soCauHoiDuyNhat) || 0) : [0, 0, 0, 0];
+            const colors = buckets.length > 0
+                ? buckets.map(b => b.mau)
+                : ['rgba(16,185,129,0.85)', 'rgba(14,165,233,0.85)', 'rgba(245,158,11,0.85)', 'rgba(244,63,94,0.85)'];
+
+            adminAIChartInstance = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Tổng lượt hỏi',
+                            data: luotData,
+                            backgroundColor: colors,
+                            borderRadius: 6
+                        },
+                        {
+                            label: 'Câu hỏi duy nhất',
+                            data: uniqueData,
+                            backgroundColor: 'rgba(30, 41, 59, 0.72)',
+                            borderRadius: 6
+                        }
+                    ]
                 },
-                plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
-            }
-        });
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Số lượng câu hỏi / lượt' } }
+                    },
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+                }
+            });
+        } else {
+            const groups = Array.isArray(adminAIStatsData?.theoLoaiYDinh) ? adminAIStatsData.theoLoaiYDinh : [];
+            const labels = groups.length > 0
+                ? groups.map(g => nhanLoaiYDinhAdmin(g.loai_y_dinh))
+                : ['Chưa có dữ liệu tra cứu'];
+            const avgData = groups.length > 0 ? groups.map(g => Number(g.ty_le_tb) || 0) : [0];
+            const countData = groups.length > 0 ? groups.map(g => Number(g.so_luot) || 0) : [0];
+            adminAIChartInstance = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Tỷ lệ chính xác TB (%)',
+                            data: avgData,
+                            backgroundColor: avgData.map(v => v >= 85 ? 'rgba(16, 185, 129, 0.78)' : (v >= 65 ? 'rgba(245, 158, 11, 0.78)' : 'rgba(244, 63, 94, 0.78)')),
+                            borderRadius: 6,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Số lượt tra cứu',
+                            data: countData,
+                            type: 'line',
+                            borderColor: '#0284c7',
+                            backgroundColor: 'rgba(2, 132, 199, 0.15)',
+                            tension: 0.25,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, max: 100, title: { display: true, text: '% Chính xác' } },
+                        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { precision: 0 }, title: { display: true, text: 'Lượt' } }
+                    },
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+                }
+            });
+        }
     }
 
     renderBangLichSuAIAdmin();
@@ -116,84 +219,195 @@ function renderAdminThongKeAINguCanh() {
 function renderBangLichSuAIAdmin() {
     const tbody = document.getElementById('adminTableLichSuAI');
     if (!tbody) return;
-    const allRows = Array.isArray(adminAIStatsData?.lichSuChiTiet) ? adminAIStatsData.lichSuChiTiet : [];
-    const filtered = allRows.filter(r => {
-        if (adminAIFilter === 'THIEU_NANG') return (Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI') && !Boolean(r.da_bo_sung);
-        if (adminAIFilter === 'THIEU') return Boolean(r.thieu_du_lieu) && !Boolean(r.da_bo_sung);
-        if (adminAIFilter === 'CAO') return Number(r.do_chinh_xac_ngu_canh) >= 85;
-        if (adminAIFilter === 'DA_BO_SUNG') return Boolean(r.da_bo_sung);
-        return true;
-    });
+    const isGrouped = document.getElementById('adminAIGroupToggle')?.checked !== false;
+    const searchVal = normalizeClient(document.getElementById('adminAISearchInput')?.value || '');
+    const userRows = Array.isArray(isGrouped ? adminAIStatsData?.lichSuGomNhom : adminAIStatsData?.lichSuChiTiet)
+        ? (isGrouped ? adminAIStatsData.lichSuGomNhom : adminAIStatsData.lichSuChiTiet)
+        : [];
+    const kbRows = Array.isArray(adminAIStatsData?.khoCauHoiCoSan) ? adminAIStatsData.khoCauHoiCoSan : [];
 
-    tbody.innerHTML = filtered.map(r => {
-        const tg = r.thoi_gian_tra_cuu
-            ? new Date(r.thoi_gian_tra_cuu).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
-            : '';
-        const isThieuNang = (Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI') && !Boolean(r.da_bo_sung);
-        const statusHtml = r.da_bo_sung
-            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Đã bổ sung CSDL</span>'
-            : (isThieuNang
-                ? `<div class="space-y-1">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-900 border border-rose-300">🚨 Thiếu dữ liệu nặng (&lt;65% • Giải pháp 3 AI)</span>
-                        ${r.goi_y_bo_sung ? `<div class="text-[10px] text-rose-900 leading-snug">${escapeHTML(r.goi_y_bo_sung)}</div>` : ''}
-                   </div>`
-                : (r.thieu_du_lieu
+    const htmlRows = [];
+
+    // 1. Các câu hỏi từ LOG người dùng hỏi
+    if (adminAIFilter !== 'KHO_CO_SAN') {
+        const filteredUsers = userRows.filter(r => {
+            if (adminAIFilter === 'THIEU_NANG' && !((Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI') && !Boolean(r.da_bo_sung))) return false;
+            if (adminAIFilter === 'DA_BO_SUNG' && !Boolean(r.da_bo_sung)) return false;
+            if (searchVal) {
+                const hay = normalizeClient(`${r.cau_hoi_tra_cuu || ''} ${r.dieu_luat_ap_dung || ''} ${r.ket_qua_tom_tat || ''} ${r.ho_ten_nguoi_tra_cuu || ''}`);
+                if (!hay.includes(searchVal)) return false;
+            }
+            return true;
+        });
+
+        filteredUsers.forEach(r => {
+            const tg = r.thoi_gian_tra_cuu
+                ? new Date(r.thoi_gian_tra_cuu).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+                : '';
+            const repeatCount = Number(r.so_luot_hoi) || 1;
+            const isThieuNang = (Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI') && !Boolean(r.da_bo_sung);
+            const statusHtml = r.da_bo_sung
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Đã bổ sung kho AI</span>'
+                : (isThieuNang
                     ? `<div class="space-y-1">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-950 border border-amber-300">⚠️ Thiếu: ${r.loai_du_lieu_thieu === 'VAN_BAN_LUAT' ? 'Văn bản Luật' : 'Danh mục Bệnh'}</span>
-                            ${r.goi_y_bo_sung ? `<div class="text-[10px] text-amber-900 leading-snug">${escapeHTML(r.goi_y_bo_sung)}</div>` : ''}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-900 border border-rose-300">🚨 Thiếu nặng (&lt;65%)</span>
+                            ${r.goi_y_bo_sung ? `<div class="text-[10px] text-rose-900 leading-snug line-clamp-2">${escapeHTML(r.goi_y_bo_sung)}</div>` : ''}
                        </div>`
-                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">✓ Dữ liệu đầy đủ</span>'));
-        return `
-            <tr class="border-b hover:bg-indigo-50/30 align-top">
-                <td class="p-2.5 border whitespace-nowrap text-[11px]">
-                    <div class="font-bold text-indigo-900">#TC${r.ma_tra_cuu}</div>
-                    <div class="text-slate-500">${escapeHTML(tg)}</div>
-                </td>
-                <td class="p-2.5 border max-w-[230px]">
-                    <div class="font-bold text-slate-950">${escapeHTML(r.cau_hoi_tra_cuu)}</div>
-                    <div class="text-[10px] text-slate-500 mt-0.5">
-                        ${escapeHTML(r.ho_ten_nguoi_tra_cuu || 'Khách')} ${r.ma_dinh_danh ? `(${escapeHTML(r.ma_dinh_danh)})` : ''}
-                    </div>
-                </td>
-                <td class="p-2.5 border max-w-[230px]">
-                    <div class="font-semibold text-sky-900 text-[11px]">${escapeHTML(nhanLoaiYDinhAdmin(r.loai_y_dinh))}</div>
-                    <div class="text-[11px] text-slate-800 mt-0.5">${escapeHTML(r.ket_qua_tom_tat || '')}</div>
-                    <div class="text-[10px] text-slate-500 mt-0.5">${escapeHTML(r.doi_tuong_tra_cuu || '')}</div>
-                </td>
-                <td class="p-2.5 border max-w-[230px] space-y-1">
-                    ${badgeChinhXacAIAdmin(r.do_chinh_xac_ngu_canh, r.thieu_du_lieu, r.da_bo_sung, r.nguon_danh_gia)}
-                    <div class="text-[10px] text-slate-600 leading-snug">${escapeHTML(r.ly_do_phan_tich_ai || '')}</div>
-                </td>
-                <td class="p-2.5 border max-w-[200px]">
-                    ${statusHtml}
-                </td>
-                <td class="p-2.5 border whitespace-nowrap space-y-1">
-                    <div class="flex flex-wrap gap-1">
-                        <button type="button" onclick="moBoSungBenhTuLichSu(${r.ma_tra_cuu})"
-                            class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded-lg text-[10px]">
-                            + Bổ sung Bệnh
-                        </button>
-                        <button type="button" onclick="moBoSungLuatTuLichSu(${r.ma_tra_cuu})"
-                            class="bg-sky-600 hover:bg-sky-700 text-white font-bold px-2 py-1 rounded-lg text-[10px]">
-                            + Bổ sung Luật
-                        </button>
-                    </div>
-                    <div class="flex flex-wrap gap-1">
-                        <button type="button" onclick="phanTichLaiAILichSu(${r.ma_tra_cuu}, this)"
-                            class="bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border border-indigo-300 font-bold px-2 py-1 rounded-lg text-[10px]">
-                            ✨ AI chấm lại
-                        </button>
-                        ${(r.thieu_du_lieu && !r.da_bo_sung) ? `
-                            <button type="button" onclick="danhDauDaBoSungLichSu(${r.ma_tra_cuu})"
-                                class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-2 py-1 rounded-lg text-[10px]">
-                                ✓ Xong
+                    : (r.thieu_du_lieu
+                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-950 border border-amber-300">⚠️ Nên bổ sung CSDL</span>`
+                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">✓ Dữ liệu đủ</span>'));
+
+            htmlRows.push(`
+                <tr class="border-b hover:bg-indigo-50/35 align-top">
+                    <td class="p-2.5 max-w-[270px]">
+                        <div class="flex flex-wrap items-center gap-1 mb-0.5">
+                            <span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]">💬 Người dùng hỏi</span>
+                            ${repeatCount > 1 ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300 font-extrabold text-[10px]">×${repeatCount} lượt</span>` : ''}
+                            <span class="text-[10px] text-slate-400">#TC${r.ma_tra_cuu} • ${escapeHTML(tg)}</span>
+                        </div>
+                        <div class="font-bold text-slate-950 leading-snug">${escapeHTML(r.cau_hoi_tra_cuu)}</div>
+                        <div class="text-[10px] text-slate-600 mt-0.5 line-clamp-2">${escapeHTML(r.ket_qua_tom_tat || r.dieu_luat_ap_dung || '')}</div>
+                    </td>
+                    <td class="p-2.5 whitespace-nowrap">
+                        ${badgeChinhXacAIAdmin(r.do_chinh_xac_ngu_canh, r.thieu_du_lieu, r.da_bo_sung, r.nguon_danh_gia)}
+                        <div class="text-[10px] text-slate-500 mt-1 max-w-[140px] truncate" title="${escapeHTML(r.dieu_luat_ap_dung || '')}">${escapeHTML(r.dieu_luat_ap_dung || '')}</div>
+                    </td>
+                    <td class="p-2.5 max-w-[175px]">
+                        ${statusHtml}
+                    </td>
+                    <td class="p-2.5 text-right whitespace-nowrap space-y-1">
+                        <div class="flex flex-wrap justify-end gap-1">
+                            <button type="button" onclick="moPopupThemCauHoiAI(${r.ma_tra_cuu})"
+                                class="bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-2 py-1 rounded-lg text-[10px]">
+                                + Lưu vào kho AI
                             </button>
-                        ` : ''}
-                    </div>
-                </td>
-            </tr>
-        `;
-    }).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-400">Chưa có bản ghi lịch sử tra cứu nào khớp bộ lọc.</td></tr>';
+                            <button type="button" onclick="moBoSungBenhTuLichSu(${r.ma_tra_cuu})"
+                                class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded-lg text-[10px]">
+                                + Bệnh
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap justify-end gap-1">
+                            <button type="button" onclick="phanTichLaiAILichSu(${r.ma_tra_cuu}, this)"
+                                class="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold px-2 py-1 rounded-lg text-[10px]">
+                                ✨ Chấm lại
+                            </button>
+                            ${(r.thieu_du_lieu && !r.da_bo_sung) ? `
+                                <button type="button" onclick="danhDauDaBoSungLichSu(${r.ma_tra_cuu})"
+                                    class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-2 py-1 rounded-lg text-[10px]">
+                                    ✓ Xong
+                                </button>
+                            ` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `);
+        });
+    }
+
+    // 2. Các câu hỏi / chính sách ĐÃ CÓ SẴN trong CSDL (VAN_BAN_LUAT_BHYT + DANH_MUC_BENH_BHYT)
+    if (adminAIFilter === 'ALL' || adminAIFilter === 'KHO_CO_SAN') {
+        const filteredKB = kbRows.filter(k => {
+            if (!searchVal) return true;
+            const hay = normalizeClient(`${k.tieuDe || ''} ${k.tuKhoa || ''} ${k.tomTat || ''} ${k.ma || ''}`);
+            return hay.includes(searchVal);
+        });
+
+        filteredKB.forEach(k => {
+            const isLaw = k.loaiKho === 'VAN_BAN_LUAT';
+            const idxLaw = isLaw ? adminLuatList.findIndex(l => l.ma_dieu_luat === k.ma) : -1;
+            const idxBenh = !isLaw ? adminBenhList.findIndex(b => b.ma_benh === k.ma) : -1;
+            htmlRows.push(`
+                <tr class="border-b bg-emerald-50/20 hover:bg-emerald-50/50 align-top">
+                    <td class="p-2.5 max-w-[270px]">
+                        <div class="flex flex-wrap items-center gap-1 mb-0.5">
+                            <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold text-[10px]">
+                                ${isLaw ? (k.adminThem ? '📚 Admin thêm (Kho AI)' : '📚 Luật chuẩn CSDL') : '🩺 Danh mục Bệnh CSDL'}
+                            </span>
+                            <span class="text-[10px] text-slate-500 font-mono">${escapeHTML(k.ma)}</span>
+                        </div>
+                        <div class="font-bold text-slate-950 leading-snug">${escapeHTML(k.tieuDe)}</div>
+                        ${k.tuKhoa ? `<div class="text-[10px] text-slate-600 mt-0.5 line-clamp-1">Từ khóa: ${escapeHTML(k.tuKhoa)}</div>` : ''}
+                    </td>
+                    <td class="p-2.5 whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold border bg-emerald-100 text-emerald-900 border-emerald-300">🎯 100% Tầng 1</span>
+                    </td>
+                    <td class="p-2.5 max-w-[175px]">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Sẵn sàng cho AI</span>
+                    </td>
+                    <td class="p-2.5 text-right whitespace-nowrap">
+                        ${isLaw && idxLaw >= 0
+                            ? `<button type="button" onclick="suaLuat(${idxLaw})" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-2.5 py-1 rounded-lg text-[10px]">✏️ Sửa chính sách</button>`
+                            : (!isLaw && idxBenh >= 0
+                                ? `<button type="button" onclick="suaBenh(${idxBenh})" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-2.5 py-1 rounded-lg text-[10px]">✏️ Sửa bệnh</button>`
+                                : '')}
+                    </td>
+                </tr>
+            `);
+        });
+    }
+
+    tbody.innerHTML = htmlRows.join('') || '<tr><td colspan="4" class="p-4 text-center text-slate-400">Không có câu hỏi / chính sách nào khớp bộ lọc hiện tại.</td></tr>';
+}
+
+function moPopupThemCauHoiAI(maTraCuu = null) {
+    document.getElementById('formAdminThemCauHoiAI')?.reset();
+    const qaIdEl = document.getElementById('qa_ma_tra_cuu');
+    const qaQEl = document.getElementById('qa_cau_hoi');
+    const qaKwEl = document.getElementById('qa_tu_khoa');
+    const qaDkEl = document.getElementById('qa_dieu_khoan');
+    const qaTrEl = document.getElementById('qa_so_trang');
+    const qaNdEl = document.getElementById('qa_noi_dung');
+    const titleEl = document.getElementById('titleModalThemCauHoiAI');
+
+    if (maTraCuu) {
+        const allUser = [...(adminAIStatsData?.lichSuGomNhom || []), ...(adminAIStatsData?.lichSuChiTiet || [])];
+        const row = allUser.find(x => Number(x.ma_tra_cuu) === Number(maTraCuu));
+        if (titleEl) titleEl.innerText = `➕ Bổ Sung Câu Hỏi #TC${maTraCuu} Vào Kho AI`;
+        if (qaIdEl) qaIdEl.value = maTraCuu;
+        if (qaQEl) qaQEl.value = row?.cau_hoi_tra_cuu || '';
+        if (qaKwEl) qaKwEl.value = row?.cau_hoi_tra_cuu || '';
+        if (qaDkEl) qaDkEl.value = row?.dieu_luat_ap_dung || 'Luật BHYT (40/VBHN-VPQH)';
+        if (qaTrEl) qaTrEl.value = 12;
+        if (qaNdEl) qaNdEl.value = row?.ket_qua_tom_tat || '';
+    } else {
+        if (titleEl) titleEl.innerText = '➕ Thêm Câu Hỏi & Chính Sách Chuẩn Cho AI';
+        if (qaIdEl) qaIdEl.value = '';
+        if (qaTrEl) qaTrEl.value = 12;
+    }
+    openModal('modalAdminThemCauHoiAI');
+}
+
+async function luuCauHoiChinhSachAI(e) {
+    e.preventDefault();
+    const res = await fetch('/api/admin/them-cau-hoi-chinh-sach', {
+        method: 'POST',
+        headers: adminAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+            maTraCuuLienKet: document.getElementById('qa_ma_tra_cuu')?.value || null,
+            cauHoiMau: document.getElementById('qa_cau_hoi')?.value.trim() || '',
+            tuKhoa: document.getElementById('qa_tu_khoa')?.value.trim() || '',
+            dieuKhoan: document.getElementById('qa_dieu_khoan')?.value.trim() || '',
+            soTrang: Number(document.getElementById('qa_so_trang')?.value) || 12,
+            noiDungChinhSach: document.getElementById('qa_noi_dung')?.value.trim() || ''
+        })
+    });
+    const data = await res.json();
+    if (!data.success) return alert('Lỗi lưu câu hỏi vào kho AI: ' + (data.error || ''));
+    closeModal('modalAdminThemCauHoiAI');
+    alert(`✅ ${data.thongBao}`);
+    loadAdminData();
+}
+
+async function donDepLogTrungAdmin() {
+    if (!confirm('Gộp và dọn sạch các dòng log bị hỏi trùng lặp giống hệt nhau (luôn giữ lại bản ghi mới nhất)?')) return;
+    const res = await fetch('/api/admin/don-dep-log-tra-cuu', {
+        method: 'POST',
+        headers: adminAuthHeaders({ 'Content-Type': 'application/json' })
+    });
+    const data = await res.json();
+    if (!data.success) return alert('Lỗi dọn log: ' + (data.error || ''));
+    alert(`🧹 ${data.thongBao}`);
+    loadAdminData();
 }
 
 function moBoSungBenhTuLichSu(maTraCuu) {
@@ -231,7 +445,7 @@ function moBoSungLuatTuLichSu(maTraCuu) {
 async function danhDauDaBoSungLichSu(maTraCuu) {
     const res = await fetch(`/api/admin/lich-su-tra-cuu/${encodeURIComponent(maTraCuu)}/danh-dau-bo-sung`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ daBoSung: true })
     });
     const data = await res.json();
@@ -245,7 +459,10 @@ async function phanTichLaiAILichSu(maTraCuu, btnEl) {
         btnEl.innerText = '⏳ Đang chấm...';
     }
     try {
-        const res = await fetch(`/api/admin/lich-su-tra-cuu/${encodeURIComponent(maTraCuu)}/phan-tich-lai-ai`, { method: 'POST' });
+        const res = await fetch(`/api/admin/lich-su-tra-cuu/${encodeURIComponent(maTraCuu)}/phan-tich-lai-ai`, {
+            method: 'POST',
+            headers: adminAuthHeaders()
+        });
         const data = await res.json();
         if (!data.success) alert('Không thể phân tích lại: ' + (data.error || ''));
         await loadAdminData();
@@ -260,21 +477,23 @@ async function phanTichLaiAILichSu(maTraCuu, btnEl) {
 }
 
 async function loadAdminData() {
+    if (currentUser?.vai_tro !== 'ADMIN') return;
     const [resBV, resB, resL, resTK, resRB, resAI] = await Promise.all([
         fetch('/api/admin/benh-vien'),
         fetch('/api/admin/benh'),
         fetch('/api/admin/luat'),
         fetch('/api/admin/tai-khoan-tiep-nhan'),
         fetch('/api/admin/don-thu-rollback'),
-        fetch('/api/admin/thong-ke-ai-ngu-canh')
+        fetch('/api/admin/thong-ke-ai-ngu-canh', { headers: adminAuthHeaders() })
     ]);
     adminBVList = await resBV.json();
     adminBenhList = await resB.json();
     adminLuatList = await resL.json();
     adminTaiKhoanTNList = await resTK.json();
     adminDonRollbackList = await resRB.json();
-    adminAIStatsData = await resAI.json();
+    adminAIStatsData = resAI.ok ? await resAI.json() : null;
 
+    // Cập nhật các bảng trước khi vẽ danh sách hợp nhất (để nút Sửa luật/bệnh trỏ đúng index)
     renderAdminThongKeAINguCanh();
 
     // 1. Bảng Khôi phục (Rollback) hồ sơ đơn thư
@@ -626,7 +845,7 @@ async function luuBenh(e) {
         adminPendingEnrichTraCuuId = null;
         await fetch(`/api/admin/lich-su-tra-cuu/${encodeURIComponent(idMark)}/danh-dau-bo-sung`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: adminAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ daBoSung: true })
         }).catch(() => {});
     }
@@ -680,7 +899,7 @@ async function luuLuat(e) {
         adminPendingEnrichTraCuuId = null;
         await fetch(`/api/admin/lich-su-tra-cuu/${encodeURIComponent(idMark)}/danh-dau-bo-sung`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: adminAuthHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ daBoSung: true })
         }).catch(() => {});
     }
