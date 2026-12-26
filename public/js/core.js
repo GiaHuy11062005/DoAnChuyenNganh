@@ -25,17 +25,7 @@ let muc1LocationMode = null; // null | 'BHYT_REGISTERED' | 'MY_GPS' | 'EXPLICIT'
 let muc1UserAddressText = '';
 let muc1BenhVienLoadingMsg = '';
 let muc1BenhVienErrorMsg = '';
-
-// State Bản Đồ Leaflet + Danh Mục Tỉnh/Quận (Map API)
-let leafletMap = null;
-let leafletMarkersLayer = null;
-let mapSearchHospitals = [];
-let mapCurrentProvince = { code: 79, name: 'Thành phố Hồ Chí Minh' };
-let mapCurrentDistricts = [];
-let mapSelectedDistrictName = '';
-let mapSuggestionsCache = [];
 let mapUserGPS = null;
-let diaGioiDebounceTimer = null;
 
 // State Mục 2 (Phân loại AI 5 nhóm chuẩn BHXH & Nộp phiếu)
 const NHOM_QUYEN_LOI_6 = [
@@ -193,7 +183,7 @@ const ALL_MODALS = [
     'modalPhanHoi', 'modalBoSungHoSo', 'modalKiemDuyetAI', 'modalChiTietDon',
     'modalAdminBV', 'modalAdminBenh', 'modalAdminLuat',
     'modalAdminTaiKhoanTN', 'modalAdminRollback', 'modalAdminThemCauHoiAI', 'modalAdminDoiChieuCSDL', 'modalZoomBangLogAI',
-    'modalHoSoCaNhan', 'modalChiTietLichSuKham', 'modalBanDoBV', 'modalPreviewAnh',
+    'modalHoSoCaNhan', 'modalChiTietLichSuKham', 'modalPreviewAnh',
     'modalDanhMucChiTra', 'modalLienKetTheBHYT', 'modalConfirmTatChinhSachBV'
 ];
 
@@ -442,13 +432,11 @@ function apDungPhanQuyen() {
         if (fCccd) fCccd.value = cccd;
         const fHoTen = document.getElementById('formHoTen');
         if (fHoTen) fHoTen.value = currentUser.ho_ten;
-        // Đọc tham số URL (?tab=tracuu | ?tab=donthu & focus=map) khi chuyển từ Trang tổng quan index.html sang bhyt.html
+        // Đọc tham số URL (?tab=tracuu | ?tab=donthu)
         let targetTab = 'CA_NHAN';
-        let focusTarget = '';
         try {
             const urlParams = new URLSearchParams(window.location.search);
             const rawTab = (urlParams.get('tab') || '').trim().toLowerCase();
-            focusTarget = (urlParams.get('focus') || '').trim().toLowerCase();
             if (rawTab === 'tracuu' || rawTab === 'tra-cuu' || rawTab === 'tra_cuu') {
                 targetTab = 'TRA_CUU';
             } else if (rawTab === 'donthu' || rawTab === 'don-thu' || rawTab === 'boi_thuong') {
@@ -457,18 +445,6 @@ function apDungPhanQuyen() {
         } catch { }
 
         switchTab(targetTab);
-
-        if (targetTab === 'TRA_CUU' && focusTarget === 'map') {
-            setTimeout(() => {
-                const bvNameEl = document.getElementById('muc1SelectedBVName');
-                const mapSection = bvNameEl?.closest('.lg\\:col-span-5') || bvNameEl;
-                if (mapSection) {
-                    mapSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    mapSection.classList.add('ring-2', 'ring-sky-500', 'rounded-2xl');
-                    setTimeout(() => mapSection.classList.remove('ring-2', 'ring-sky-500', 'rounded-2xl'), 2600);
-                }
-            }, 280);
-        }
     } else if (role === 'ADMIN') {
         switchTab('ADMIN');
     } else if (role === 'CAN_BO') {

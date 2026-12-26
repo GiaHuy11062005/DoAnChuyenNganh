@@ -2651,7 +2651,7 @@ function renderKhungStepperTichHopHoSo() {
     let pinIconColor = 'text-[#004E8B]';
     let detailHeaderTitle = '';
     if (selected === 'ALL') {
-        detailHeaderTitle = `TOÀN BỘ TIẾN TRÌNH (${lsList.length} MỐC)`;
+        detailHeaderTitle = 'TOÀN BỘ TIẾN TRÌNH';
     } else if (selected === 4 && outcome === 'pass') {
         pinIconColor = 'text-[#006A61]';
         detailHeaderTitle = 'KẾT QUẢ GIẢI QUYẾT — ĐƯỢC CHẤP THUẬN';
@@ -2665,7 +2665,7 @@ function renderKhungStepperTichHopHoSo() {
         detailHeaderTitle = `MỐC HIỆN TẠI: ${(activeStepObj?.shortLabel || `BƯỚC ${selected}`).toUpperCase()} (${selected}/4)`;
     } else {
         pinIconColor = activeStepObj?.state === 'done' ? 'text-[#006A61]' : 'text-[#004E8B]';
-        detailHeaderTitle = `BƯỚC ${selected}/4: ${(activeStepObj?.shortLabel || '').toUpperCase()} (${activeItems.length} MỐC)`;
+        detailHeaderTitle = `BƯỚC ${selected}/4: ${(activeStepObj?.shortLabel || '').toUpperCase()}`;
     }
 
     const renderStitchLogRow = (ls) => {
@@ -2733,7 +2733,7 @@ function renderKhungStepperTichHopHoSo() {
                 </div>
                 <button type="button" onclick="chonBuocCotMocHoSo(${isShowingAll ? (defaultStep || 1) : `'ALL'`})"
                     class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F2F3FA] hover:bg-[#E6E8EF] border border-[#C1C7D3] font-semibold text-[12px] text-[#004E8B] shrink-0 transition-colors">
-                    <span>${isShowingAll ? 'Thu gọn' : `Xem tất cả (${lsList.length} mốc)`}</span>
+                    <span>${isShowingAll ? 'Thu gọn' : 'Xem tất cả'}</span>
                     <span class="material-symbols-outlined text-[16px]" aria-hidden="true">${isShowingAll ? 'expand_less' : 'expand_more'}</span>
                 </button>
             </div>

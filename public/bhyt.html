@@ -15,8 +15,6 @@
         rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <style>
         body,
         .font-vn-clean {
@@ -64,103 +62,6 @@
 
         .mark-auto-focus {
             animation: markFocusPulse 1.1s ease-out 2;
-        }
-
-        @keyframes beaconExpand {
-            0% {
-                transform: scale(0.5);
-                opacity: 0.95;
-            }
-
-            70% {
-                transform: scale(2.8);
-                opacity: 0.25;
-            }
-
-            100% {
-                transform: scale(3.4);
-                opacity: 0;
-            }
-        }
-
-        @keyframes beaconCoreGlow {
-
-            0%,
-            100% {
-                transform: scale(1);
-                box-shadow: 0 0 12px 4px var(--beacon-glow);
-            }
-
-            50% {
-                transform: scale(1.25);
-                box-shadow: 0 0 24px 10px var(--beacon-glow);
-            }
-        }
-
-        .map-beacon-wrap {
-            position: relative;
-            width: 36px;
-            height: 36px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            pointer-events: none;
-        }
-
-        .map-beacon-ring {
-            position: absolute;
-            width: 24px;
-            height: 24px;
-            border-radius: 9999px;
-            border: 3px solid var(--beacon-color);
-            background: var(--beacon-bg);
-            animation: beaconExpand 1.2s ease-out infinite;
-        }
-
-        .map-beacon-ring-2 {
-            animation-delay: 0.5s;
-        }
-
-        .map-beacon-core {
-            position: relative;
-            width: 16px;
-            height: 16px;
-            border-radius: 9999px;
-            background: var(--beacon-color);
-            border: 3px solid #ffffff;
-            animation: beaconCoreGlow 0.9s ease-in-out infinite;
-        }
-
-        @keyframes userDotBlink {
-
-            0%,
-            100% {
-                transform: scale(1);
-                box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.75);
-                opacity: 1;
-            }
-
-            50% {
-                transform: scale(1.12);
-                box-shadow: 0 0 0 10px rgba(2, 132, 199, 0);
-                opacity: 0.85;
-            }
-        }
-
-        .user-gps-dot {
-            width: 16px;
-            height: 16px;
-            border-radius: 9999px;
-            background: #0284c7;
-            border: 3px solid #ffffff;
-            animation: userDotBlink 1.35s ease-in-out infinite;
-            cursor: grab;
-        }
-
-        /* Tối ưu hiệu năng cuộn danh sách 400-500 cơ sở y tế mượt mà không giật lag */
-        .map-list-row {
-            content-visibility: auto;
-            contain-intrinsic-size: 98px;
         }
 
         /* ==========================================================
@@ -964,132 +865,79 @@
                 </div>
             </div>
 
-            <!-- Khung tra cứu tinh gọn 2 phần (Tương thích cả Web & App Mobile) -->
-            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                    <!-- Phần 1: Nhập bệnh/nói, Segmented Pills & Kết quả chốt 3 dòng -->
-                    <div class="lg:col-span-7 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="text-xs font-bold uppercase tracking-wide text-slate-900">
-                                1. Hoặc nhập / nói tên bệnh cần tra cứu
-                            </label>
-                            <span
-                                class="text-[11px] text-slate-600 bg-slate-100 font-medium px-2.5 py-0.5 rounded-full border border-slate-200">
-                                Lọc chính xác 1 bệnh • 1 điều luật
-                            </span>
-                        </div>
-                        <div id="muc1SearchWrap" class="relative">
-                            <div class="flex gap-2">
-                                <input type="text" id="muc1Query" autocomplete="off" oninput="onNhapTuKhoaMuc1()"
-                                    onkeydown="if(event.key==='Enter'){thucHienTraCuuMuc1();}"
-                                    placeholder="VD: Mổ ruột thừa, chụp X-quang, đau dạ dày, mổ mắt ở Quận 3..."
-                                    class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-sky-600 focus:border-sky-600 outline-none bg-white">
-                                <button type="button" id="btnMicMuc1"
-                                    onclick="batGiongNoi('muc1Query', 'btnMicMuc1', thucHienTraCuuMuc1)"
-                                    class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-3 py-2 rounded-xl text-xs shrink-0"
-                                    title="Nói bằng tiếng Việt">
-                                    🎤 Nói
-                                </button>
-                                <button type="button" onclick="thucHienTraCuuMuc1()"
-                                    class="bg-sky-700 hover:bg-sky-800 text-white font-bold px-5 py-2 rounded-xl text-xs shrink-0">
-                                    Tra cứu
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2.5">
-                            <div class="flex-1 min-w-[200px]">
-                                <select id="muc1SelectBenh" onchange="onChonBenhMuc1()"
-                                    class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 bg-white outline-none">
-                                    <option value="">-- Chọn bệnh mẫu trong danh mục --</option>
-                                </select>
-                            </div>
-                            <!-- Segmented Pills rõ nét cho 3 chế độ (không làm mờ Nội trú, chủ động bấm so sánh ngay) -->
-                            <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs shrink-0"
-                                role="group" aria-label="Chế độ khám chữa bệnh">
-                                <input type="radio" id="muc1RadioNgoaiTru" name="muc1HinhThuc" value="NGOAI_TRU" checked
-                                    class="hidden">
-                                <input type="radio" id="muc1RadioNoiTru" name="muc1HinhThuc" value="NOI_TRU"
-                                    class="hidden">
-                                <input type="checkbox" id="muc1CapCuu" class="hidden">
-                                <button type="button" id="muc1PillNgoaiTru" onclick="chonCheDoKhamPill('NGOAI_TRU')"
-                                    class="px-3 py-1.5 rounded-lg font-bold bg-sky-700 text-white shadow-2xs transition-all">
-                                    Ngoại trú
-                                </button>
-                                <button type="button" id="muc1PillNoiTru" onclick="chonCheDoKhamPill('NOI_TRU')"
-                                    class="px-3 py-1.5 rounded-lg font-semibold text-slate-800 hover:bg-white transition-all">
-                                    Nội trú
-                                </button>
-                                <button type="button" id="muc1PillCapCuu" onclick="chonCheDoKhamPill('CAP_CUU')"
-                                    class="px-3 py-1.5 rounded-lg font-semibold text-rose-700 hover:bg-rose-50 transition-all">
-                                    🚑 Cấp cứu
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Checkbox Khám khác nơi ở (Luật BHYT sửa đổi 51/2024/QH15 từ 01/7/2025) -->
-                        <label
-                            class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-800 bg-slate-50 hover:bg-sky-50/70 px-3 py-2 rounded-xl border border-slate-200 transition-colors">
-                            <input type="checkbox" id="muc1KhacDiaGioi" onchange="onDoiCheDoMuc1()"
-                                class="accent-sky-700 w-3.5 h-3.5">
-                            <span class="font-medium">Khám khác nơi ở <span class="text-slate-500 font-normal">(Tạm trú
-                                    / Công tác / Sinh viên — hưởng đủ tại Cấp Ban đầu &amp; Cấp Cơ bản toàn
-                                    quốc)</span></span>
-                        </label>
-                        <p id="muc1CheDoNote" class="hidden text-[11px] text-slate-600"></p>
-
-                        <!-- Khung kết quả theo ngữ cảnh -->
-                        <div id="muc1BenhVienPanel" class="hidden pt-3 border-t border-slate-200 space-y-3"></div>
-                    </div>
-
-                    <!-- Phần 2: Bệnh viện & Khu vực khám -->
-                    <div
-                        class="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-4 flex flex-col justify-between gap-2.5">
-                        <div class="space-y-2">
-                            <div class="flex justify-between items-center gap-2">
-                                <label class="text-xs font-bold uppercase tracking-wide text-slate-900">
-                                    2. Bệnh viện & Khu vực khám
-                                </label>
-                                <span
-                                    class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium border border-slate-200">Sở
-                                    Y tế TP.HCM</span>
-                            </div>
-
-                            <div onclick="moPopupBanDoBV()"
-                                class="cursor-pointer p-3.5 rounded-xl border border-slate-300 bg-slate-50/70 hover:border-sky-600 hover:bg-white transition-all space-y-2">
-                                <div class="flex justify-between items-start gap-2">
-                                    <div class="space-y-0.5 min-w-0">
-                                        <div id="muc1SelectedBVName" class="font-bold text-sm text-slate-950 truncate">
-                                            Đang tải bệnh viện...</div>
-                                        <div id="muc1SelectedBVMeta" class="text-[11px] text-slate-600">---</div>
-                                    </div>
-                                    <span id="muc1SelectedBVRouteBadge"
-                                        class="px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 bg-slate-100 text-slate-800 border border-slate-300">
-                                        Đúng tuyến
-                                    </span>
-                                </div>
-                                <div class="pt-2 border-t border-slate-200 flex justify-between items-center text-xs">
-                                    <span class="text-slate-600 font-medium">Xem danh sách Quận & Bản đồ</span>
-                                    <span
-                                        class="bg-slate-900 text-white font-semibold px-3 py-1 rounded-lg text-[11px]">
-                                        🗺️ Đổi bệnh viện
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2 text-[11px]">
-                            <button type="button" onclick="moPopupBanDoBV(79)"
-                                class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-xl font-semibold text-center">
-                                Danh sách Quận
-                            </button>
-                            <button type="button" onclick="moPopupBanDoBV(79, true)"
-                                class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-2.5 py-1.5 rounded-xl font-semibold text-center">
-                                📍 Quanh vị trí tôi
-                            </button>
-                        </div>
+            <!-- Khung tra cứu tinh gọn -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="text-xs font-bold uppercase tracking-wide text-slate-900">
+                        Nhập / nói tên bệnh cần tra cứu
+                    </label>
+                    <span
+                        class="text-[11px] text-slate-600 bg-slate-100 font-medium px-2.5 py-0.5 rounded-full border border-slate-200">
+                        Lọc chính xác 1 bệnh • 1 điều luật
+                    </span>
+                </div>
+                <div id="muc1SearchWrap" class="relative">
+                    <div class="flex gap-2">
+                        <input type="text" id="muc1Query" autocomplete="off" oninput="onNhapTuKhoaMuc1()"
+                            onkeydown="if(event.key==='Enter'){thucHienTraCuuMuc1();}"
+                            placeholder="VD: Mổ ruột thừa, chụp X-quang, đau dạ dày, mổ mắt ở Quận 3..."
+                            class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-sky-600 focus:border-sky-600 outline-none bg-white">
+                        <button type="button" id="btnMicMuc1"
+                            onclick="batGiongNoi('muc1Query', 'btnMicMuc1', thucHienTraCuuMuc1)"
+                            class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-3 py-2 rounded-xl text-xs shrink-0"
+                            title="Nói bằng tiếng Việt">
+                            🎤 Nói
+                        </button>
+                        <button type="button" onclick="thucHienTraCuuMuc1()"
+                            class="bg-sky-700 hover:bg-sky-800 text-white font-bold px-5 py-2 rounded-xl text-xs shrink-0">
+                            Tra cứu
+                        </button>
                     </div>
                 </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="flex-1 min-w-[200px]">
+                        <select id="muc1SelectBenh" onchange="onChonBenhMuc1()"
+                            class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 bg-white outline-none">
+                            <option value="">-- Chọn bệnh mẫu trong danh mục --</option>
+                        </select>
+                    </div>
+                    <!-- Segmented Pills rõ nét cho 3 chế độ (không làm mờ Nội trú, chủ động bấm so sánh ngay) -->
+                    <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs shrink-0"
+                        role="group" aria-label="Chế độ khám chữa bệnh">
+                        <input type="radio" id="muc1RadioNgoaiTru" name="muc1HinhThuc" value="NGOAI_TRU" checked
+                            class="hidden">
+                        <input type="radio" id="muc1RadioNoiTru" name="muc1HinhThuc" value="NOI_TRU"
+                            class="hidden">
+                        <input type="checkbox" id="muc1CapCuu" class="hidden">
+                        <button type="button" id="muc1PillNgoaiTru" onclick="chonCheDoKhamPill('NGOAI_TRU')"
+                            class="px-3 py-1.5 rounded-lg font-bold bg-sky-700 text-white shadow-2xs transition-all">
+                            Ngoại trú
+                        </button>
+                        <button type="button" id="muc1PillNoiTru" onclick="chonCheDoKhamPill('NOI_TRU')"
+                            class="px-3 py-1.5 rounded-lg font-semibold text-slate-800 hover:bg-white transition-all">
+                            Nội trú
+                        </button>
+                        <button type="button" id="muc1PillCapCuu" onclick="chonCheDoKhamPill('CAP_CUU')"
+                            class="px-3 py-1.5 rounded-lg font-semibold text-rose-700 hover:bg-rose-50 transition-all">
+                            🚑 Cấp cứu
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Checkbox Khám khác nơi ở (Luật BHYT sửa đổi 51/2024/QH15 từ 01/7/2025) -->
+                <label
+                    class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-800 bg-slate-50 hover:bg-sky-50/70 px-3 py-2 rounded-xl border border-slate-200 transition-colors">
+                    <input type="checkbox" id="muc1KhacDiaGioi" onchange="onDoiCheDoMuc1()"
+                        class="accent-sky-700 w-3.5 h-3.5">
+                    <span class="font-medium">Khám khác nơi ở <span class="text-slate-500 font-normal">(Tạm trú
+                            / Công tác / Sinh viên — hưởng đủ tại Cấp Ban đầu &amp; Cấp Cơ bản toàn
+                            quốc)</span></span>
+                </label>
+                <p id="muc1CheDoNote" class="hidden text-[11px] text-slate-600"></p>
+
+                <!-- Khung kết quả theo ngữ cảnh -->
+                <div id="muc1BenhVienPanel" class="hidden pt-3 border-t border-slate-200 space-y-3"></div>
             </div>
 
             <!-- Lịch sử tra cứu gần đây -->
@@ -2602,127 +2450,7 @@
         </div>
     </div>
 
-    <!-- POPUP 13: DANH MỤC TỈNH/QUẬN & BẢN ĐỒ TÌM BỆNH VIỆN (API TỈNH THÀNH + LEAFLET + GPS NODE) -->
-    <div id="modalBanDoBV" onclick="closeOnBackdrop(event, 'modalBanDoBV')"
-        class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[93vh] flex flex-col overflow-hidden">
-            <div
-                class="bg-gradient-to-r from-sky-700 to-cyan-600 text-white px-5 py-3.5 flex justify-between items-center shrink-0">
-                <div>
-                    <h3 class="font-bold text-sm uppercase">🗺️ Danh Mục Tỉnh/Quận & Bản Đồ Tìm Bệnh Viện</h3>
-                    <p id="mapModalSubtitle" class="text-[11px] text-emerald-200">Chọn Quận/Huyện tại TP.HCM hoặc gõ tên
-                        Tỉnh/Thành để xem danh sách bệnh viện</p>
-                </div>
-                <button type="button" onclick="closeModal('modalBanDoBV')"
-                    class="text-white hover:text-amber-300 font-bold text-lg">&times;</button>
-            </div>
-
-            <div class="p-4 space-y-3 overflow-y-auto">
-                <!-- Thanh Search Tỉnh/Thành & Quận (List thả xuống NGAY DƯỚI thanh tìm kiếm!) + List Bệnh Viện API + GPS -->
-                <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 text-xs">
-                    <div class="md:col-span-5 relative">
-                        <div class="flex justify-between items-center mb-0.5">
-                            <label class="text-[11px] font-semibold text-slate-600">
-                                1. Tìm Tỉnh / Thành phố & Quận / Huyện:
-                            </label>
-                            <span id="mapCurrentProvinceName"
-                                class="text-[10px] font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">Thành
-                                phố Hồ Chí Minh</span>
-                        </div>
-                        <div class="relative flex">
-                            <input type="text" id="mapModalKhuVuc" autocomplete="off" oninput="goiYDiaGioiLive()"
-                                onfocus="moDropdownDiaGioi('AUTO')"
-                                onkeydown="if(event.key==='Enter'){ anGoiYDiaGioi(); timBenhVienQuaMapAPI(); }"
-                                placeholder="Gõ từng chữ tên Tỉnh/Thành hoặc Quận (VD: h, bình, q5)..."
-                                class="w-full border-2 border-teal-300 rounded-l-lg px-3 py-2 focus:border-teal-600 outline-none">
-                            <button type="button" id="btnToggleDiaGioiList" onclick="toggleDropdownDiaGioi()"
-                                class="bg-teal-100 hover:bg-teal-200 text-teal-900 border-2 border-l-0 border-teal-300 px-2.5 rounded-r-lg font-bold shrink-0"
-                                title="Mở list Tỉnh/Thành & Quận/Huyện ngay dưới thanh tìm kiếm">
-                                📋 List ▾
-                            </button>
-                        </div>
-                        <!-- LIST TỈNH THÀNH & QUẬN HUYỆN NẰM NGAY DƯỚI THANH TÌM KIẾM -->
-                        <div id="mapDiaGioiDropdown"
-                            class="hidden absolute left-0 right-0 top-full mt-1 bg-white border-2 border-teal-500 rounded-xl shadow-2xl max-h-72 overflow-y-auto z-50">
-                        </div>
-                    </div>
-
-                    <div class="md:col-span-4 relative">
-                        <div class="flex justify-between items-center mb-0.5">
-                            <label class="text-[11px] font-semibold text-slate-600">
-                                2. Danh sách Bệnh viện từ API:
-                            </label>
-                            <span id="mapDiaGioiApiBadge" class="text-[10px] text-slate-500"></span>
-                        </div>
-                        <div class="relative flex">
-                            <input type="text" id="mapModalTenBV" autocomplete="off" oninput="hienListBenhVienAPI()"
-                                onfocus="hienListBenhVienAPI()"
-                                onkeydown="if(event.key==='Enter'){ anListBenhVienAPI(); timBenhVienQuaMapAPI(); }"
-                                placeholder="Bấm hoặc gõ lọc list bệnh viện..."
-                                class="w-full border-2 border-emerald-300 rounded-l-lg px-3 py-2 focus:border-emerald-600 outline-none">
-                            <button type="button" id="btnToggleBVList" onclick="toggleListBenhVienAPI()"
-                                class="bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border-2 border-l-0 border-emerald-300 px-2.5 rounded-r-lg font-bold shrink-0"
-                                title="Mở/Đóng danh sách bệnh viện từ API">
-                                ▼
-                            </button>
-                        </div>
-                        <!-- LIST BỆNH VIỆN API NẰM NGAY DƯỚI Ô BỆNH VIỆN -->
-                        <div id="mapBenhVienDropdown"
-                            class="hidden absolute left-0 right-0 top-full mt-1 bg-white border-2 border-emerald-500 rounded-xl shadow-2xl max-h-72 overflow-y-auto z-50 divide-y divide-slate-100">
-                        </div>
-                    </div>
-
-                    <div class="md:col-span-3 flex items-end gap-1.5">
-                        <button type="button" id="btnSearchMapModal" onclick="timBenhVienQuaMapAPI()"
-                            class="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2 px-2.5 rounded-lg shadow">
-                            🔍 Quét Map
-                        </button>
-                        <button type="button" id="btnGPSLocation" onclick="quetQuanhViTriCuaToi()"
-                            class="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-2.5 rounded-lg shadow shrink-0"
-                            title="Định vị chính xác, làm sáng node vị trí vài giây để dễ nhận diện">
-                            📍 Vị trí tôi
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Thanh trạng thái GPS / hướng dẫn chỉnh vị trí chính xác -->
-                <div id="mapGpsHint"
-                    class="hidden text-[11px] bg-sky-50 border border-sky-300 text-sky-900 rounded-lg px-3 py-1.5 flex items-center justify-between gap-2">
-                    <span id="mapGpsHintText"></span>
-                    <button type="button" onclick="document.getElementById('mapGpsHint').classList.add('hidden')"
-                        class="text-sky-700 font-bold">&times;</button>
-                </div>
-
-                <!-- Bản đồ Leaflet + Danh sách bệnh viện dạng List (Rộng rãi hơn sau khi gộp list vào thanh search) -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                    <div class="lg:col-span-7 space-y-1.5">
-                        <div id="leafletMapContainer"
-                            class="w-full h-[400px] rounded-xl border-2 border-emerald-200 z-10"></div>
-                        <div class="flex flex-wrap gap-3 text-[11px] text-slate-600">
-                            <span>🔵 Đốm xanh nhấp nháy: <strong class="text-slate-900">Vị trí của bạn</strong> (bấm 1
-                                lần lên map hoặc kéo để chỉnh)</span>
-                            <span>🟢 Ghim xanh: <strong class="text-slate-900">Đúng tuyến</strong></span>
-                            <span>🟠 Ghim cam: <strong class="text-slate-900">Trái tuyến</strong></span>
-                            <span id="mapApiSourceBadge" class="ml-auto font-medium text-slate-700"></span>
-                        </div>
-                    </div>
-
-                    <div class="lg:col-span-5 flex flex-col">
-                        <div class="flex justify-between items-center mb-2">
-                            <span id="mapHospitalListTitle" class="text-xs font-bold text-slate-700">Danh sách bệnh viện
-                                (API):</span>
-                            <span id="mapHospitalCount" class="text-[11px] font-bold text-emerald-800"></span>
-                        </div>
-                        <div id="mapHospitalResults"
-                            class="border border-slate-200 rounded-xl bg-white divide-y divide-slate-100 max-h-[400px] overflow-y-auto text-xs">
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Datalist gợi ý tên bệnh viện cho form Đăng ký & Hồ sơ cá nhân -->
+    <!-- Datalist gợi ý tên bệnh viện cho Hồ sơ cá nhân -->
     <datalist id="listGoiYBenhVien">
         <option value="Bệnh viện Quận Bình Thạnh"></option>
         <option value="Bệnh viện Quận Gò Vấp"></option>
@@ -3125,10 +2853,10 @@
     </div>
 
     <!-- Tách rõ JS theo chức năng: Dùng chung -> Chức năng 1 (Tra cứu & Bản đồ) -> Chức năng 2 (Đơn thư 2 tuyến) -> Quản trị -->
-    <script src="js/core.js?v=20261226zb"></script>
-    <script src="js/bhyt_tracuu.js?v=20261226zb"></script>
-    <script src="js/don_thu.js?v=20261226zb"></script>
-    <script src="js/admin.js?v=20261226zb"></script>
+    <script src="js/core.js?v=20261226zd"></script>
+    <script src="js/bhyt_tracuu.js?v=20261226zd"></script>
+    <script src="js/don_thu.js?v=20261226zd"></script>
+    <script src="js/admin.js?v=20261226zd"></script>
 </body>
 
 </html>
