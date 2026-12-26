@@ -465,6 +465,72 @@ router.delete('/api/admin/don-thu/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
+function chuanHoaSoKhopAdmin(str = '') {
+    return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function doiChieuCauHoiVoiCSDL(row, allLuat = [], allBenh = []) {
+    const cauHoi = String(row.cau_hoi_tra_cuu || '').trim();
+    const normQ = chuanHoaSoKhopAdmin(cauHoi);
+    const stop = new Set(['toi', 'tui', 'minh', 'ban', 'cho', 'hoi', 'co', 'duoc', 'khong', 'ko', 'la', 'gi', 'nao', 'bao', 'nhieu', 'bhyt', 'bao', 'hiem', 'y', 'te', 'khi', 'di', 'kham', 'benh', 'vien', 'theo', 'quy', 'dinh', 'luat', 've', 'cua', 'va', 'hay', 'thi', 'se', 'nhu', 'the', 'muon', 'roi']);
+    const qWords = normQ.split(' ').filter(w => w.length >= 2 && !stop.has(w));
+
+    // 1) Kiểm tra khớp trực tiếp với văn bản luật Admin bổ sung hoặc văn bản luật chuẩn trong VAN_BAN_LUAT_BHYT
+    for (const l of allLuat) {
+        const isAdminAdded = /^LUAT_(?:BS|QA)_/i.test(String(l.ma_dieu_luat || ''));
+        if (isAdminAdded && l.tu_khoa) {
+            const phrases = String(l.tu_khoa).split(/[,;\n]+/).map(p => chuanHoaSoKhopAdmin(p)).filter(p => p.length >= 4);
+            if (phrases.some(p => normQ.includes(p) || p.includes(normQ))) {
+                return { daCoTrongCSDL: true, loaiKhop: 'VAN_BAN_LUAT', maKhop: l.ma_dieu_luat, tieuDeKhop: l.dieu_khoan, noiDungKhop: l.noi_dung_quyen_loi };
+            }
+        }
+        const normKey = chuanHoaSoKhopAdmin(`${l.tu_khoa || ''} ${l.dieu_khoan || ''}`);
+        if (qWords.length > 0 && normKey) {
+            const hit = qWords.filter(w => normKey.includes(w)).length;
+            const threshold = isAdminAdded ? 0.5 : 0.78;
+            if (hit >= 2 && (hit / qWords.length) >= threshold) {
+                return { daCoTrongCSDL: true, loaiKhop: 'VAN_BAN_LUAT', maKhop: l.ma_dieu_luat, tieuDeKhop: l.dieu_khoan, noiDungKhop: l.noi_dung_quyen_loi };
+            }
+        }
+    }
+
+    // 2) Kiểm tra khớp trong DANH_MUC_BENH_BHYT
+    for (const b of allBenh) {
+        const nb = chuanHoaSoKhopAdmin(b.ten_benh || '');
+        if (!nb) continue;
+        if (normQ.includes(nb) || nb.includes(normQ)) {
+            return { daCoTrongCSDL: true, loaiKhop: 'DANH_MUC_BENH', maKhop: b.ma_benh, tieuDeKhop: b.ten_benh, noiDungKhop: `${b.duoc_chi_tra ? 'Được chi trả BHYT' : 'Không chi trả (Điều 23)'} • ${b.dieu_luat_tham_chieu || ''} • ${b.ly_do_quy_dinh || ''}` };
+        }
+    }
+
+    // 3) Nếu lượt tra cứu vốn đã khớp CSDL / Luật cứng (không phải AI Tầng 3 và không bị đánh dấu thiếu dữ liệu)
+    const loai = String(row.loai_y_dinh || '');
+    const daKhopTuDong = !row.thieu_du_lieu && ['DISEASE_DB', 'POLICY_QA_LUAT_CUNG', 'TRA_CUU_BENH_VIEN', 'TRA_CUU_KHU_VUC'].includes(loai);
+    if (daKhopTuDong) {
+        const normDieu = chuanHoaSoKhopAdmin(row.dieu_luat_ap_dung || '');
+        const matchedLuat = allLuat.find(l => {
+            const m = String(l.ma_dieu_luat || '').match(/LUAT_(\d+)/i);
+            return m && normDieu.includes(`dieu ${m[1]}`);
+        });
+        return {
+            daCoTrongCSDL: true,
+            loaiKhop: matchedLuat ? 'VAN_BAN_LUAT' : 'LUAT_CHUAN',
+            maKhop: matchedLuat?.ma_dieu_luat || 'LUAT_CHUAN',
+            tieuDeKhop: matchedLuat?.dieu_khoan || row.dieu_luat_ap_dung || 'Quy định chuẩn trong CSDL',
+            noiDungKhop: matchedLuat?.noi_dung_quyen_loi || row.ket_qua_tom_tat || ''
+        };
+    }
+
+    return { daCoTrongCSDL: false, loaiKhop: null, maKhop: null, tieuDeKhop: '', noiDungKhop: '' };
+}
+
 // === MIDDLEWARE BẢO VỆ CHỈ TÀI KHOẢN ADMIN MỚI ĐƯỢC XEM BIỂU ĐỒ AI & THÊM DỮ LIỆU CÂU HỎI ===
 async function yeuCauQuyenAdmin(req, res, next) {
     try {
@@ -641,14 +707,36 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', yeuCauQuyenAdmin, async (req, res)
             }))
         ];
 
+        const luatRows = luatRes.rows || [];
+        const benhRows = benhRes.rows || [];
+        const enrichWithDBMatch = (r) => {
+            const match = doiChieuCauHoiVoiCSDL(r, luatRows, benhRows);
+            const daBoQua = Boolean(r.da_bo_sung) && String(r.goi_y_bo_sung || '').startsWith('[ADMIN_BO_QUA]');
+            return {
+                ...r,
+                da_co_trong_csdl: match.daCoTrongCSDL,
+                loai_khop_csdl: match.loaiKhop,
+                ma_khop_csdl: match.maKhop,
+                tieu_de_khop_csdl: match.tieuDeKhop,
+                noi_dung_khop_csdl: match.noiDungKhop,
+                admin_bo_qua: daBoQua
+            };
+        };
+
+        const lichSuGomNhom = (groupedRes.rows || []).map(enrichWithDBMatch);
+        const lichSuChiTiet = (listRes.rows || []).map(enrichWithDBMatch);
+
         res.json({
+            capNhatLuc: new Date().toISOString(),
             tongQuan: {
                 tongLuotTraCuu: tong,
                 soCauHoiDuyNhat: duyNhat,
                 soLogTrungLap: Math.max(0, tong - duyNhat),
                 soCauHoiCoSanKho: khoCauHoiCoSan.length,
-                soLuatKho: (luatRes.rows || []).length,
-                soBenhKho: (benhRes.rows || []).length,
+                soLuatKho: luatRows.length,
+                soBenhKho: benhRows.length,
+                soChuaCoTrongCSDL: lichSuGomNhom.filter(x => !x.da_co_trong_csdl && !x.admin_bo_qua).length,
+                soDaCoTrongCSDL: lichSuGomNhom.filter(x => x.da_co_trong_csdl).length,
                 tyLeChinhXacTrungBinh: Number(s.ty_le_tb) || 0,
                 tyLeDatChuan80: datChuanPct,
                 soChinhXacCao: Number(s.so_chinh_xac_cao) || 0,
@@ -664,8 +752,8 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', yeuCauQuyenAdmin, async (req, res)
             },
             phanBoTheoMucPhanTram,
             theoLoaiYDinh: byIntentRes.rows,
-            lichSuGomNhom: groupedRes.rows,
-            lichSuChiTiet: listRes.rows,
+            lichSuGomNhom,
+            lichSuChiTiet,
             khoCauHoiCoSan
         });
     } catch (err) { res.status(500).json({ error: err.message }); }
@@ -764,6 +852,33 @@ router.post('/api/admin/don-dep-log-tra-cuu', yeuCauQuyenAdmin, async (req, res)
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
+});
+
+// === ADMIN: CHỌN KHÔNG THÊM (BỎ QUA) HOẶC KHÔI PHỤC XÉT LẠI MỘT CÂU HỎI LOG ===
+router.post('/api/admin/lich-su-tra-cuu/:id/bo-qua', yeuCauQuyenAdmin, async (req, res) => {
+    try {
+        await damBaoBangLichSuTraCuu();
+        const boQua = req.body?.boQua !== false;
+        const cur = await pool.query(`SELECT MA_TRA_CUU, CAU_HOI_TRA_CUU FROM LICH_SU_TRA_CUU_BHYT WHERE MA_TRA_CUU = $1`, [req.params.id]);
+        if (cur.rows.length === 0) return res.status(404).json({ success: false, error: 'Không tìm thấy bản ghi log.' });
+        const q = cur.rows[0].cau_hoi_tra_cuu;
+        if (boQua) {
+            await pool.query(
+                `UPDATE LICH_SU_TRA_CUU_BHYT
+                 SET DA_BO_SUNG = TRUE, GOI_Y_BO_SUNG = '[ADMIN_BO_QUA] Admin quyết định không thêm câu hỏi này vào CSDL.'
+                 WHERE LOWER(TRIM(CAU_HOI_TRA_CUU)) = LOWER(TRIM($1))`,
+                [q]
+            );
+        } else {
+            await pool.query(
+                `UPDATE LICH_SU_TRA_CUU_BHYT
+                 SET DA_BO_SUNG = FALSE, GOI_Y_BO_SUNG = 'Chờ Admin xem xét bổ sung vào CSDL.'
+                 WHERE LOWER(TRIM(CAU_HOI_TRA_CUU)) = LOWER(TRIM($1))`,
+                [q]
+            );
+        }
+        res.json({ success: true, boQua });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
 router.post('/api/admin/lich-su-tra-cuu/:id/danh-dau-bo-sung', yeuCauQuyenAdmin, async (req, res) => {

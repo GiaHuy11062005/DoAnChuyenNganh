@@ -780,6 +780,11 @@
                             <span class="text-[10px] bg-indigo-900 text-white font-bold px-2.5 py-0.5 rounded-full">
                                 🔒 Chỉ tài khoản ADMIN
                             </span>
+                            <button type="button" id="btnAdminAIRealtime" onclick="toggleAdminAIRealtime()"
+                                class="text-[10px] bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 font-bold px-2.5 py-0.5 rounded-full transition-colors">
+                                🟢 Realtime: BẬT (15s)
+                            </button>
+                            <span id="adminAI_lastSync" class="text-[10px] text-slate-500"></span>
                         </div>
                         <p class="text-xs text-slate-600 mt-0.5">Một bên đo liên tục tỷ lệ % chính xác AI theo phân nhóm điểm số trên toàn bộ DB; một bên quản lý toàn bộ câu hỏi người dùng hỏi &amp; chính sách có sẵn để Admin bổ sung nhanh cho AI.</p>
                     </div>
@@ -813,7 +818,7 @@
                         <div id="adminAI_khoCoSan" class="text-2xl font-extrabold text-sky-950 mt-1">0</div>
                         <div id="adminAI_khoSub" class="text-[10px] text-sky-800 mt-0.5">0 văn bản luật • 0 danh mục bệnh</div>
                     </div>
-                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-300 cursor-pointer hover:bg-rose-100/70 transition-colors" onclick="locBangLichSuAIAdmin('THIEU_NANG')">
+                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-300 cursor-pointer hover:bg-rose-100/70 transition-colors" onclick="locBangLichSuAIAdmin('CHUA_CO_DB')">
                         <div class="text-[11px] text-rose-950 font-semibold">Thiếu dữ liệu nặng (&lt;65% • AI Tầng 3)</div>
                         <div id="adminAI_thieuDL" class="text-base font-extrabold text-rose-900 mt-1">0 cần bổ sung</div>
                         <div class="text-[10px] text-rose-800 mt-0.5">Bấm để lọc &amp; thêm ngay vào kho AI</div>
@@ -865,23 +870,23 @@
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <button type="button" data-filter="ALL" onclick="locBangLichSuAIAdmin('ALL')"
                                     class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-slate-900 text-white border-slate-900">
-                                    Tất cả (Log + Kho CSDL)
+                                    Tất cả log
                                 </button>
-                                <button type="button" data-filter="THIEU_NANG" onclick="locBangLichSuAIAdmin('THIEU_NANG')"
+                                <button type="button" data-filter="CHUA_CO_DB" onclick="locBangLichSuAIAdmin('CHUA_CO_DB')"
                                     class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-rose-50 text-rose-900 border-rose-300 hover:bg-rose-100">
-                                    🚨 Thiếu nặng (&lt;65%)
+                                    🚨 Chưa có CSDL (Cần xét thêm)
                                 </button>
-                                <button type="button" data-filter="USER_LOG" onclick="locBangLichSuAIAdmin('USER_LOG')"
+                                <button type="button" data-filter="DA_CO_DB" onclick="locBangLichSuAIAdmin('DA_CO_DB')"
                                     class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
-                                    💬 Người dùng hỏi
+                                    ✓ Đã có CSDL (Chỉ đối chiếu)
                                 </button>
                                 <button type="button" data-filter="KHO_CO_SAN" onclick="locBangLichSuAIAdmin('KHO_CO_SAN')"
                                     class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
-                                    📚 Có sẵn trong CSDL
+                                    📚 Kho có sẵn
                                 </button>
-                                <button type="button" data-filter="DA_BO_SUNG" onclick="locBangLichSuAIAdmin('DA_BO_SUNG')"
+                                <button type="button" data-filter="BO_QUA" onclick="locBangLichSuAIAdmin('BO_QUA')"
                                     class="admin-ai-filter-btn px-2.5 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
-                                    ✅ Đã bổ sung
+                                    ⊘ Đã bỏ qua
                                 </button>
                             </div>
                         </div>
@@ -2100,6 +2105,22 @@
         </div>
     </div>
 
+    <!-- POPUP ADMIN: ĐỐI CHIẾU CÂU HỎI LOG VỚI BẢN GHI ĐANG CÓ TRONG CSDL -->
+    <div id="modalAdminDoiChieuCSDL" onclick="closeOnBackdrop(event, 'modalAdminDoiChieuCSDL')"
+        class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-[62] p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-emerald-200">
+            <div class="bg-emerald-800 text-white px-5 py-3.5 flex justify-between items-center gap-2">
+                <div>
+                    <h3 class="font-bold text-sm uppercase">🔍 Đối Chiếu Câu Hỏi Log Với Dữ Liệu Có Sẵn Trong CSDL</h3>
+                    <p class="text-[11px] text-emerald-100 mt-0.5">Câu hỏi này đã có dữ liệu tương ứng trong CSDL — không cần thêm trùng, chỉ cần đối chiếu hoặc cập nhật nếu cần</p>
+                </div>
+                <button type="button" onclick="closeModal('modalAdminDoiChieuCSDL')"
+                    class="text-white hover:text-amber-300 font-bold text-xl leading-none px-1">&times;</button>
+            </div>
+            <div id="adminDoiChieuBody" class="p-5 space-y-3 text-xs"></div>
+        </div>
+    </div>
+
     <!-- POPUP XEM TRƯỚC HÌNH ẢNH CHỨNG TỪ -->
     <div id="modalPreviewAnh" onclick="closeOnBackdrop(event, 'modalPreviewAnh')"
         class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center z-[60] p-4">
@@ -2116,10 +2137,10 @@
     </div>
 
     <!-- Tách rõ JS theo chức năng: Dùng chung -> Chức năng 1 (Tra cứu & Bản đồ) -> Chức năng 2 (Đơn thư 2 tuyến) -> Quản trị -->
-    <script src="js/core.js?v=20261226f"></script>
-    <script src="js/bhyt_tracuu.js?v=20261226f"></script>
-    <script src="js/don_thu.js?v=20261226f"></script>
-    <script src="js/admin.js?v=20261226f"></script>
+    <script src="js/core.js?v=20261226g"></script>
+    <script src="js/bhyt_tracuu.js?v=20261226g"></script>
+    <script src="js/don_thu.js?v=20261226g"></script>
+    <script src="js/admin.js?v=20261226g"></script>
 </body>
 
 </html>

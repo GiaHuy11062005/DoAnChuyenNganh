@@ -8,6 +8,8 @@ let adminAIFilter = 'ALL';
 let adminAIChartMode = 'PHAN_TRAM'; // 'PHAN_TRAM' | 'Y_DINH'
 let adminAIChartInstance = null;
 let adminPendingEnrichTraCuuId = null;
+let adminAIRealtimeEnabled = true;
+let adminAIRealtimeTimer = null;
 
 function adminAuthHeaders(extra = {}) {
     return {
@@ -15,6 +17,56 @@ function adminAuthHeaders(extra = {}) {
         'X-User-Role': currentUser?.vai_tro || '',
         'X-User-Name': currentUser?.ten_dang_nhap || ''
     };
+}
+
+function capNhatNutRealtimeAdmin() {
+    const btn = document.getElementById('btnAdminAIRealtime');
+    if (!btn) return;
+    btn.innerText = adminAIRealtimeEnabled ? '🟢 Realtime: BẬT (15s)' : '⏸️ Realtime: TẠM DỪNG';
+    btn.className = adminAIRealtimeEnabled
+        ? 'text-[10px] bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 font-bold px-2.5 py-0.5 rounded-full transition-colors'
+        : 'text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold px-2.5 py-0.5 rounded-full transition-colors';
+}
+
+function toggleAdminAIRealtime() {
+    adminAIRealtimeEnabled = !adminAIRealtimeEnabled;
+    capNhatNutRealtimeAdmin();
+    if (adminAIRealtimeEnabled) {
+        batDauRealtimeAdminAI();
+        taiNhanhThongKeAIRealtime();
+    } else {
+        dungRealtimeAdminAI();
+    }
+}
+
+function dungRealtimeAdminAI() {
+    if (adminAIRealtimeTimer) {
+        clearInterval(adminAIRealtimeTimer);
+        adminAIRealtimeTimer = null;
+    }
+}
+
+function batDauRealtimeAdminAI() {
+    dungRealtimeAdminAI();
+    if (!adminAIRealtimeEnabled || currentUser?.vai_tro !== 'ADMIN') return;
+    adminAIRealtimeTimer = setInterval(() => {
+        const adminView = document.getElementById('view-ADMIN');
+        if (currentUser?.vai_tro !== 'ADMIN' || !adminView || adminView.classList.contains('hidden')) {
+            dungRealtimeAdminAI();
+            return;
+        }
+        taiNhanhThongKeAIRealtime();
+    }, 15000);
+}
+
+async function taiNhanhThongKeAIRealtime() {
+    if (currentUser?.vai_tro !== 'ADMIN') return;
+    try {
+        const resAI = await fetch('/api/admin/thong-ke-ai-ngu-canh', { headers: adminAuthHeaders() });
+        if (!resAI.ok) return;
+        adminAIStatsData = await resAI.json();
+        renderAdminThongKeAINguCanh();
+    } catch {}
 }
 
 function badgeTrangThaiAdmin(st) {
@@ -87,8 +139,13 @@ function renderAdminThongKeAINguCanh() {
     setTxt('adminAI_datChuan', `Đạt chuẩn ≥80%: ${tq.tyLeDatChuan80 || 0}% (${tq.soChinhXacCao || 0} lượt ≥85%)`);
     setTxt('adminAI_khoCoSan', `${tq.soCauHoiCoSanKho || 0}`);
     setTxt('adminAI_khoSub', `${tq.soLuatKho || 0} văn bản luật • ${tq.soBenhKho || 0} danh mục bệnh`);
-    setTxt('adminAI_thieuDL', `${tq.soThieuDuLieuNang || 0} thiếu nặng (<65%) • ${tq.soThieuChuaBoSung || 0} tổng thiếu`);
-    setTxt('adminAI_daBoSungSub', `${tq.soCauHoiDuyNhat || 0} câu hỏi duy nhất • ${tq.soLogTrungLap || 0} log trùng • Đã bổ sung: ${tq.soDaBoSung || 0}`);
+    setTxt('adminAI_thieuDL', `${tq.soChuaCoTrongCSDL ?? tq.soThieuDuLieuNang ?? 0} câu chưa có CSDL • ${tq.soThieuDuLieuNang || 0} thiếu nặng`);
+    setTxt('adminAI_daBoSungSub', `${tq.soCauHoiDuyNhat || 0} câu duy nhất (${tq.soDaCoTrongCSDL || 0} đã có DB) • ${tq.soLogTrungLap || 0} log trùng`);
+    const syncTime = adminAIStatsData?.capNhatLuc
+        ? new Date(adminAIStatsData.capNhatLuc).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        : '';
+    if (syncTime) setTxt('adminAI_lastSync', `• Cập nhật lúc ${syncTime}`);
+    capNhatNutRealtimeAdmin();
 
     // Cập nhật thanh sức khỏe lưu trữ chống tràn dữ liệu
     const capMax = Number(tq.gioiHanLuuTruLog) || 2000;
@@ -228,13 +285,16 @@ function renderBangLichSuAIAdmin() {
 
     const htmlRows = [];
 
-    // 1. Các câu hỏi từ LOG người dùng hỏi
+    // 1. Các câu hỏi từ LOG người dùng hỏi — phân rõ: ĐÃ CÓ TRONG CSDL (chỉ đối chiếu, không cần add) vs CHƯA CÓ TRONG CSDL (chọn Thêm hoặc Không thêm)
     if (adminAIFilter !== 'KHO_CO_SAN') {
         const filteredUsers = userRows.filter(r => {
-            if (adminAIFilter === 'THIEU_NANG' && !((Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI') && !Boolean(r.da_bo_sung))) return false;
-            if (adminAIFilter === 'DA_BO_SUNG' && !Boolean(r.da_bo_sung)) return false;
+            const daCoDB = Boolean(r.da_co_trong_csdl);
+            const boQua = Boolean(r.admin_bo_qua);
+            if (adminAIFilter === 'CHUA_CO_DB' && (daCoDB || boQua)) return false;
+            if (adminAIFilter === 'DA_CO_DB' && !daCoDB) return false;
+            if (adminAIFilter === 'BO_QUA' && !boQua) return false;
             if (searchVal) {
-                const hay = normalizeClient(`${r.cau_hoi_tra_cuu || ''} ${r.dieu_luat_ap_dung || ''} ${r.ket_qua_tom_tat || ''} ${r.ho_ten_nguoi_tra_cuu || ''}`);
+                const hay = normalizeClient(`${r.cau_hoi_tra_cuu || ''} ${r.dieu_luat_ap_dung || ''} ${r.ket_qua_tom_tat || ''} ${r.tieu_de_khop_csdl || ''}`);
                 if (!hay.includes(searchVal)) return false;
             }
             return true;
@@ -245,23 +305,74 @@ function renderBangLichSuAIAdmin() {
                 ? new Date(r.thoi_gian_tra_cuu).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
                 : '';
             const repeatCount = Number(r.so_luot_hoi) || 1;
-            const isThieuNang = (Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI') && !Boolean(r.da_bo_sung);
-            const statusHtml = r.da_bo_sung
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Đã bổ sung kho AI</span>'
-                : (isThieuNang
-                    ? `<div class="space-y-1">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-900 border border-rose-300">🚨 Thiếu nặng (&lt;65%)</span>
-                            ${r.goi_y_bo_sung ? `<div class="text-[10px] text-rose-900 leading-snug line-clamp-2">${escapeHTML(r.goi_y_bo_sung)}</div>` : ''}
-                       </div>`
-                    : (r.thieu_du_lieu
-                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-950 border border-amber-300">⚠️ Nên bổ sung CSDL</span>`
-                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">✓ Dữ liệu đủ</span>'));
+            const daCoDB = Boolean(r.da_co_trong_csdl);
+            const boQua = Boolean(r.admin_bo_qua);
+            const isThieuNang = Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI';
+
+            const statusHtml = daCoDB
+                ? `<div class="space-y-0.5">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Đã có trong CSDL</span>
+                        <div class="text-[10px] text-emerald-900 line-clamp-1">${escapeHTML(r.ma_khop_csdl || '')}${r.tieu_de_khop_csdl ? ` • ${escapeHTML(r.tieu_de_khop_csdl)}` : ''}</div>
+                   </div>`
+                : (boQua
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700 border border-slate-300">⊘ Không thêm (Đã bỏ qua)</span>`
+                    : `<div class="space-y-0.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isThieuNang ? 'bg-rose-100 text-rose-900 border border-rose-300' : 'bg-amber-100 text-amber-950 border border-amber-300'}">
+                                ${isThieuNang ? '🚨 Chưa có CSDL (<65%)' : '⚠️ Chưa có trong CSDL'}
+                            </span>
+                            <div class="text-[10px] text-slate-600 line-clamp-1">Chọn thêm vào CSDL hoặc bỏ qua</div>
+                       </div>`);
+
+            const actionHtml = daCoDB
+                ? `
+                    <div class="flex flex-wrap justify-end gap-1">
+                        <button type="button" onclick="moDoiChieuLogVoiCSDL(${r.ma_tra_cuu})"
+                            class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-2.5 py-1 rounded-lg text-[10px]">
+                            🔍 Đối chiếu CSDL
+                        </button>
+                        <button type="button" onclick="phanTichLaiAILichSu(${r.ma_tra_cuu}, this)"
+                            class="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold px-2 py-1 rounded-lg text-[10px]">
+                            ✨ Chấm lại
+                        </button>
+                    </div>
+                `
+                : (boQua
+                    ? `
+                        <div class="flex flex-wrap justify-end gap-1">
+                            <button type="button" onclick="boQuaCauHoiLogAdmin(${r.ma_tra_cuu}, false)"
+                                class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold px-2.5 py-1 rounded-lg text-[10px]">
+                                ↩️ Xét lại
+                            </button>
+                        </div>
+                    `
+                    : `
+                        <div class="flex flex-wrap justify-end gap-1">
+                            <button type="button" onclick="moPopupThemCauHoiAI(${r.ma_tra_cuu})"
+                                class="bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-2.5 py-1 rounded-lg text-[10px]">
+                                ➕ Thêm vào CSDL
+                            </button>
+                            <button type="button" onclick="moBoSungBenhTuLichSu(${r.ma_tra_cuu})"
+                                class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded-lg text-[10px]">
+                                + Bệnh
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap justify-end gap-1">
+                            <button type="button" onclick="boQuaCauHoiLogAdmin(${r.ma_tra_cuu}, true)"
+                                class="bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 font-bold px-2 py-1 rounded-lg text-[10px]">
+                                ✕ Không thêm
+                            </button>
+                            <button type="button" onclick="phanTichLaiAILichSu(${r.ma_tra_cuu}, this)"
+                                class="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold px-2 py-1 rounded-lg text-[10px]">
+                                ✨ Chấm lại
+                            </button>
+                        </div>
+                    `);
 
             htmlRows.push(`
                 <tr class="border-b hover:bg-indigo-50/35 align-top">
                     <td class="p-2.5 max-w-[270px]">
                         <div class="flex flex-wrap items-center gap-1 mb-0.5">
-                            <span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]">💬 Người dùng hỏi</span>
+                            <span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 font-bold text-[10px]">💬 Log người dùng</span>
                             ${repeatCount > 1 ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300 font-extrabold text-[10px]">×${repeatCount} lượt</span>` : ''}
                             <span class="text-[10px] text-slate-400">#TC${r.ma_tra_cuu} • ${escapeHTML(tg)}</span>
                         </div>
@@ -276,36 +387,15 @@ function renderBangLichSuAIAdmin() {
                         ${statusHtml}
                     </td>
                     <td class="p-2.5 text-right whitespace-nowrap space-y-1">
-                        <div class="flex flex-wrap justify-end gap-1">
-                            <button type="button" onclick="moPopupThemCauHoiAI(${r.ma_tra_cuu})"
-                                class="bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-2 py-1 rounded-lg text-[10px]">
-                                + Lưu vào kho AI
-                            </button>
-                            <button type="button" onclick="moBoSungBenhTuLichSu(${r.ma_tra_cuu})"
-                                class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-2 py-1 rounded-lg text-[10px]">
-                                + Bệnh
-                            </button>
-                        </div>
-                        <div class="flex flex-wrap justify-end gap-1">
-                            <button type="button" onclick="phanTichLaiAILichSu(${r.ma_tra_cuu}, this)"
-                                class="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold px-2 py-1 rounded-lg text-[10px]">
-                                ✨ Chấm lại
-                            </button>
-                            ${(r.thieu_du_lieu && !r.da_bo_sung) ? `
-                                <button type="button" onclick="danhDauDaBoSungLichSu(${r.ma_tra_cuu})"
-                                    class="bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-semibold px-2 py-1 rounded-lg text-[10px]">
-                                    ✓ Xong
-                                </button>
-                            ` : ''}
-                        </div>
+                        ${actionHtml}
                     </td>
                 </tr>
             `);
         });
     }
 
-    // 2. Các câu hỏi / chính sách ĐÃ CÓ SẴN trong CSDL (VAN_BAN_LUAT_BHYT + DANH_MUC_BENH_BHYT)
-    if (adminAIFilter === 'ALL' || adminAIFilter === 'KHO_CO_SAN') {
+    // 2. Các câu hỏi / chính sách ĐÃ CÓ SẴN trong CSDL (chỉ hiển thị khi chọn tab "Kho có sẵn")
+    if (adminAIFilter === 'KHO_CO_SAN') {
         const filteredKB = kbRows.filter(k => {
             if (!searchVal) return true;
             const hay = normalizeClient(`${k.tieuDe || ''} ${k.tuKhoa || ''} ${k.tomTat || ''} ${k.ma || ''}`);
@@ -396,6 +486,53 @@ async function luuCauHoiChinhSachAI(e) {
     closeModal('modalAdminThemCauHoiAI');
     alert(`✅ ${data.thongBao}`);
     loadAdminData();
+}
+
+async function boQuaCauHoiLogAdmin(maTraCuu, boQua = true) {
+    const res = await fetch(`/api/admin/lich-su-tra-cuu/${encodeURIComponent(maTraCuu)}/bo-qua`, {
+        method: 'POST',
+        headers: adminAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ boQua })
+    });
+    const data = await res.json();
+    if (!data.success) return alert('Lỗi cập nhật: ' + (data.error || ''));
+    loadAdminData();
+}
+
+function moDoiChieuLogVoiCSDL(maTraCuu) {
+    const allUser = [...(adminAIStatsData?.lichSuGomNhom || []), ...(adminAIStatsData?.lichSuChiTiet || [])];
+    const row = allUser.find(x => Number(x.ma_tra_cuu) === Number(maTraCuu));
+    const bodyEl = document.getElementById('adminDoiChieuBody');
+    if (!row || !bodyEl) return;
+
+    const idxLaw = row.loai_khop_csdl === 'VAN_BAN_LUAT'
+        ? adminLuatList.findIndex(l => l.ma_dieu_luat === row.ma_khop_csdl)
+        : -1;
+    const idxBenh = row.loai_khop_csdl === 'DANH_MUC_BENH'
+        ? adminBenhList.findIndex(b => b.ma_benh === row.ma_khop_csdl)
+        : -1;
+
+    bodyEl.innerHTML = `
+        <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 space-y-1">
+            <div class="text-[10px] font-bold uppercase text-sky-900">1. Câu hỏi người dân đã tra cứu (#TC${row.ma_tra_cuu})</div>
+            <div class="font-bold text-slate-950 text-sm">${escapeHTML(row.cau_hoi_tra_cuu)}</div>
+            <div class="text-[11px] text-slate-700">Kết quả đã trả: ${escapeHTML(row.ket_qua_tom_tat || '')} • Độ chính xác AI: <strong>${row.do_chinh_xac_ngu_canh}%</strong></div>
+        </div>
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[10px] font-bold uppercase text-emerald-900">2. Bản ghi tương ứng đang có sẵn trong CSDL</span>
+                <span class="px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-900 font-mono font-bold text-[10px]">${escapeHTML(row.ma_khop_csdl || 'LUAT_CHUAN')}</span>
+            </div>
+            <div class="font-bold text-slate-950">${escapeHTML(row.tieu_de_khop_csdl || row.dieu_luat_ap_dung || 'Quy định chuẩn trong CSDL')}</div>
+            <div class="text-[11px] text-slate-800 whitespace-pre-line leading-relaxed max-h-48 overflow-y-auto bg-white/80 p-2.5 rounded-lg border border-emerald-200">${escapeHTML(row.noi_dung_khop_csdl || row.ket_qua_tom_tat || '')}</div>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+            ${idxLaw >= 0 ? `<button type="button" onclick="closeModal('modalAdminDoiChieuCSDL'); suaLuat(${idxLaw})" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs">✏️ Chỉnh sửa văn bản CSDL này</button>` : ''}
+            ${idxBenh >= 0 ? `<button type="button" onclick="closeModal('modalAdminDoiChieuCSDL'); suaBenh(${idxBenh})" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3.5 py-2 rounded-xl text-xs">✏️ Chỉnh sửa danh mục bệnh này</button>` : ''}
+            <button type="button" onclick="closeModal('modalAdminDoiChieuCSDL')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold px-4 py-2 rounded-xl text-xs">Đóng</button>
+        </div>
+    `;
+    openModal('modalAdminDoiChieuCSDL');
 }
 
 async function donDepLogTrungAdmin() {
@@ -495,6 +632,7 @@ async function loadAdminData() {
 
     // Cập nhật các bảng trước khi vẽ danh sách hợp nhất (để nút Sửa luật/bệnh trỏ đúng index)
     renderAdminThongKeAINguCanh();
+    batDauRealtimeAdminAI();
 
     // 1. Bảng Khôi phục (Rollback) hồ sơ đơn thư
     const rbBody = document.getElementById('adminTableRollback');
