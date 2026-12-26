@@ -920,51 +920,128 @@ function thuCauHoiMuc1(text) {
     thucHienTraCuuMuc1();
 }
 
-function boiVangDoanVanBan(fullText, doanBoiVang, isFocus = false) {
-    const escapedFull = escapeHTML(fullText || '');
-    const highlight = (doanBoiVang || '').trim();
-    if (!highlight) return escapedFull;
-    const escapedHi = escapeHTML(highlight);
-    const focusAttr = isFocus ? ' data-focus-mark="true"' : '';
-    const markCls = `bg-yellow-200/90 text-slate-950 px-1 py-0.5 rounded font-semibold${isFocus ? ' mark-auto-focus' : ''}`;
-    if (escapedFull.includes(escapedHi)) {
-        return escapedFull.replace(escapedHi, `<mark${focusAttr} class="${markCls}">${escapedHi}</mark>`);
+// Danh sách cụm/dòng pháp lý cốt lõi cần tự động bôi vàng nổi bật trong mọi văn bản chính sách BHYT
+const BANG_BOI_VANG_DONG_QUAN_TRONG_LUAT = [
+    // LUAT_19_26 (Điều 16, 19, 26)
+    /không bị gián đoạn mốc 5 năm liên tục/gi,
+    /Tờ khai Mẫu TK1-TS kèm bản chụp CCCD\/Giấy khai sinh đối chiếu/gi,
+    /thay đổi nơi đăng ký khám chữa bệnh ban đầu vào 15 ngày đầu của mỗi quý\s*\([^)]+\)\s*bằng Tờ khai Mẫu TK1-TS/gi,
+    // LUAT_21 (Phạm vi chi trả Phẫu thuật & Thiết bị y tế)
+    /thuộc danh mục do Bộ trưởng Bộ Y tế ban hành theo đúng mức hưởng ghi trên thẻ\s*\([^)]+\)/gi,
+    /Phần chênh lệch vượt mức trần thanh toán\s*\(nếu có\)\s*của thiết bị y tế kỹ thuật cao/gi,
+    /Thiết bị y tế thay thế ngoài danh mục theo Điều 23/gi,
+    // LUAT_22 & LUAT_22_TRAI_TUYEN (Mức hưởng, 5 năm liên tục, 62 bệnh hiếm, Trái tuyến)
+    /5 năm liên tục trở lên và (?:có số tiền|tổng số tiền) cùng chi trả[^.\n]*?được hưởng 100% chi phí trong phạm vi được hưởng(?:\s+cho phần còn lại của năm)?/gi,
+    /được lên thẳng cơ sở cấp cơ bản hoặc cấp chuyên sâu mà không cần phiếu chuyển cơ sở KCB và hưởng 100% mức hưởng thẻ/gi,
+    /Điều trị nội trú tại cơ sở cấp cơ bản:\s*hưởng 100% mức hưởng/gi,
+    /Điều trị nội trú tại cơ sở cấp chuyên sâu:\s*hưởng 40% mức hưởng/gi,
+    /Được hưởng trọn mức hưởng đúng quy định tại bất kỳ cơ sở KCB nào trên toàn quốc khi xuất trình thông tin thẻ BHYT trước khi kết thúc đợt điều trị/gi,
+    /\b(?:100%|95%|80%)\s+chi phí\b/gi,
+    // LUAT_23 (Không được hưởng BHYT)
+    /Khám sức khỏe định kỳ,\s*xét nghiệm,\s*chẩn đoán thai không nhằm mục đích điều trị/gi,
+    /Sử dụng dịch vụ thẩm mỹ;\s*điều trị lác và tật khúc xạ của mắt\s*\(trừ trẻ em dưới 18 tuổi theo quy định mới\)/gi,
+    /chân tay giả,\s*mắt giả,\s*răng giả,\s*kính mắt,\s*máy trợ nghe,\s*phương tiện trợ giúp vận động/gi,
+    // LUAT_28 (Thủ tục KCB & Cấp cứu)
+    /thẻ giấy,\s*ứng dụng VssID hoặc thẻ BHYT tích hợp trên Căn cước\/VNeID/gi,
+    /được tiếp nhận khám chữa bệnh tại bất kỳ cơ sở y tế nào và phải xuất trình thông tin thẻ BHYT cùng giấy tờ nhân thân trước khi kết thúc đợt điều trị để hưởng đầy đủ quyền lợi/gi,
+    /Phiếu chuyển cơ sở KCB BHYT\s*\(bản giấy hoặc điện tử\)/gi,
+    // LUAT_31 (Thanh toán trực tiếp & TT 22/2024)
+    /Cấp cứu mất ý thức hoặc lỗi dữ liệu thẻ\s*\(không do lỗi người dân\)\s*nên chưa kịp xuất trình thẻ BHYT\/CCCD\/VNeID trước khi kết thúc đợt điều trị/gi,
+    /Tự mua thuốc thuộc Danh mục thuốc hiếm hoặc thiết bị y tế loại C,\s*D theo chỉ định bác sĩ khi cơ sở y tế không có sẵn do đang đấu thầu\s*\(Thông tư 22\/2024\/TT-BYT\)/gi,
+    /Hóa đơn tài chính hợp pháp có mộc đỏ,\s*Bảng kê chi phí,\s*Giấy ra viện và Đơn thuốc\/Phiếu chỉ định của bác sĩ/gi,
+    // Cụm pháp lý tổng quát cho các văn bản mở rộng / AI / Admin bổ sung
+    /Thẻ bảo hiểm y tế không được cho mượn hoặc chuyển nhượng cho người khác sử dụng/gi,
+    /có giá trị sử dụng sau 30 ngày kể từ ngày đóng[^.;\n]*/gi,
+    /không cần (?:giấy|phiếu) chuyển[^.;\n]*/gi,
+    /không được (?:quỹ BHYT )?(?:thanh toán|chi trả|hưởng)[^.;\n]*/gi,
+    /hưởng\s+(?:100%|95%|80%|40%)[^.;\n]*/gi
+];
+
+function boiVangCacDongQuanTrong(lineText, explicitHighlight = '', allowFocusAttr = false) {
+    const raw = String(lineText || '');
+    if (!raw) return '';
+    const ranges = [];
+
+    const hi = String(explicitHighlight || '').trim();
+    if (hi && hi.length >= 6 && hi.length < raw.length * 0.95) {
+        const idx = raw.toLowerCase().indexOf(hi.toLowerCase());
+        if (idx >= 0) {
+            ranges.push([idx, idx + hi.length]);
+        }
     }
-    return `<mark${focusAttr} class="${markCls}">${escapedFull}</mark>`;
+
+    for (const re of BANG_BOI_VANG_DONG_QUAN_TRONG_LUAT) {
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(raw)) !== null) {
+            if (m[0] && m[0].length > 0) {
+                ranges.push([m.index, m.index + m[0].length]);
+            }
+            if (!re.global) break;
+        }
+    }
+
+    if (ranges.length === 0) return escapeHTML(raw);
+
+    // Gộp các đoạn trùng/giao nhau để không bao giờ lồng thẻ <mark>
+    ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const merged = [];
+    for (const [s, e] of ranges) {
+        if (!merged.length || s > merged[merged.length - 1][1]) {
+            merged.push([s, e]);
+        } else if (e > merged[merged.length - 1][1]) {
+            merged[merged.length - 1][1] = e;
+        }
+    }
+
+    let html = '';
+    let cursor = 0;
+    merged.forEach(([s, e], i) => {
+        if (s > cursor) html += escapeHTML(raw.slice(cursor, s));
+        const isFirstFocus = allowFocusAttr && i === 0;
+        const focusAttr = isFirstFocus ? ' data-focus-mark="true"' : '';
+        const markCls = `bg-yellow-200/95 text-black px-1 py-0.5 rounded font-semibold${isFirstFocus ? ' mark-auto-focus' : ''}`;
+        html += `<mark${focusAttr} class="${markCls}">${escapeHTML(raw.slice(s, e))}</mark>`;
+        cursor = e;
+    });
+    if (cursor < raw.length) html += escapeHTML(raw.slice(cursor));
+    return html;
+}
+
+function boiVangDoanVanBan(fullText, doanBoiVang, isFocus = false) {
+    const raw = String(fullText || '');
+    const highlight = String(doanBoiVang || '').trim();
+    if (highlight && raw.toLowerCase().includes(highlight.toLowerCase())) {
+        return boiVangCacDongQuanTrong(raw, highlight, isFocus);
+    }
+    return boiVangCacDongQuanTrong(raw, '', isFocus);
 }
 
 function renderNoiDungVanBanCoCauTruc(rawText, doanBoiVang = '', isFocus = false) {
     const text = String(rawText || '').trim();
     if (!text) return '';
 
-    // Chỉ bôi vàng khi có đoạn trích cụ thể ngắn hơn toàn văn bản (tránh bôi vàng kín cả trang)
     const hiTrim = String(doanBoiVang || '').trim();
-    const dungHighlight = hiTrim && hiTrim !== text && hiTrim.length < text.length * 0.85;
-    const focusAttr = isFocus ? ' data-focus-mark="true"' : '';
-    const markCls = `bg-yellow-200/90 text-slate-950 px-1 py-0.5 rounded font-semibold${isFocus ? ' mark-auto-focus' : ''}`;
+    const dungExplicit = hiTrim && hiTrim !== text && hiTrim.length < text.length * 0.85 ? hiTrim : '';
     let focusedUsed = false;
 
     const apDungHighlightDong = (lineText) => {
-        const esc = escapeHTML(lineText);
-        if (!dungHighlight) return esc;
-        const escHi = escapeHTML(hiTrim);
-        if (esc.includes(escHi)) {
-            const attr = !focusedUsed ? focusAttr : '';
+        const result = boiVangCacDongQuanTrong(lineText, dungExplicit, isFocus && !focusedUsed);
+        if (isFocus && !focusedUsed && result.includes('data-focus-mark="true"')) {
             focusedUsed = true;
-            return esc.replace(escHi, `<mark${attr} class="${markCls}">${escHi}</mark>`);
         }
-        return esc;
+        return result;
     };
 
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     let insideNumberedClause = false;
 
     return `<div class="space-y-2 text-[16px] text-black">${lines.map((line) => {
-        // Lưu ý quan trọng cuối văn bản
-        const mLuuY = line.match(/^(Lưu ý:)\s*(.+)$/i);
+        // Lưu ý quan trọng cuối văn bản -> Chữ màu đỏ, "* Lưu ý:" bôi đỏ đậm và to hơn một chút
+        const mLuuY = line.match(/^\*?\s*(Lưu ý(?:\s+[^:\n]{0,45})?:)\s*(.+)$/i);
         if (mLuuY) {
             insideNumberedClause = false;
-            return `<div class="mt-3 px-4 py-2.5 rounded-lg bg-amber-50/90 border-l-4 border-amber-500 text-[15px] leading-7 text-black text-left"><strong class="font-bold text-black">${escapeHTML(mLuuY[1])}</strong> ${apDungHighlightDong(mLuuY[2])}</div>`;
+            return `<div class="mt-3 px-4 py-3 rounded-lg bg-red-50/80 border-l-4 border-red-600 text-[15.5px] leading-7 text-red-700 font-medium text-left"><strong class="font-extrabold text-red-700 text-[18px]">* ${escapeHTML(mLuuY[1])}</strong> ${escapeHTML(mLuuY[2])}</div>`;
         }
 
         // Tiêu đề Mục / Điều / Khoản
@@ -1815,29 +1892,9 @@ function taoGiaiThichDeHieuTuVanBanGoc(noiDungGoc) {
     return ketQua;
 }
 
-function renderGiaiThichDeHieuListHTML(noiDungGoc) {
-    const ds = taoGiaiThichDeHieuTuVanBanGoc(noiDungGoc);
-    if (ds.length === 0) return '';
-    return `
-        <div class="pt-2 border-t border-amber-200/90 space-y-1.5">
-            <div class="text-[11px] font-bold uppercase tracking-wide text-amber-950">
-                📌 Giải thích dễ hiểu dịch vụ &amp; danh mục từ văn bản gốc trên:
-            </div>
-            <ul class="space-y-1.5 text-xs text-slate-900 leading-relaxed">
-                ${ds.map(g => `
-                    <li class="flex items-start gap-2">
-                        <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-900 shrink-0"></span>
-                        <span class="flex-1">
-                            <span class="text-amber-950 font-semibold">Trích chính sách:</span>
-                            <span class="italic text-slate-800">“${escapeHTML(g.trichGoc)}”</span>
-                            <span class="mx-1 text-amber-800 font-bold">&rarr;</span>
-                            <span>${g.giaiThichHtml}</span>
-                        </span>
-                    </li>
-                `).join('')}
-            </ul>
-        </div>
-    `;
+// Đã bỏ phần "Giải thích dễ hiểu" trên mọi văn bản chính sách theo yêu cầu người dùng
+function renderGiaiThichDeHieuListHTML() {
+    return '';
 }
 
 function renderDieuLuatTrongTamBoxHTML(tieuDeDieu, noiDung, doanBoiVang, onClickFull = '') {
@@ -1845,18 +1902,39 @@ function renderDieuLuatTrongTamBoxHTML(tieuDeDieu, noiDung, doanBoiVang, onClick
     const cleanTieuDe = lamSachChinhTaClient(tieuDeDieu || 'Luật BHYT');
     const cleanNoiDung = lamSachChinhTaClient(noiDung);
     const cleanBoiVang = lamSachChinhTaClient(doanBoiVang || '');
-    const giaiThichHtml = renderGiaiThichDeHieuListHTML(cleanNoiDung);
+
+    const rawLines = cleanNoiDung.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const bodyLines = [];
+    const noteLines = [];
+    rawLines.forEach(line => {
+        const mLuuY = line.match(/^\*?\s*(Lưu ý(?:\s+[^:\n]{0,45})?:)\s*(.+)$/i);
+        if (mLuuY) {
+            noteLines.push({ label: mLuuY[1], body: mLuuY[2] });
+        } else {
+            bodyLines.push(line);
+        }
+    });
+
+    const bodyHtml = bodyLines.length > 0
+        ? `<div class="text-slate-900 leading-relaxed text-xs space-y-1">${bodyLines.map(l => `<p>${boiVangDoanVanBan(l, cleanBoiVang, false)}</p>`).join('')}</div>`
+        : '';
+    const notesHtml = noteLines.map(n => `
+        <div class="mt-1.5 px-3 py-2 rounded-lg bg-red-50/85 border-l-4 border-red-600 text-xs text-red-700 font-medium leading-relaxed">
+            <strong class="font-extrabold text-red-700 text-[14px]">* ${escapeHTML(n.label)}</strong> ${escapeHTML(n.body)}
+        </div>
+    `).join('');
+
     return `
-        <div class="p-3.5 rounded-xl bg-amber-50/80 border border-amber-300 space-y-2.5 text-xs">
+        <div class="p-3.5 rounded-xl bg-amber-50/80 border border-amber-300 space-y-2 text-xs">
             <div class="flex flex-wrap justify-between items-center gap-1.5">
                 <span class="font-bold text-amber-950">⚖️ Căn cứ pháp lý áp dụng:</span>
                 ${onClickFull ? `<button type="button" onclick="${onClickFull}" class="text-[11px] font-bold text-sky-800 hover:underline">Xem bản trích lục &rarr;</button>` : ''}
             </div>
-            <div class="p-2.5 rounded-lg bg-white/85 border border-amber-200 space-y-1">
+            <div class="p-2.5 rounded-lg bg-white/90 border border-amber-200 space-y-1.5">
                 <div class="font-bold text-slate-950 text-xs">${escapeHTML(cleanTieuDe)}</div>
-                <p class="text-slate-900 leading-relaxed text-xs italic">“${boiVangDoanVanBan(cleanNoiDung, cleanBoiVang, false)}”</p>
+                ${bodyHtml}
+                ${notesHtml}
             </div>
-            ${giaiThichHtml}
         </div>
     `;
 }
@@ -2661,7 +2739,6 @@ function moPopupPreviewChinhSach(diseaseIdx, bvIdx = 0) {
 
     const sectionsHtml = pv.cacMucChinhSach.map((sec, sIdx) => {
         const isFocusSec = sIdx === focusSecIdx;
-        const plainExplain = sIdx > 0 ? renderGiaiThichDeHieuListHTML(sec.noiDung || '') : '';
         return `
             <div class="p-4 rounded-xl border ${sIdx > 0 ? 'border-amber-300 bg-amber-50/70' : 'border-slate-300 bg-white'} space-y-2">
                 <h4 class="font-bold text-[16px] uppercase text-black leading-snug">
@@ -2670,14 +2747,13 @@ function moPopupPreviewChinhSach(diseaseIdx, bvIdx = 0) {
                 <div class="text-[15.5px] leading-7 text-black">
                     ${renderNoiDungVanBanCoCauTruc(sec.noiDung, sec.doanBoiVang, isFocusSec)}
                 </div>
-                ${plainExplain}
             </div>
         `;
     }).join('');
 
     const surgeryNote = pv.ghiChuPhauThuat ? `
-        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-[15px] text-black leading-7">
-            <strong class="font-bold text-black">Lưu ý phẫu thuật / thiết bị y tế:</strong> ${escapeHTML(pv.ghiChuPhauThuat)}
+        <div class="p-3.5 rounded-xl bg-red-50/80 border-l-4 border-red-600 text-[15.5px] text-red-700 font-medium leading-7 text-left">
+            <strong class="font-extrabold text-red-700 text-[18px]">* Lưu ý phẫu thuật / thiết bị y tế:</strong> ${escapeHTML(pv.ghiChuPhauThuat)}
         </div>
     ` : '';
 
@@ -2857,14 +2933,18 @@ function moPopupLuatTheoObj(luat, doanBoiVang) {
     renderCanCuPhapLyKemLink(luat.tu_khoa || dieuKhoanClean);
     const rawLawText = lamSachChinhTaClient(luat.noi_dung_quyen_loi || '');
     const cleanHi = lamSachChinhTaClient(doanBoiVang || '');
-    const plainExplainHtml = renderGiaiThichDeHieuListHTML(rawLawText);
     document.getElementById('popupNoiDungDayDu').innerHTML = `
         <div class="p-4 rounded-xl border border-amber-300 bg-amber-50/70 space-y-2.5">
-            ${renderNoiDungVanBanCoCauTruc(rawLawText, cleanHi)}
-            ${plainExplainHtml}
+            ${renderNoiDungVanBanCoCauTruc(rawLawText, cleanHi, true)}
         </div>
     `;
     openModal('modalLuatBHYT');
+    setTimeout(() => {
+        const focusMark = document.querySelector('#popupNoiDungDayDu mark[data-focus-mark="true"]') || document.querySelector('#popupNoiDungDayDu mark');
+        if (focusMark) {
+            focusMark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    }, 120);
 }
 
 

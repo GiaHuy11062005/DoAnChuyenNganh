@@ -160,15 +160,15 @@ async function moVanBanChinhSachTheoNhom(idx) {
 
 function taoHtmlDieuKienHoanTienVang() {
     return `
-        <div class="p-3 bg-amber-50 border border-amber-300 rounded-xl text-amber-950 space-y-1">
-            <div class="font-bold text-amber-900 text-[11px]">⚠️ Lưu ý 4 điều kiện được thanh toán trực tiếp / hoàn tiền BHYT (Điều 31 — 40/VBHN-VPQH):</div>
-            <ol class="list-decimal ml-4 space-y-0.5 leading-snug text-[11px]">
+        <div class="p-3 bg-red-50/80 border-l-4 border-red-600 rounded-xl text-red-700 space-y-1.5">
+            <div class="font-extrabold text-red-700 text-[13.5px]">* Lưu ý 4 điều kiện được thanh toán trực tiếp / hoàn tiền BHYT (Điều 31 — 40/VBHN-VPQH):</div>
+            <ol class="list-decimal ml-4 space-y-0.5 leading-snug text-[11.5px] font-medium">
                 <li><strong>Cấp cứu mất ý thức:</strong> Chưa kịp xuất trình thẻ BHYT / CCCD / VNeID trước khi kết thúc đợt điều trị.</li>
                 <li><strong>Mua thuốc hiếm / thiết bị y tế loại C, D (TT 22/2024/TT-BYT):</strong> Bệnh viện không có sẵn do đang đấu thầu, có chỉ định bác sĩ &amp; hóa đơn hợp pháp.</li>
                 <li><strong>Lỗi thẻ / dữ liệu:</strong> Thẻ tạm khóa hoặc lỗi không do lỗi người dân, hoặc chưa kịp cấp thẻ.</li>
                 <li><strong>Cơ sở chưa ký hợp đồng BHYT:</strong> Thuộc các trường hợp luật định có đủ chứng từ hợp lệ.</li>
             </ol>
-            <p class="text-[11px] text-rose-800 font-semibold pt-0.5">
+            <p class="text-[11.5px] text-red-800 font-bold pt-0.5">
                 * Không hoàn tiền nếu tự ý khám dịch vụ hoặc cố ý không xuất trình thẻ BHYT / CCCD / VNeID dù có hóa đơn mộc đỏ.
             </p>
         </div>
@@ -493,8 +493,8 @@ function render6NhomGrid() {
 
                 ${nhom.coDieuKienHoanTien
                     ? taoHtmlDieuKienHoanTienVang()
-                    : `<div class="p-2.5 bg-sky-50/80 border border-sky-200 rounded-xl text-[11px] text-slate-700 leading-relaxed">
-                        <strong class="text-sky-950">📌 Lưu ý nghiệp vụ:</strong> ${escapeHTML(nhom.luuYNgan || nhom.moTa || '')}
+                    : `<div class="p-3 bg-red-50/80 border-l-4 border-red-600 rounded-xl text-xs text-red-700 font-medium leading-relaxed">
+                        <strong class="font-extrabold text-red-700 text-[14px]">* Lưu ý:</strong> ${escapeHTML(nhom.luuYNgan || nhom.moTa || '')}
                        </div>`
                 }
 
