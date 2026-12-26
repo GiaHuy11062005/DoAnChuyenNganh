@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng nhập Cổng BHYT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: transparent;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .bhyt-card {
+      width: 100%;
+      background: #ffffff;
+      border-radius: 22px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 16px 36px -10px rgba(2, 132, 199, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #ffffff;
+      box-shadow: 0 6px 14px -4px rgba(2, 132, 199, 0.45);
+    }
+
+    .brand-text h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0c4a6e;
+      line-height: 1.3;
+      letter-spacing: -0.015em;
+    }
+
+    .brand-text p {
+      font-size: 12.5px;
+      color: #64748b;
+      margin-top: 2px;
+      line-height: 1.4;
+    }
+
+    .close-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .close-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+      border-color: #cbd5e1;
+    }
+
+    .form-body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    .forgot-link {
+      font-size: 12px;
+      font-weight: 500;
+      color: #0284c7;
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+
+    .forgot-link:hover {
+      color: #0369a1;
+      text-decoration: underline;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 14px;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      pointer-events: none;
+      transition: color 0.15s ease;
+    }
+
+    .field-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 42px 0 42px;
+      border-radius: 12px;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #0f172a;
+      outline: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .field-input::placeholder {
+      color: #94a3b8;
+      font-weight: 400;
+    }
+
+    .field-input:focus {
+      background: #ffffff;
+      border-color: #0284c7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+    }
+
+    .input-wrap:focus-within .input-icon {
+      color: #0284c7;
+    }
+
+    .toggle-pw-btn {
+      position: absolute;
+      right: 10px;
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .toggle-pw-btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .login-section {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-login-bhyt {
+      width: 100%;
+      height: 48px;
+      padding: 0 20px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 14.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      box-shadow: 0 8px 18px -4px rgba(2, 132, 199, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-login-bhyt:hover {
+      filter: brightness(1.06);
+      box-shadow: 0 10px 22px -4px rgba(2, 132, 199, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    .btn-login-bhyt:active {
+      transform: translateY(1px);
+      box-shadow: 0 4px 10px -2px rgba(2, 132, 199, 0.35);
+    }
+
+    .btn-login-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .btn-login-arrow {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-login-bhyt:hover .btn-login-arrow {
+      transform: translateX(2px);
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    .trust-footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #64748b;
+    }
+
+    .trust-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="bhyt-card" role="dialog" aria-labelledby="bhyt-title">
+    <div class="card-header">
+      <div class="brand-group">
+        <div class="brand-badge" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M12 8v8"/>
+            <path d="M8 12h8"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 id="bhyt-title">Cổng Y Tế &amp; Quyền Lợi BHYT</h1>
+          <p>Đăng nhập tài khoản công dân để tra cứu BHYT</p>
+        </div>
+      </div>
+      <button type="button" class="close-btn" aria-label="Đóng">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <form class="form-body" onsubmit="event.preventDefault();">
+      <div class="field-group">
+        <div class="field-label-row">
+          <label class="field-label" for="bhyt-account">Số thẻ BHYT / CCCD</label>
+        </div>
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="5" width="20" height="14" rx="2"/>
+              <line x1="2" y1="10" x2="22" y2="10"/>
+            </svg>
+          </span>
+          <input
+            id="bhyt-account"
+            class="field-input"
+            type="text"
+            value="dan1"
+            placeholder="Nhập số thẻ BHYT hoặc CCCD"
+            autocomplete="username"
+          />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label-row">
+          <label class="field-label" for="bhyt-password">Mật khẩu</label>
+          <a href="#" class="forgot-link" onclick="event.preventDefault();">Quên mật khẩu?</a>
+        </div>
+        <div class="input-wrap">
+          <span class="input-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </span>
+          <input
+            id="bhyt-password"
+            class="field-input"
+            type="password"
+            value="123456"
+            placeholder="Nhập mật khẩu"
+            autocomplete="current-password"
+          />
+          <button type="button" class="toggle-pw-btn" aria-label="Hiện mật khẩu" onclick="
+            const inp = document.getElementById('bhyt-password');
+            inp.type = inp.type === 'password' ? 'text' : 'password';
+          ">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="login-section">
+        <button type="submit" class="btn-login-bhyt">
+          <span class="btn-login-left">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <polyline points="9 12 11 14 15 10"/>
+            </svg>
+            <span>Đăng nhập xem quyền lợi BHYT</span>
+          </span>
+          <span class="btn-login-arrow" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </span>
+        </button>
+
+        <div class="trust-footer">
+          <span class="trust-dot" aria-hidden="true"></span>
+          <span>Kết nối bảo mật • Tra cứu quyền lợi BHYT trực tuyến</span>
+        </div>
+      </div>
+    </form>
+  </div>
+</body>
+</html>
