@@ -175,6 +175,297 @@ function taoHtmlDieuKienHoanTienVang() {
     `;
 }
 
+let aiBangKeSelectedFile = null;
+let aiBangKePreviewUrl = '';
+let aiBangKeLastResult = null;
+let aiBangKeIsScanning = false;
+let aiBangKeError = '';
+
+function chonTepQuetBangKeAI(inputEl) {
+    const file = inputEl?.files?.[0];
+    aiBangKeError = '';
+    if (!file) return;
+
+    const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')).toLowerCase() : '';
+    const allowed = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
+    if (!allowed.includes(ext)) {
+        aiBangKeError = 'Chỉ hỗ trợ ảnh chụp (.JPG, .JPEG, .PNG, .WEBP) hoặc tệp .PDF.';
+        inputEl.value = '';
+        render6NhomGrid();
+        return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+        aiBangKeError = 'Tệp vượt quá 10MB. Vui lòng chọn ảnh hoặc PDF nhẹ hơn.';
+        inputEl.value = '';
+        render6NhomGrid();
+        return;
+    }
+
+    if (aiBangKePreviewUrl) {
+        try { URL.revokeObjectURL(aiBangKePreviewUrl); } catch {}
+        aiBangKePreviewUrl = '';
+    }
+    aiBangKeSelectedFile = file;
+    aiBangKeLastResult = null;
+    if (ext !== '.pdf') {
+        aiBangKePreviewUrl = URL.createObjectURL(file);
+    }
+    render6NhomGrid();
+}
+
+function xoaTepQuetBangKeAI() {
+    if (aiBangKePreviewUrl) {
+        try { URL.revokeObjectURL(aiBangKePreviewUrl); } catch {}
+    }
+    aiBangKeSelectedFile = null;
+    aiBangKePreviewUrl = '';
+    aiBangKeLastResult = null;
+    aiBangKeError = '';
+    aiBangKeIsScanning = false;
+    render6NhomGrid();
+}
+
+async function thucHienQuetBangKeAI() {
+    if (!aiBangKeSelectedFile) {
+        aiBangKeError = 'Vui lòng chọn ảnh chụp hoặc tệp PDF bảng kê chi phí trước khi quét.';
+        render6NhomGrid();
+        return;
+    }
+    aiBangKeIsScanning = true;
+    aiBangKeError = '';
+    aiBangKeLastResult = null;
+    render6NhomGrid();
+
+    try {
+        const fd = new FormData();
+        fd.append('bangKe', aiBangKeSelectedFile);
+        const cccd = currentUser?.ma_lien_ket || document.getElementById('formCCCD')?.value || '';
+        if (cccd) fd.append('maDinhDanh', cccd);
+
+        const res = await fetch('/api/don-thu/quet-bang-ke-ai', {
+            method: 'POST',
+            body: fd
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            aiBangKeError = data.error || 'Không thể quét bảng kê bằng AI lúc này.';
+            return;
+        }
+        aiBangKeLastResult = data.ketQua || null;
+    } catch (err) {
+        aiBangKeError = `Lỗi kết nối khi quét bảng kê: ${err.message}`;
+    } finally {
+        aiBangKeIsScanning = false;
+        render6NhomGrid();
+    }
+}
+
+function doKetQuaQuetBangKeVaoDon() {
+    const kq = aiBangKeLastResult;
+    if (!kq || !kq.laBangKeYTe) return;
+    if (!hanMucDonHomNay.coTheGui) {
+        return alert(`Bạn đã gửi đủ ${hanMucDonHomNay.gioiHanNgay}/${hanMucDonHomNay.gioiHanNgay} đơn trong hôm nay. Vui lòng quay lại gửi tiếp vào ngày mai nhé.`);
+    }
+
+    const tieuDe = kq.goiYTieuDeDon
+        || `Đề nghị đối chiếu mức chi trả BHYT${kq.tenBenhVien ? ' tại ' + kq.tenBenhVien : ''}`;
+
+    let noiDung = kq.goiYNoiDungDon || '';
+    if (!noiDung) {
+        const lines = [];
+        if (kq.tenBenhVien) lines.push(`- Cơ sở khám chữa bệnh: ${kq.tenBenhVien}`);
+        if (kq.chanDoan) lines.push(`- Chẩn đoán / Phẫu thuật: ${kq.chanDoan}`);
+        if (kq.ngayKham) lines.push(`- Thời gian khám/điều trị: ${kq.ngayKham}`);
+        lines.push(`- Tổng chi phí trên bảng kê: ${formatVND(kq.tongChiPhi)} (Quỹ BHYT đã trả: ${formatVND(kq.quyBHYTDaTra)}, Người bệnh tự trả: ${formatVND(kq.nguoiBenhTuTra)})`);
+        if (Array.isArray(kq.phatHienCanDoiChieu) && kq.phatHienCanDoiChieu.length) {
+            lines.push('- Các khoản cần đối chiếu lại:');
+            kq.phatHienCanDoiChieu.forEach(p => lines.push(`  + ${p}`));
+        }
+        if (kq.ketLuanDoiChieu) lines.push(`- Đề nghị cơ quan BHXH đối chiếu theo ${kq.dieuLuatApDung || 'Điều 21 Luật BHYT'}: ${kq.ketLuanDoiChieu}`);
+        noiDung = lines.join('\n');
+    }
+
+    chonNhomQuyenLoi(1, true);
+    chuanBiFormGuiDonSach(NHOM_QUYEN_LOI_6[1].ten, true, { tieuDe, noiDung });
+    openModal('modalGuiDon');
+
+    // Tự động gắn sẵn tệp bảng kê vừa quét vào ô đính kèm số 1 (Bảng kê chi phí)
+    if (aiBangKeSelectedFile && typeof DataTransfer === 'function') {
+        try {
+            const slot0 = document.getElementById('popupSlotFile_0');
+            if (slot0) {
+                const dt = new DataTransfer();
+                dt.items.add(aiBangKeSelectedFile);
+                slot0.files = dt.files;
+                kiemTraTepHopLeClient(slot0, 'popupSlotName_0', 'popupSlotClear_0', 'popupSlotPrev_0');
+            }
+        } catch {}
+    }
+}
+
+function renderKhungQuetBangKeAIHTML() {
+    const file = aiBangKeSelectedFile;
+    const isPdf = file && file.name.toLowerCase().endsWith('.pdf');
+    const kq = aiBangKeLastResult;
+
+    let resultHtml = '';
+    if (aiBangKeIsScanning) {
+        resultHtml = `
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-950 font-semibold animate-pulse">
+                ⏳ AI đang đọc từng khoản mục trên bảng kê chi phí &amp; đối chiếu theo Điều 21 Luật BHYT...
+            </div>
+        `;
+    } else if (aiBangKeError) {
+        resultHtml = `
+            <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-800 font-semibold">
+                ⚠️ ${escapeHTML(aiBangKeError)}
+            </div>
+        `;
+    } else if (kq && !kq.laBangKeYTe) {
+        resultHtml = `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-1">
+                <div class="font-bold">⚠️ Tệp tải lên chưa phải bảng kê chi phí / hóa đơn y tế rõ nét</div>
+                <div>${escapeHTML(kq.lyDoKhongHopLe || 'Vui lòng chụp rõ bảng kê chi phí khám chữa bệnh (Mẫu 01/BV, 02/BV) hoặc hóa đơn viện phí để AI đối chiếu.')}</div>
+            </div>
+        `;
+    } else if (kq && kq.laBangKeYTe) {
+        const items = Array.isArray(kq.cacKhoanMuc) ? kq.cacKhoanMuc : [];
+        const flags = Array.isArray(kq.phatHienCanDoiChieu) ? kq.phatHienCanDoiChieu : [];
+        const badgeTrangThai = (st) => {
+            if (st === 'TRONG_DANH_MUC') return '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-[10px] whitespace-nowrap">✓ Trong DM BHYT</span>';
+            if (st === 'VUOT_TRAN_HOAC_NGOAI_DM') return '<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-300 font-bold text-[10px] whitespace-nowrap">⚠️ Ngoài DM / Vượt trần</span>';
+            return '<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200 font-bold text-[10px] whitespace-nowrap">🔍 Cần đối chiếu</span>';
+        };
+
+        resultHtml = `
+            <div class="p-3 rounded-xl bg-white border-2 border-teal-300 space-y-2.5 text-xs">
+                <div class="flex flex-wrap justify-between items-start gap-2 border-b border-slate-100 pb-2">
+                    <div class="space-y-0.5 min-w-0">
+                        <div class="font-bold text-slate-950 text-xs">✅ Kết quả AI quét &amp; đối chiếu bảng kê chi phí</div>
+                        <div class="text-[11px] text-slate-600">
+                            ${kq.tenBenhVien ? `<span>🏥 <strong class="text-slate-900">${escapeHTML(kq.tenBenhVien)}</strong></span>` : ''}
+                            ${kq.chanDoan ? `<span> • ${escapeHTML(kq.chanDoan)}</span>` : ''}
+                            ${kq.ngayKham ? `<span> • 📅 ${escapeHTML(kq.ngayKham)}</span>` : ''}
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-900 border border-sky-200 text-[10px] font-bold shrink-0">
+                        Tỷ lệ trên bảng kê: ${escapeHTML(kq.tyLeApDungTrenBangKe || 'Chưa rõ')} (Thẻ: ${Number(kq.mucHuongTheCaNhan) || 80}%)
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
+                        <div class="text-[10px] text-slate-500 uppercase font-semibold">Tổng chi phí</div>
+                        <div class="font-bold text-slate-950 text-xs mt-0.5">${formatVND(kq.tongChiPhi)}</div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-emerald-50/70 border border-emerald-200">
+                        <div class="text-[10px] text-emerald-800 uppercase font-semibold">BHYT đã trả</div>
+                        <div class="font-bold text-emerald-900 text-xs mt-0.5">${formatVND(kq.quyBHYTDaTra)}</div>
+                    </div>
+                    <div class="p-2 rounded-lg bg-rose-50/70 border border-rose-200">
+                        <div class="text-[10px] text-rose-800 uppercase font-semibold">Người bệnh tự trả</div>
+                        <div class="font-bold text-rose-900 text-xs mt-0.5">${formatVND(kq.nguoiBenhTuTra)}</div>
+                    </div>
+                </div>
+
+                ${items.length > 0 ? `
+                    <div class="space-y-1">
+                        <div class="text-[11px] font-bold text-slate-900">Chi tiết các khoản mục đã bóc tách (${items.length} mục):</div>
+                        <div class="max-h-[210px] overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+                            ${items.map(it => `
+                                <div class="p-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 bg-white hover:bg-slate-50">
+                                    <div class="min-w-0 flex-1 space-y-0.5">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="font-bold text-[11px] text-slate-950">${escapeHTML(it.tenMuc)}</span>
+                                            <span class="text-[10px] text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">${escapeHTML(it.nhom)}</span>
+                                            ${badgeTrangThai(it.trangThaiBHYT)}
+                                        </div>
+                                        ${it.giaiThich ? `<div class="text-[11px] text-slate-600">${escapeHTML(it.giaiThich)}</div>` : ''}
+                                    </div>
+                                    <div class="text-right shrink-0 text-[11px]">
+                                        <div class="font-bold text-slate-950">${formatVND(it.soTien)}</div>
+                                        ${it.tuTra > 0 ? `<div class="text-[10px] text-rose-700">Tự trả: ${formatVND(it.tuTra)}</div>` : ''}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                ` : ''}
+
+                ${flags.length > 0 ? `
+                    <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-300 space-y-1 text-[11px] text-amber-950">
+                        <div class="font-bold">⚠️ Điểm cần lưu ý / đối chiếu lại:</div>
+                        <ul class="list-disc ml-4 space-y-0.5">
+                            ${flags.map(f => `<li>${escapeHTML(f)}</li>`).join('')}
+                        </ul>
+                    </div>
+                ` : ''}
+
+                ${kq.ketLuanDoiChieu ? `
+                    <div class="text-[11px] text-slate-800 bg-slate-50 p-2.5 rounded-lg border border-slate-200 leading-relaxed">
+                        <strong class="text-slate-950">Kết luận (${escapeHTML(kq.dieuLuatApDung || 'Điều 21 Luật BHYT')}):</strong> ${escapeHTML(kq.ketLuanDoiChieu)}
+                    </div>
+                ` : ''}
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span class="text-[10px] text-slate-500">* Kết quả AI hỗ trợ đối chiếu sơ bộ; cán bộ BHXH sẽ kiểm duyệt chính thức theo chứng từ gốc.</span>
+                    <button type="button" onclick="doKetQuaQuetBangKeVaoDon()"
+                        class="bg-teal-800 hover:bg-teal-900 text-white font-bold px-3.5 py-1.5 rounded-lg text-[11px] shadow-2xs shrink-0">
+                        📝 Đổ kết quả &amp; gửi đơn đối chiếu &rarr;
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    return `
+        <div class="p-3 rounded-xl bg-gradient-to-br from-sky-50/90 to-teal-50/70 border border-teal-300 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div class="font-bold text-xs text-slate-950">🧾 Quét Bảng Kê Chi Phí bằng AI (Mẫu 01/BV, 02/BV / Hóa đơn)</div>
+                    <div class="text-[11px] text-slate-600">Tải ảnh chụp hoặc tệp PDF bảng kê viện phí để AI bóc tách khoản chi, kiểm tra danh mục &amp; mức hưởng BHYT.</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <input type="file" id="aiScanBangKeInput" class="hidden" accept="${ALLOWED_UPLOAD_ACCEPT}"
+                    onchange="chonTepQuetBangKeAI(this)">
+                <label for="aiScanBangKeInput"
+                    class="cursor-pointer bg-white hover:bg-teal-50 text-teal-900 border border-teal-400 font-bold px-3 py-1.5 rounded-lg text-[11px] inline-flex items-center gap-1.5">
+                    📷 ${file ? 'Đổi ảnh / PDF khác' : 'Chọn ảnh / PDF bảng kê'}
+                </label>
+                <button type="button" onclick="thucHienQuetBangKeAI()" ${(!file || aiBangKeIsScanning) ? 'disabled' : ''}
+                    class="px-3.5 py-1.5 rounded-lg text-[11px] font-bold transition-all ${(!file || aiBangKeIsScanning)
+                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                        : 'bg-slate-900 hover:bg-slate-800 text-white shadow-2xs'}">
+                    ${aiBangKeIsScanning ? '⏳ Đang quét AI...' : '✨ Quét & Đối chiếu bằng AI'}
+                </button>
+                ${file ? `
+                    <button type="button" onclick="xoaTepQuetBangKeAI()"
+                        class="text-[11px] font-semibold text-rose-700 hover:bg-rose-50 px-2 py-1 rounded-lg">
+                        ✕ Bỏ tệp
+                    </button>
+                ` : ''}
+            </div>
+
+            ${file ? `
+                <div class="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-slate-200">
+                    ${!isPdf && aiBangKePreviewUrl
+                        ? `<img src="${aiBangKePreviewUrl}" alt="Ảnh bảng kê" onclick="moXemTruocAnh('${aiBangKePreviewUrl}', '${escapeHTML(file.name)}')"
+                            class="w-12 h-12 object-cover rounded border border-slate-300 cursor-zoom-in shrink-0" title="Bấm để phóng to ảnh bảng kê">`
+                        : `<span class="w-10 h-10 rounded bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[10px] flex items-center justify-center shrink-0">PDF</span>`}
+                    <div class="min-w-0 flex-1">
+                        <div class="font-semibold text-[11px] text-slate-900 truncate">${escapeHTML(file.name)}</div>
+                        <div class="text-[10px] text-slate-500">${(file.size / 1024 / 1024).toFixed(2)} MB • Sẵn sàng quét AI</div>
+                    </div>
+                </div>
+            ` : ''}
+
+            ${resultHtml}
+        </div>
+    `;
+}
+
 function render6NhomGrid() {
     const grid = document.getElementById('grid6Nhom');
     if (!grid) return;
@@ -206,6 +497,8 @@ function render6NhomGrid() {
                         <strong class="text-sky-950">📌 Lưu ý nghiệp vụ:</strong> ${escapeHTML(nhom.luuYNgan || nhom.moTa || '')}
                        </div>`
                 }
+
+                ${idx === 1 ? renderKhungQuetBangKeAIHTML() : ''}
 
                 <div class="p-2.5 bg-white border border-slate-200 rounded-xl space-y-1">
                     <div class="text-[11px] font-bold text-slate-900">📋 Checklist chứng từ cần chuẩn bị:</div>
@@ -444,12 +737,14 @@ function moPopupGuiDonTuMuc2() {
 }
 
 function thuViDuMuc2(text) {
-    document.getElementById('muc2AiInput').value = text;
+    const inp = document.getElementById('muc2AiInput');
+    if (inp) inp.value = text;
     phanLoaiQuyenLoiAI('muc2');
 }
 
 async function phanLoaiQuyenLoiAI() {
-    const prompt = document.getElementById('muc2AiInput').value.trim();
+    const inp = document.getElementById('muc2AiInput');
+    const prompt = inp ? inp.value.trim() : '';
     if (!prompt) return alert('Hãy nhập ngắn gọn việc cần giải quyết để hệ thống phân loại!');
 
     const btnEl = document.getElementById('btnPhanLoaiMuc2');
@@ -494,8 +789,10 @@ async function phanLoaiQuyenLoiAI() {
         if (box) {
             box.classList.remove('hidden');
             box.className = 'bg-amber-50/80 border border-amber-300 rounded-xl p-3 space-y-2 text-xs';
-            document.getElementById('muc2AiLabelHint').innerText = 'Không thể phân loại:';
-            document.getElementById('muc2AiSelectedLabel').innerText = '⚠️ Nội dung ngoài phạm vi đơn thư BHYT';
+            const lblHint = document.getElementById('muc2AiLabelHint');
+            const lblSel = document.getElementById('muc2AiSelectedLabel');
+            if (lblHint) lblHint.innerText = 'Không thể phân loại:';
+            if (lblSel) lblSel.innerText = '⚠️ Nội dung ngoài phạm vi đơn thư BHYT';
             if (reasonEl) {
                 reasonEl.classList.remove('hidden');
                 reasonEl.innerText = data.lyDoPhanLoai || 'Vui lòng mô tả rõ vướng mắc về quyền lợi BHYT để hệ thống phân loại.';
@@ -535,8 +832,10 @@ async function phanLoaiQuyenLoiAI() {
     if (box) {
         box.classList.remove('hidden');
         box.className = 'bg-teal-50/70 border border-teal-200 rounded-xl p-3 space-y-2 text-xs';
-        document.getElementById('muc2AiLabelHint').innerText = 'AI đã chọn & làm nổi bật bên dưới:';
-        document.getElementById('muc2AiSelectedLabel').innerText = `${data.nhomIndex + 1}. ${tenShow}`;
+        const lblHint = document.getElementById('muc2AiLabelHint');
+        const lblSel = document.getElementById('muc2AiSelectedLabel');
+        if (lblHint) lblHint.innerText = 'AI đã chọn & làm nổi bật bên dưới:';
+        if (lblSel) lblSel.innerText = `${data.nhomIndex + 1}. ${tenShow}`;
         if (reasonEl) {
             if (data.lyDoPhanLoai) {
                 reasonEl.classList.remove('hidden');

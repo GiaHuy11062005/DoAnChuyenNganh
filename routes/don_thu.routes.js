@@ -92,7 +92,21 @@ function taoMucTepTuMulter(files = [], rawLabels = []) {
     });
 }
 
+const uploadMemory = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    fileFilter: (req, file, cb) => {
+        const ext = path.extname(file.originalname || '').toLowerCase();
+        const mime = String(file.mimetype || '').toLowerCase();
+        if (ALLOWED_EXTS.has(ext) && (!mime || ALLOWED_MIMES.has(mime) || mime === 'application/octet-stream')) {
+            return cb(null, true);
+        }
+        return cb(new Error('Định dạng tệp không hợp lệ! Chỉ chấp nhận ảnh (.JPG, .JPEG, .PNG, .WEBP) hoặc tệp .PDF.'));
+    }
+});
+
 const { pool, NHOM_QUYEN_LOI_CHUAN } = require('../db');
+const chatboxRouter = require('../chatbox');
 
 // ==========================================================
 // CHỨC NĂNG 2: QUY TRÌNH XỬ LÝ ĐƠN THƯ 2 TUYẾN (TIẾP NHẬN -> CHUYÊN MÔN)
@@ -1105,5 +1119,56 @@ router.get('/api/thong-ke', async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+
+// Quét & đối chiếu Bảng kê chi phí khám chữa bệnh (Mẫu 01/BV, 02/BV) / Hóa đơn viện phí bằng AI Vision
+router.post('/api/don-thu/quet-bang-ke-ai', chayUploadAnToan(uploadMemory.single('bangKe')), async (req, res) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ success: false, error: 'Vui lòng chọn ảnh chụp hoặc tệp PDF bảng kê chi phí để AI quét.' });
+        }
+
+        const maDinhDanh = String(req.body?.maDinhDanh || '').trim();
+        let hoSo = null;
+        if (maDinhDanh) {
+            try {
+                const hsRes = await pool.query(`SELECT * FROM HO_SO_BHYT WHERE MA_DINH_DANH = $1 LIMIT 1`, [maDinhDanh]);
+                hoSo = hsRes.rows[0] || null;
+            } catch {}
+        }
+
+        const ext = path.extname(req.file.originalname || '').toLowerCase();
+        const inferredMime = ext === '.pdf'
+            ? 'application/pdf'
+            : (ext === '.png' ? 'image/png' : (ext === '.webp' ? 'image/webp' : 'image/jpeg'));
+        const mimeType = ALLOWED_MIMES.has(String(req.file.mimetype || '').toLowerCase())
+            ? String(req.file.mimetype).toLowerCase()
+            : inferredMime;
+
+        let originalName = req.file.originalname || 'bang_ke_chi_phi';
+        try {
+            originalName = Buffer.from(originalName, 'latin1').toString('utf8');
+        } catch {}
+
+        const result = await chatboxRouter.quetBangKeChiPhiBangAI({
+            fileBuffer: req.file.buffer,
+            mimeType,
+            fileName: originalName,
+            hoSo
+        });
+
+        if (!result || result.error) {
+            return res.status(502).json({ success: false, error: result?.error || 'Không thể phân tích bảng kê lúc này.' });
+        }
+
+        return res.json({
+            success: true,
+            model: result.model,
+            fileName: originalName,
+            ketQua: result.ketQua
+        });
+    } catch (err) {
+        return res.status(500).json({ success: false, error: err.message || 'Lỗi máy chủ khi quét bảng kê bằng AI.' });
+    }
+});
 
 module.exports = { router, damBaoTaiKhoanChuyenMon };
