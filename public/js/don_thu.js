@@ -1232,7 +1232,7 @@ async function khoiTaoTrangCaNhan() {
                 muc1HoSo = hs;
                 cardCoThe?.classList.remove('hidden');
                 cardChuaCoThe?.classList.add('hidden');
-                setT('cn_badgeMuc', `Mã ${hs.ma_quyen_loi || 4} • ${hs.muc_huong_co_ban || 80}%`);
+                setT('cn_badgeMuc', `Mã ${hs.ma_quyen_loi || 4} • Hưởng ${hs.muc_huong_co_ban || 80}%`);
                 setT('cn_soThe', hs.ma_the_bhyt);
                 setT('cn_noiDK', hs.noi_dang_ky_kcb || 'Đang cập nhật');
                 setT('cn_khuVuc', hs.khu_vuc_sinh_song || caNhan?.nguoiDan?.dia_chi || 'TP. Hồ Chí Minh');
@@ -1274,23 +1274,46 @@ async function khoiTaoTrangCaNhan() {
                 const nhomInfo = timNhomQuyenLoiTheoTen(d.loai_thu);
                 const loaiShow = nhomInfo?.tenHienThi || d.loai_thu;
                 const stBadge = layNhanVaMauTrangThaiDon(d);
+                const rawLbl = String(stBadge.label || '').replace(/^[✓✕]\s*/, '').trim();
+                let stitchPillCls = 'bg-[#ECEEF5] text-[#414751]';
+                let stitchIcon = 'schedule';
+                if (/không được chấp thuận|từ chối/i.test(rawLbl)) {
+                    stitchPillCls = 'bg-[#FFDAD6] text-[#93000A]';
+                    stitchIcon = 'cancel';
+                } else if (/được chấp thuận|hoàn thành/i.test(rawLbl)) {
+                    stitchPillCls = 'bg-[#86F2E4] text-[#006F66]';
+                    stitchIcon = 'check_circle';
+                } else if (/bổ sung/i.test(rawLbl)) {
+                    stitchPillCls = 'bg-[#FFDAC6] text-[#7C3900]';
+                    stitchIcon = 'warning';
+                } else if (/đang xử lý/i.test(rawLbl)) {
+                    stitchPillCls = 'bg-[#DDE3EF] text-[#004E8B]';
+                    stitchIcon = 'pending';
+                }
                 return `
-                    <div onclick="moPopupChiTietDon('${escapeHTML(d.ma_don_thu)}')"
-                        class="py-2.5 hover:bg-slate-50 cursor-pointer transition-colors flex flex-wrap items-center justify-between gap-2">
-                        <div class="min-w-0 flex-1 space-y-0.5">
+                    <div role="button" tabindex="0" onclick="moPopupChiTietDon('${escapeHTML(d.ma_don_thu)}')"
+                        class="py-3.5 px-2.5 rounded-xl hover:bg-[#F2F3FA] transition-colors flex flex-wrap items-center justify-between gap-3 cursor-pointer">
+                        <div class="flex flex-col gap-1 min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-mono font-bold text-teal-900">📄 ${escapeHTML(d.ma_don_thu || '---')}</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${stBadge.cls}">
-                                    ${escapeHTML(stBadge.label)}
+                                <span class="font-mono-stitch text-[13px] font-medium text-[#414751]">${escapeHTML(d.ma_don_thu || '---')}</span>
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${stitchPillCls}">
+                                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">${stitchIcon}</span>
+                                    <span>${escapeHTML(rawLbl)}</span>
                                 </span>
-                                <span class="text-[11px] text-slate-400">📅 ${d.ngay_gui ? new Date(d.ngay_gui).toLocaleDateString('vi-VN') : ''}</span>
+                                <span class="inline-flex items-center gap-1 text-[12px] text-[#414751]">
+                                    <span class="material-symbols-outlined text-[15px]" aria-hidden="true">calendar_today</span>
+                                    <span>${d.ngay_gui ? new Date(d.ngay_gui).toLocaleDateString('vi-VN') : ''}</span>
+                                </span>
                             </div>
-                            <div class="font-medium text-slate-900 truncate">${escapeHTML(loaiShow)}</div>
+                            <p class="font-semibold text-[14px] text-[#191C21] truncate">${escapeHTML(loaiShow)}</p>
                         </div>
-                        <span class="text-[11px] font-semibold text-teal-700 shrink-0">Xem lịch sử &rarr;</span>
+                        <span class="inline-flex items-center gap-1 font-semibold text-[12.5px] text-[#004E8B] shrink-0">
+                            <span>Xem lịch sử</span>
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                        </span>
                     </div>
                 `;
-            }).join('') || '<p class="text-slate-400 text-center py-3">Chưa có đơn thư nào. Chọn mục "Gửi Đơn Thư" để tạo đơn mới.</p>';
+            }).join('') || '<p class="text-[#414751] text-sm text-center py-4">Chưa có đơn thư nào. Chọn mục "Gửi Đơn Thư" để tạo đơn mới.</p>';
         }
     } catch {}
 

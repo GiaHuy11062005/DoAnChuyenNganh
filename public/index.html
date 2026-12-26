@@ -57,53 +57,195 @@
         html.mode-large-text .border-slate-200 {
             border-color: #94a3b8 !important;
         }
+
+        /* STITCH LOGIN UI (ĐỒNG BỘ TỪ stitch_ui/Login.html) */
+        .stitch-bhyt-card {
+            width: 100%;
+            max-width: 440px;
+            background: #ffffff;
+            border-radius: 22px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 20px 44px -10px rgba(2, 132, 199, 0.22), 0 6px 16px -4px rgba(15, 23, 42, 0.08);
+            padding: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+        .stitch-card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .stitch-brand-badge {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: #ffffff;
+            box-shadow: 0 6px 14px -4px rgba(2, 132, 199, 0.45);
+        }
+        .stitch-close-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 9999px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.15s ease;
+        }
+        .stitch-close-btn:hover { background: #f1f5f9; color: #0f172a; border-color: #cbd5e1; }
+        .stitch-input-wrap { position: relative; display: flex; align-items: center; }
+        .stitch-input-icon {
+            position: absolute; left: 14px; color: #94a3b8;
+            display: flex; align-items: center; pointer-events: none; transition: color 0.15s ease;
+        }
+        .stitch-field-input {
+            width: 100%; height: 44px; padding: 0 42px;
+            border-radius: 12px; border: 1.5px solid #e2e8f0; background: #f8fafc;
+            font-size: 13.5px; font-weight: 500; color: #0f172a; outline: none;
+            transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .stitch-field-input::placeholder { color: #94a3b8; font-weight: 400; }
+        .stitch-field-input:focus {
+            background: #ffffff; border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+        }
+        .stitch-input-wrap:focus-within .stitch-input-icon { color: #0284c7; }
+        .stitch-toggle-pw-btn {
+            position: absolute; right: 10px; width: 28px; height: 28px; border: none; background: transparent;
+            color: #64748b; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+        }
+        .stitch-toggle-pw-btn:hover { background: #e2e8f0; color: #0f172a; }
+        .stitch-btn-login {
+            width: 100%; height: 48px; padding: 0 20px; border: none; border-radius: 14px;
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            color: #ffffff; font-size: 14.5px; font-weight: 600;
+            display: inline-flex; align-items: center; justify-content: space-between; cursor: pointer;
+            box-shadow: 0 8px 18px -4px rgba(2, 132, 199, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+            transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        }
+        .stitch-btn-login:hover { filter: brightness(1.06); }
+        .stitch-btn-login:active { transform: translateY(1px); }
+        .stitch-btn-arrow {
+            width: 28px; height: 28px; border-radius: 9px; background: rgba(255, 255, 255, 0.18);
+            display: flex; align-items: center; justify-content: center;
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        .stitch-btn-login:hover .stitch-btn-arrow { transform: translateX(2px); background: rgba(255, 255, 255, 0.26); }
+        .stitch-trust-dot {
+            width: 7px; height: 7px; border-radius: 9999px; background: #10b981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16); flex-shrink: 0;
+        }
     </style>
 </head>
 
 <body class="bg-sky-50/60 text-slate-800 min-h-screen">
-    <!-- MÀN HÌNH ĐĂNG NHẬP / ĐĂNG KÝ -->
+    <!-- MÀN HÌNH ĐĂNG NHẬP (GIAO DIỆN CHUẨN TỪ STITCH: stitch_ui/Login.html) -->
     <div id="authOverlay"
         class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-sky-100">
-            <h2 class="text-xl font-bold text-sky-800 text-center mb-1">🏥 Cổng Y Tế & Tiếp Công Dân</h2>
-            <p class="text-xs text-slate-500 text-center mb-4">Đăng nhập theo vai trò để sử dụng hệ thống</p>
-
-            <div class="flex border-b mb-3 text-sm font-semibold">
-                <button type="button" onclick="toggleAuthMode('LOGIN')" id="btnModeLogin"
-                    class="flex-1 py-2 border-b-2 border-sky-600 text-sky-700">Đăng nhập</button>
-                <button type="button" onclick="toggleAuthMode('REGISTER')" id="btnModeRegister"
-                    class="flex-1 py-2 text-slate-400">Đăng ký (Người dân)</button>
+        <div class="stitch-bhyt-card" role="dialog" aria-labelledby="idx-auth-title">
+            <div class="stitch-card-header">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="stitch-brand-badge" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                            <path d="M12 8v8" />
+                            <path d="M8 12h8" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 id="idx-auth-title" class="text-[16px] font-bold text-[#0c4a6e] leading-snug tracking-tight">
+                            Cổng Y Tế &amp; Quyền Lợi BHYT</h2>
+                        <p class="text-[12.5px] text-slate-500 mt-0.5 leading-snug">Đăng nhập tài khoản để tra cứu &amp; xử lý BHYT</p>
+                    </div>
+                </div>
+                <button type="button" onclick="document.getElementById('authOverlay').classList.add('hidden')"
+                    class="stitch-close-btn" title="Đóng" aria-label="Đóng">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
             </div>
-            <div id="authFeedbackIndex" class="hidden mb-3 px-3 py-2 rounded-xl text-xs font-semibold leading-snug">
+
+            <div id="authFeedbackIndex" class="hidden mb-3.5 px-3 py-2 rounded-xl text-xs font-semibold leading-snug">
             </div>
 
             <!-- Form Đăng nhập -->
-            <form id="formLogin" onsubmit="xuLyDangNhap(event)" class="space-y-3 text-sm">
-                <input type="text" id="loginUser" required placeholder="Tên đăng nhập (dan1 / tiepnhan1 / admin)"
-                    class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
-                <input type="password" id="loginPass" required placeholder="Mật khẩu (123456)"
-                    class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5">
-                <button type="submit"
-                    class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl">Đăng
-                    nhập</button>
-                <p class="text-xs text-slate-500 text-center">Tài khoản mẫu: <b>dan1</b> | <b>tiepnhan1</b> |
-                    <b>admin</b> (Pass: <b>123456</b>)
-                </p>
-            </form>
+            <form id="formLogin" onsubmit="xuLyDangNhap(event)" class="flex flex-col gap-3.5">
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-[12.5px] font-semibold text-slate-700" for="loginUser">Số thẻ BHYT / CCCD / Tài khoản</label>
+                    <div class="stitch-input-wrap">
+                        <span class="stitch-input-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="5" width="20" height="14" rx="2" />
+                                <line x1="2" y1="10" x2="22" y2="10" />
+                            </svg>
+                        </span>
+                        <input type="text" id="loginUser" required placeholder="Nhập tên đăng nhập, số thẻ BHYT hoặc CCCD"
+                            class="stitch-field-input" autocomplete="username">
+                    </div>
+                </div>
 
-            <!-- Form Đăng ký -->
-            <form id="formRegister" onsubmit="xuLyDangKy(event)" class="hidden space-y-3 text-sm">
-                <input type="text" id="regName" required placeholder="Họ và tên công dân"
-                    class="w-full border rounded-lg px-3 py-2">
-                <input type="text" id="regCCCD" required placeholder="Số CCCD / Mã định danh"
-                    class="w-full border rounded-lg px-3 py-2">
-                <input type="text" id="regUser" required placeholder="Tên đăng nhập"
-                    class="w-full border rounded-lg px-3 py-2">
-                <input type="password" id="regPass" required placeholder="Mật khẩu"
-                    class="w-full border rounded-lg px-3 py-2">
-                <button type="submit"
-                    class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-2.5 rounded-lg">Tạo tài
-                    khoản công dân</button>
+                <div class="flex flex-col gap-1.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-[12.5px] font-semibold text-slate-700" for="loginPass">Mật khẩu</label>
+                        <button type="button" onclick="hienLoiAuthIndex('Vui lòng liên hệ Bộ phận Tiếp nhận hoặc Quản trị viên hệ thống để cấp lại mật khẩu.', false)"
+                            class="text-[12px] font-medium text-sky-600 hover:text-sky-700 hover:underline">Quên mật khẩu?</button>
+                    </div>
+                    <div class="stitch-input-wrap">
+                        <span class="stitch-input-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                            </svg>
+                        </span>
+                        <input type="password" id="loginPass" required placeholder="Nhập mật khẩu"
+                            class="stitch-field-input" autocomplete="current-password">
+                        <button type="button" class="stitch-toggle-pw-btn" aria-label="Hiện/ẩn mật khẩu"
+                            onclick="const i=document.getElementById('loginPass'); i.type=i.type==='password'?'text':'password';">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                <circle cx="12" cy="12" r="3" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="mt-1.5 flex flex-col gap-2.5">
+                    <button type="submit" class="stitch-btn-login">
+                        <span class="inline-flex items-center gap-2">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                                <polyline points="9 12 11 14 15 10" />
+                            </svg>
+                            <span>Đăng nhập xem quyền lợi BHYT</span>
+                        </span>
+                        <span class="stitch-btn-arrow" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                                <polyline points="12 5 19 12 12 19"></polyline>
+                            </svg>
+                        </span>
+                    </button>
+                    <div class="flex items-center justify-center gap-1.5 text-[11.5px] text-slate-500">
+                        <span class="stitch-trust-dot" aria-hidden="true"></span>
+                        <span>Kết nối bảo mật • Tra cứu quyền lợi BHYT trực tuyến</span>
+                    </div>
+                </div>
             </form>
         </div>
     </div>
@@ -849,15 +991,7 @@
             el.classList.remove('hidden');
         }
 
-        // === ĐĂNG NHẬP / ĐĂNG KÝ / PHÂN QUYỀN ===
-        function toggleAuthMode(mode) {
-            document.getElementById('authFeedbackIndex')?.classList.add('hidden');
-            document.getElementById('formLogin').classList.toggle('hidden', mode !== 'LOGIN');
-            document.getElementById('formRegister').classList.toggle('hidden', mode !== 'REGISTER');
-            document.getElementById('btnModeLogin').className = mode === 'LOGIN' ? 'flex-1 py-2 border-b-2 border-teal-700 text-teal-800' : 'flex-1 py-2 text-slate-400';
-            document.getElementById('btnModeRegister').className = mode === 'REGISTER' ? 'flex-1 py-2 border-b-2 border-teal-700 text-teal-800' : 'flex-1 py-2 text-slate-400';
-        }
-
+        // === ĐĂNG NHẬP / PHÂN QUYỀN ===
         async function xuLyDangNhap(e) {
             e.preventDefault();
             document.getElementById('authFeedbackIndex')?.classList.add('hidden');
@@ -885,32 +1019,6 @@
                 apDungPhanQuyen();
             } catch (err) {
                 hienLoiAuthIndex(err?.message || 'Không thể kết nối máy chủ để đăng nhập.', false);
-            }
-        }
-
-        async function xuLyDangKy(e) {
-            e.preventDefault();
-            document.getElementById('authFeedbackIndex')?.classList.add('hidden');
-            try {
-                const res = await fetch('/api/register', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        hoTen: document.getElementById('regName').value.trim(),
-                        maDinhDanh: document.getElementById('regCCCD').value.trim(),
-                        tenDangNhap: document.getElementById('regUser').value.trim(),
-                        matKhau: document.getElementById('regPass').value
-                    })
-                });
-                let data = null;
-                try { data = await res.json(); } catch { }
-                if (!res.ok || !data?.success) {
-                    return hienLoiAuthIndex(data?.error || data?.message || 'Đăng ký thất bại, vui lòng kiểm tra lại thông tin.', false);
-                }
-                toggleAuthMode('LOGIN');
-                hienLoiAuthIndex(data.message || 'Đăng ký thành công! Bạn hãy đăng nhập.', true);
-            } catch (err) {
-                hienLoiAuthIndex(err?.message || 'Không thể kết nối máy chủ để đăng ký.', false);
             }
         }
 

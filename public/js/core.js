@@ -207,12 +207,14 @@ function apDungCheDoChuTo(enabled) {
         localStorage.setItem(LARGE_TEXT_STORAGE_KEY, isOn ? '1' : '0');
     } catch { }
     const btn = document.getElementById('btnToggleLargeText');
+    const lbl = document.getElementById('btnToggleLargeTextLabel');
     if (btn) {
-        btn.innerText = isOn ? '🔍 A+ Chữ to: BẬT' : '🔍 A+ Chữ to';
+        if (lbl) lbl.innerText = isOn ? 'Chữ to: BẬT' : 'Chữ to';
+        else btn.innerText = isOn ? '🔍 A+ Chữ to: BẬT' : '🔍 A+ Chữ to';
         btn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
         btn.className = isOn
-            ? 'bg-amber-300 hover:bg-amber-400 text-slate-950 px-2.5 py-1 rounded-lg font-extrabold shadow-xs ring-2 ring-white transition-colors whitespace-nowrap'
-            : 'bg-white/95 hover:bg-amber-200 text-slate-900 px-2.5 py-1 rounded-lg font-bold shadow-2xs transition-colors whitespace-nowrap';
+            ? 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-300 hover:bg-amber-400 text-slate-950 border border-white font-extrabold text-[12px] shadow-sm whitespace-nowrap transition-colors'
+            : 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/25 font-semibold text-[12px] whitespace-nowrap transition-colors';
     }
 }
 
@@ -296,61 +298,21 @@ function resetTrangThaiPhienMoi() {
     if (typeof chatInitialized !== 'undefined') chatInitialized = false;
 }
 
-function chuyenTabAuth(mode = 'LOGIN') {
-    anThongBaoAuth();
-    const isReg = mode === 'REGISTER';
-    document.getElementById('formLogin')?.classList.toggle('hidden', isReg);
-    document.getElementById('formRegister')?.classList.toggle('hidden', !isReg);
-    const bL = document.getElementById('btnAuthTabLogin');
-    const bR = document.getElementById('btnAuthTabRegister');
-    if (bL) bL.className = !isReg ? 'py-1.5 rounded-lg bg-white text-sky-800 font-bold shadow-2xs' : 'py-1.5 rounded-lg text-slate-600 font-semibold hover:text-slate-900';
-    if (bR) bR.className = isReg ? 'py-1.5 rounded-lg bg-white text-teal-800 font-bold shadow-2xs' : 'py-1.5 rounded-lg text-slate-600 font-semibold hover:text-slate-900';
+function toggleMatKhauInput(inputId = 'loginPass') {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    inp.type = inp.type === 'password' ? 'text' : 'password';
 }
 
-async function xuLyDangKy(e) {
-    e.preventDefault();
-    anThongBaoAuth();
-    const btn = document.getElementById('btnSubmitRegister');
-    const tenDangNhap = document.getElementById('regUser')?.value.trim() || '';
-    const matKhau = document.getElementById('regPass')?.value || '';
-    const hoTen = document.getElementById('regHoTen')?.value.trim() || '';
-    const maDinhDanh = document.getElementById('regCCCD')?.value.trim() || '';
-    const sdt = document.getElementById('regSDT')?.value.trim() || '';
-    const diaChi = document.getElementById('regDiaChi')?.value.trim() || '';
-
-    if (!tenDangNhap || !matKhau || !hoTen || !maDinhDanh) {
-        return hienThongBaoAuth('Vui lòng nhập đầy đủ Tên đăng nhập, Mật khẩu, Họ tên và số CCCD.', false);
-    }
-
-    if (btn) { btn.disabled = true; btn.innerText = '⏳ Đang tạo tài khoản...'; }
-    try {
-        const res = await fetch('/api/register', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tenDangNhap, matKhau, hoTen, maDinhDanh, sdt, diaChi })
-        });
-        let data = null;
-        try { data = await res.json(); } catch { }
-        if (!res.ok || !data?.success) {
-            return hienThongBaoAuth(data?.error || data?.message || 'Đăng ký thất bại, vui lòng kiểm tra lại thông tin.', false);
-        }
-        chuyenTabAuth('LOGIN');
-        const uEl = document.getElementById('loginUser');
-        const pEl = document.getElementById('loginPass');
-        if (uEl) uEl.value = tenDangNhap;
-        if (pEl) pEl.value = matKhau;
-        hienThongBaoAuth(data.message || 'Đăng ký thành công! Bạn hãy bấm Đăng nhập.', true);
-    } catch (err) {
-        hienThongBaoAuth(err?.message || 'Không thể kết nối máy chủ để đăng ký. Vui lòng thử lại.', false);
-    } finally {
-        if (btn) { btn.disabled = false; btn.innerText = 'Đăng ký tài khoản'; }
-    }
+function hienHuongDanQuenMatKhau() {
+    hienThongBaoAuth('Vui lòng liên hệ Bộ phận Tiếp nhận hoặc Quản trị viên hệ thống để cấp lại mật khẩu tài khoản.', false);
 }
 
 async function xuLyDangNhap(e) {
     e.preventDefault();
     anThongBaoAuth();
     const btn = document.getElementById('btnSubmitLogin');
+    const btnTxt = document.getElementById('btnSubmitLoginText');
     const tenDangNhap = document.getElementById('loginUser')?.value.trim() || '';
     const matKhau = document.getElementById('loginPass')?.value || '';
 
@@ -358,7 +320,9 @@ async function xuLyDangNhap(e) {
         return hienThongBaoAuth('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.', false);
     }
 
-    if (btn) { btn.disabled = true; btn.innerText = '⏳ Đang đăng nhập...'; }
+    if (btn) btn.disabled = true;
+    if (btnTxt) btnTxt.innerText = '⏳ Đang đăng nhập...';
+    else if (btn) btn.innerText = '⏳ Đang đăng nhập...';
     try {
         const res = await fetch('/api/login', {
             method: 'POST',
@@ -381,7 +345,9 @@ async function xuLyDangNhap(e) {
     } catch (err) {
         hienThongBaoAuth(err?.message || 'Đăng nhập thất bại, vui lòng kiểm tra kết nối máy chủ.', false);
     } finally {
-        if (btn) { btn.disabled = false; btn.innerText = 'Đăng nhập'; }
+        if (btn) btn.disabled = false;
+        if (btnTxt) btnTxt.innerText = 'Đăng nhập xem quyền lợi BHYT';
+        else if (btn) btn.innerText = 'Đăng nhập';
     }
 }
 
@@ -392,39 +358,25 @@ function dangXuat() {
     location.reload();
 }
 
-function quayLaiTrangTruocAdmin() {
-    try {
-        if (document.referrer) {
-            const refUrl = new URL(document.referrer);
-            if (refUrl.origin === window.location.origin && refUrl.href !== window.location.href) {
-                window.history.back();
-                return;
-            }
-        }
-    } catch { }
-    window.location.href = '/index.html';
-}
-
-function chuyenVeCongTiepDan() {
-    if (currentUser) {
-        localStorage.setItem('user_is027', JSON.stringify(currentUser));
-    }
-    window.location.href = '/index.html';
-}
-
 function apDungPhanQuyen() {
     const authBtn = document.getElementById('btnHeaderAuth');
+    const authBtnText = document.getElementById('btnHeaderAuthText');
+    const authBtnIcon = document.getElementById('btnHeaderAuthIcon');
     if (!currentUser) {
         if (authBtn) {
-            authBtn.innerText = 'Đăng nhập';
-            authBtn.className = 'bg-white hover:bg-sky-50 text-sky-800 px-2.5 py-1 rounded-lg font-semibold';
+            if (authBtnText) authBtnText.innerText = 'Đăng nhập';
+            else authBtn.innerText = 'Đăng nhập';
+            if (authBtnIcon) authBtnIcon.innerText = 'login';
+            authBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F2F3FA] text-[#004E8B] font-semibold text-[12px] shadow-sm whitespace-nowrap transition-colors';
         }
         openModal('authOverlay');
         return;
     }
     if (authBtn) {
-        authBtn.innerText = 'Thoát';
-        authBtn.className = 'bg-rose-500 hover:bg-rose-600 text-white px-2.5 py-1 rounded-lg font-semibold';
+        if (authBtnText) authBtnText.innerText = 'Thoát';
+        else authBtn.innerText = 'Thoát';
+        if (authBtnIcon) authBtnIcon.innerText = 'logout';
+        authBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#BA1A1A] hover:opacity-90 text-white font-semibold text-[12px] shadow-sm whitespace-nowrap transition-opacity';
     }
     // Tương thích dữ liệu phiên đăng nhập cũ trong localStorage
     if (/^tiepnhan/i.test(currentUser.ten_dang_nhap || '') && currentUser.vai_tro === 'CAN_BO') {
@@ -439,13 +391,20 @@ function apDungPhanQuyen() {
         CAN_BO: 'Cán bộ Chuyên môn',
         ADMIN: 'Quản trị'
     };
+    const rolePillMap = {
+        NGUOI_DAN: 'Hệ thống công dân BHYT',
+        TIEP_NHAN: 'Bộ phận Tiếp nhận BHYT',
+        CAN_BO: 'Cán bộ Chuyên môn BHYT',
+        ADMIN: 'Quản trị Hệ thống BHYT'
+    };
     document.getElementById('userGreeting').innerText = `${currentUser.ho_ten} (${roleLabelMap[role] || role})`;
+    const rolePillEl = document.getElementById('headerRolePillText');
+    if (rolePillEl) rolePillEl.innerText = rolePillMap[role] || 'Hệ thống BHYT TP.HCM';
 
     // Phân quyền rõ theo vai trò:
     // - NGUOI_DAN: Trang cá nhân + 1. Tra Cứu BHYT + 2. Gửi Đơn Thư
     // - TIEP_NHAN / CAN_BO: Xử Lý Đơn Thư
     // - ADMIN: Chỉ hiển thị Quản Trị Hệ Thống Hợp Nhất
-    document.getElementById('navAdminPortal')?.classList.add('hidden');
     document.getElementById('tab-CA_NHAN')?.classList.toggle('hidden', role !== 'NGUOI_DAN');
     document.getElementById('tab-TRA_CUU')?.classList.toggle('hidden', role !== 'NGUOI_DAN');
     document.getElementById('tab-BOI_THUONG')?.classList.toggle('hidden', role !== 'NGUOI_DAN');
@@ -513,7 +472,9 @@ function apDungPhanQuyen() {
     } else if (role === 'ADMIN') {
         switchTab('ADMIN');
     } else if (role === 'CAN_BO') {
-        if (tabCanBoBtn) tabCanBoBtn.innerText = '📥 Nhận đơn thư từ Bộ phận Tiếp nhận';
+        const tabCanBoText = document.getElementById('tabCanBoText');
+        if (tabCanBoText) tabCanBoText.innerText = 'Nhận đơn thư từ Bộ phận Tiếp nhận';
+        else if (tabCanBoBtn) tabCanBoBtn.innerText = '📥 Nhận đơn thư từ Bộ phận Tiếp nhận';
         const titleEl = document.getElementById('cbSectionTitle');
         if (titleEl) titleEl.innerText = 'Nhận Đơn Thư Từ Bộ Phận Tiếp Nhận — Xử Lý Chuyên Môn';
         const specNote = currentUser.nhiem_vu ? ` • ${currentUser.nhiem_vu}` : '';
@@ -522,7 +483,9 @@ function apDungPhanQuyen() {
         switchTab('CAN_BO');
         if (typeof batRealtimeLichCanBo === 'function') batRealtimeLichCanBo();
     } else {
-        if (tabCanBoBtn) tabCanBoBtn.innerText = '📋 Tiếp Nhận & Thời Khóa Biểu';
+        const tabCanBoText = document.getElementById('tabCanBoText');
+        if (tabCanBoText) tabCanBoText.innerText = 'Tiếp Nhận & Thời Khóa Biểu';
+        else if (tabCanBoBtn) tabCanBoBtn.innerText = '📋 Tiếp Nhận & Thời Khóa Biểu';
         const titleEl = document.getElementById('cbSectionTitle');
         if (titleEl) titleEl.innerText = 'Bộ Phận Tiếp Nhận — Kiểm Tra Đơn, Điều Phối & Thời Khóa Biểu Thông Minh';
         document.getElementById('roleBadge').innerText = `Bộ phận tiếp nhận: ${currentUser.ho_ten} (Mã: ${currentUser.ma_lien_ket || '---'}) — Xem chi tiết đơn, chuyển chuyên môn & kéo thả xếp Thời khóa biểu Realtime`;
@@ -550,16 +513,16 @@ function switchTab(tab) {
         document.getElementById(`view-${t}`)?.classList.add('hidden');
         const btn = document.getElementById(`tab-${t}`);
         if (btn) {
-            btn.classList.remove('bg-white', 'text-sky-800', 'font-bold', 'shadow-xs', 'bg-amber-400', 'text-slate-900');
-            btn.classList.add('text-sky-100', 'hover:bg-white/15', 'font-medium');
+            btn.classList.remove('bg-white', 'text-[#004E8B]', 'text-sky-800', 'font-semibold', 'font-bold', 'shadow-sm', 'shadow-xs', 'bg-amber-400', 'text-slate-900');
+            btn.classList.add('text-white', 'hover:bg-white/15', 'font-medium');
         }
     });
 
     document.getElementById(`view-${tab}`)?.classList.remove('hidden');
     const activeBtn = document.getElementById(`tab-${tab}`);
     if (activeBtn) {
-        activeBtn.classList.remove('text-sky-100', 'hover:bg-white/15', 'font-medium', 'text-teal-100', 'hover:text-white');
-        activeBtn.classList.add('bg-white', 'text-sky-800', 'font-bold', 'shadow-xs');
+        activeBtn.classList.remove('text-white', 'text-sky-100', 'hover:bg-white/15', 'font-medium', 'text-teal-100', 'hover:text-white');
+        activeBtn.classList.add('bg-white', 'text-[#004E8B]', 'font-semibold', 'shadow-sm');
     }
 
     if (tab === 'CA_NHAN' && typeof khoiTaoTrangCaNhan === 'function') khoiTaoTrangCaNhan();
