@@ -2473,6 +2473,101 @@ function chonBuocCotMocHoSo(stepKey) {
 
 let chiTietDonPrintCache = null;
 
+function dinhDangNoiDungCotMocDeDoc(ls) {
+    const raw = String(ls?.noi_dung_xu_ly || '').trim();
+    if (!raw) return '';
+    const st = normalizeClient(ls?.trang_thai || '');
+    const gonNhom = (s) => {
+        const cleaned = String(s || '')
+            .replace(/^Đề nghị\s+/i, '')
+            .replace(/^Yêu cầu\s+/i, '')
+            .trim();
+        return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : '';
+    };
+
+    // 1. Mốc Đã gửi đơn
+    if (st.includes('da gui')) {
+        const mNhom = raw.match(/nhóm\s+"([^"]+)"/i);
+        const mTep = raw.match(/\(Đã nộp\s+(\d+)\s+tệp(?:\s+riêng)?:\s*([^)]+)\)/i);
+        const lines = [];
+        if (mNhom) lines.push(`Nhóm hồ sơ: ${gonNhom(mNhom[1])}`);
+        if (mTep) lines.push(`Chứng từ đính kèm: ${mTep[1]} tệp — ${mTep[2].trim()}`);
+        if (lines.length > 0) return lines.join('\n');
+    }
+
+    // 2. Mốc Bộ phận Tiếp nhận đã nhận đơn (tên cán bộ đã có trên thẻ nên bỏ lặp)
+    if (st.includes('da nhan don') || (st.includes('tiep nhan') && !st.includes('tu choi'))) {
+        if (/đã kiểm tra nội dung đơn phù hợp và tiếp nhận hồ sơ/i.test(raw)) {
+            return 'Đã kiểm tra nội dung hồ sơ phù hợp và tiếp nhận xử lý.';
+        }
+    }
+
+    // 3. Mốc Đã chuyển Cán bộ chuyên môn
+    if (st.includes('chuyen can bo')) {
+        const mChuyen = raw.match(/^(.+?)\s+đã chuyển hồ sơ đến\s+.+?(?:theo nhóm\s+"([^"]+)")?\.?$/i);
+        if (mChuyen) {
+            const nguoiChuyen = mChuyen[1]
+                .replace(/^Cán bộ(?:\s+tiếp nhận)?\s+/i, '')
+                .replace(/\(Mã:\s*([^)]+)\)/i, '($1)')
+                .trim();
+            const lines = [];
+            if (nguoiChuyen) lines.push(`Người chuyển: ${nguoiChuyen}`);
+            if (mChuyen[2]) lines.push(`Nhóm xử lý: ${gonNhom(mChuyen[2])}`);
+            if (lines.length > 0) return lines.join('\n');
+        }
+    }
+
+    // 4. Mốc Đã kiểm tra loại đơn
+    if (st.includes('kiem tra loai don')) {
+        const mLoai = raw.match(/xác nhận loại đơn:\s*"([^"]+)"\.?(?:\s*Ghi chú:\s*(.+))?$/i);
+        if (mLoai) {
+            const lines = [`Loại đơn xác nhận: ${gonNhom(mLoai[1])}`];
+            if (mLoai[2]?.trim()) lines.push(`Ghi chú: ${mLoai[2].trim()}`);
+            return lines.join('\n');
+        }
+    }
+
+    // 5. Mốc Từ chối tiếp nhận
+    if (st.includes('tu choi')) {
+        const mLyDo = raw.match(/Lý do:\s*(.+)$/i);
+        if (mLyDo) return `Lý do từ chối: ${mLyDo[1].trim()}`;
+    }
+
+    // 6. Mốc Yêu cầu bổ sung hồ sơ
+    if (st.includes('yeu cau bo sung')) {
+        let cleaned = raw
+            .replace(/^Cán bộ(?:\s+chuyên môn)?\s+.+?\s+đã yêu cầu bổ sung(?:\s+hồ sơ)?:\s*/i, '')
+            .replace(/^Yêu cầu bổ sung(?:\s+hồ sơ)?:\s*/i, '')
+            .trim();
+        cleaned = cleaned
+            .replace(/\s*\|\s*/g, '\n')
+            .replace(/\.\s*(Giấy tờ cần bổ sung:|Giấy tờ còn thiếu:|Ghi chú:|Lưu ý:)/gi, '\n$1');
+        return cleaned || raw;
+    }
+
+    // 7. Mốc Người dân đã bổ sung hồ sơ
+    if (st.includes('da bo sung')) {
+        const lines = [];
+        const mND = raw.match(/Nội dung bổ sung:\s*([^.(]+?)(?=\s*\(|$)/i);
+        const mTep = raw.match(/\((?:Đã nộp thêm|Kèm thêm|Đính kèm)[^:]*:\s*([^)]+)\)/i);
+        if (mND && mND[1].trim()) lines.push(`Nội dung bổ sung: ${mND[1].trim()}`);
+        if (mTep && mTep[1].trim()) lines.push(`Chứng từ nộp thêm: ${mTep[1].trim()}`);
+        if (lines.length > 0) return lines.join('\n');
+        return 'Đã nộp bổ sung hồ sơ để cán bộ chuyên môn tiếp tục xử lý.';
+    }
+
+    // 8. Mốc Kết luận (Được chấp thuận / Không được chấp thuận / Đã hoàn thành)
+    if (st.includes('chap thuan') || st.includes('hoan thanh') || st.includes('phan hoi')) {
+        const mKL = raw.match(/đã (?:kết luận\s+(?:KHÔNG ĐƯỢC CHẤP THUẬN|ĐƯỢC CHẤP THUẬN)|hoàn tất xử lý và gửi Phiếu phản hồi)\s*\(?([A-Z0-9_-]+)\)?\s*:\s*([\s\S]+)$/i);
+        if (mKL) {
+            const isKhong = st.includes('khong duoc chap thuan') || /KHÔNG ĐƯỢC CHẤP THUẬN/i.test(raw);
+            return `Mã phiếu: ${mKL[1]}\n${isKhong ? 'Lý do kết luận' : 'Nội dung kết luận'}: ${mKL[2].trim()}`;
+        }
+    }
+
+    return raw;
+}
+
 function renderKhungStepperTichHopHoSo() {
     const host = document.getElementById('ct_stepperIntegratedHost');
     if (!host || !chiTietDonStepperState) return;
@@ -2621,7 +2716,7 @@ function renderKhungStepperTichHopHoSo() {
                     </div>
                     <span class="font-mono-stitch text-[12px] text-[#414751] shrink-0">${escapeHTML(timeText)}</span>
                 </div>
-                ${ls.noi_dung_xu_ly ? `<p class="text-[12.5px] text-[#414751] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(ls.noi_dung_xu_ly)}</p>` : ''}
+                ${ls.noi_dung_xu_ly ? `<p class="text-[12.5px] text-[#414751] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(dinhDangNoiDungCotMocDeDoc(ls))}</p>` : ''}
             </div>
         `;
     };
@@ -2915,7 +3010,7 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
                         <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
                         <span>${escapeHTML(actorBS)}</span>
                     </div>
-                    <p class="text-[13.5px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(latestSupplementLog?.noi_dung_xu_ly || 'Vui lòng nộp bổ sung chứng từ còn thiếu để tiếp tục xử lý hồ sơ.')}</p>
+                    <p class="text-[13.5px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(dinhDangNoiDungCotMocDeDoc(latestSupplementLog) || 'Vui lòng nộp bổ sung chứng từ còn thiếu để tiếp tục xử lý hồ sơ.')}</p>
                 </div>
                 ${isOwnerCitizen ? `
                     <form id="formNguoiDanBoSung" onsubmit="guiBoSungTuNguoiDan(event, '${escapeHTML(d.ma_don_thu)}')"
@@ -2986,7 +3081,7 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
                         <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
                         <span>${escapeHTML(latestLog?.ten_can_bo ? `${latestLog.ten_can_bo} (${latestLog.ma_can_bo || ''})` : 'Bộ phận Tiếp nhận BHYT')}</span>
                     </div>
-                    <p class="text-[13.5px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(latestLog?.noi_dung_xu_ly || 'Hồ sơ chưa phù hợp điều kiện tiếp nhận.')}</p>
+                    <p class="text-[13.5px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(dinhDangNoiDungCotMocDeDoc(latestLog) || 'Hồ sơ chưa phù hợp điều kiện tiếp nhận.')}</p>
                 </div>
             </section>
         `;
@@ -3009,7 +3104,7 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
                         <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
                         <span>${escapeHTML(d.ten_can_bo ? `${d.ten_can_bo} (${d.ma_can_bo || ''})` : 'Bộ phận Tiếp nhận BHYT')}</span>
                     </div>
-                    <p class="text-[13px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(latestLog?.noi_dung_xu_ly || (isWaiting ? `Hồ sơ ${d.ma_don_thu} đang chờ bộ phận tiếp nhận kiểm tra và phân công cán bộ chuyên môn.` : 'Hồ sơ đang được cán bộ chuyên môn đối chiếu quyền lợi BHYT.'))}</p>
+                    <p class="text-[13px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(dinhDangNoiDungCotMocDeDoc(latestLog) || (isWaiting ? `Hồ sơ ${d.ma_don_thu} đang chờ bộ phận tiếp nhận kiểm tra và phân công cán bộ chuyên môn.` : 'Hồ sơ đang được cán bộ chuyên môn đối chiếu quyền lợi BHYT.'))}</p>
                 </div>
             </section>
         `;
