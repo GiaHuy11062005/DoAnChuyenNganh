@@ -1,0 +1,735 @@
+<!DOCTYPE html><html lang="vi"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Khung Lịch Sử &amp; Quy Trình Hồ Sơ BHYT</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="23fd58c3117f0280===../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#004E8B',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0066B3',
+        'light-on-primary-container': '#D2E3FF',
+        'light-secondary': '#006A61',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#86F2E4',
+        'light-on-secondary-container': '#006F66',
+        'light-tertiary': '#7C3900',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A04C01',
+        'light-on-tertiary-container': '#FFDAC6',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#191C21',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#D8DAE1',
+        'light-surface-bright': '#F8F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F3FA',
+        'light-surface-container': '#ECEEF5',
+        'light-surface-container-high': '#E6E8EF',
+        'light-surface-container-highest': '#E1E2E9',
+        'light-on-surface': '#191C21',
+        'light-surface-variant': '#DDE3EF',
+        'light-on-surface-variant': '#414751',
+        'light-outline': '#717782',
+        'light-outline-variant': '#C1C7D3',
+        'light-inverse-surface': '#2D3136',
+        'light-inverse-on-surface': '#EFF0F8',
+        'light-inverse-primary': '#A2C9FF',
+        'dark-primary': '#A2C9FF',
+        'dark-on-primary': '#00315B',
+        'dark-primary-container': '#0066B3',
+        'dark-on-primary-container': '#D2E3FF',
+        'dark-secondary': '#6BD8CB',
+        'dark-on-secondary': '#003732',
+        'dark-secondary-container': '#29A195',
+        'dark-on-secondary-container': '#001D1A',
+        'dark-tertiary': '#FFB689',
+        'dark-on-tertiary': '#512300',
+        'dark-tertiary-container': '#A04C01',
+        'dark-on-tertiary-container': '#FFDAC6',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101418',
+        'dark-on-background': '#E1E2E9',
+        'dark-surface': '#101418',
+        'dark-surface-dim': '#101418',
+        'dark-surface-bright': '#36393F',
+        'dark-surface-container-lowest': '#0B0E13',
+        'dark-surface-container-low': '#191C21',
+        'dark-surface-container': '#1D2025',
+        'dark-surface-container-high': '#272A2F',
+        'dark-surface-container-highest': '#32353A',
+        'dark-on-surface': '#E1E2E9',
+        'dark-surface-variant': '#414751',
+        'dark-on-surface-variant': '#C1C7D3',
+        'dark-outline': '#8B919C',
+        'dark-outline-variant': '#414751',
+        'dark-inverse-surface': '#E1E2E9',
+        'dark-inverse-on-surface': '#2D3136',
+        'dark-inverse-primary': '#0060A9',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Be Vietnam Pro"', 'sans-serif'],
+        'label': ['"Be Vietnam Pro"', 'sans-serif'],
+        'mono': ['"Fira Code"', 'monospace'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-transparent font-body text-light-on-surface antialiased">
+
+  <div class="w-full bg-light-surface-container-lowest border border-light-outline-variant rounded-xl shadow-lg overflow-hidden">
+
+    <!-- Modal Header -->
+    <header class="bg-gradient-to-r from-light-primary to-light-primary-container text-light-on-primary px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex flex-wrap items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-[22px] text-light-on-primary-container" aria-hidden="true">folder_shared</span>
+        <h1 class="font-headline text-title-md text-light-on-primary tracking-tight">
+          HỒ SƠ <span class="font-mono">DT321028</span>
+        </h1>
+        <span id="header-status-pill" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 font-label text-label-sm text-[#92400E]">Đợi bổ sung hồ sơ</span>
+      </div>
+
+      <button type="button" aria-label="Đóng" class="w-8 h-8 rounded-full bg-light-on-primary/10 hover:bg-light-on-primary/20 text-light-on-primary flex items-center justify-center transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <!-- Interactive Process Stage Preview Bar -->
+    <div class="bg-light-surface-container-low border-b border-light-outline-variant px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
+      
+      
+    </div>
+
+    <!-- Modal Body -->
+    <div class="p-gutter-lg bg-light-surface flex flex-col gap-gutter-md">
+
+      <!-- 4-Step Progress Stepper & Milestone History Card -->
+      <section aria-label="Tiến độ và lịch sử cột mốc hồ sơ" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg shadow-sm">
+        <!-- Stepper Row -->
+        <div id="stepper-container" class="flex items-start justify-between gap-gutter-xs pb-gutter-lg border-b border-light-surface-container">
+          <div class="flex flex-col items-center text-center min-w-[82px]">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change bg-light-secondary text-light-on-secondary shadow-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+            </div>
+            <span class="mt-gutter-xs text-label-sm text-light-secondary font-label font-semibold">Đã gửi</span>
+            
+          </div>
+        <div class="flex-1 h-[3px] rounded-full mt-[17px] mx-gutter-xs transition-colors duration-state-change bg-light-secondary"></div>
+          <div class="flex flex-col items-center text-center min-w-[82px]">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change bg-light-secondary text-light-on-secondary shadow-sm">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+            </div>
+            <span class="mt-gutter-xs text-label-sm text-light-secondary font-label font-semibold">Tiếp nhận</span>
+            
+          </div>
+        <div class="flex-1 h-[3px] rounded-full mt-[17px] mx-gutter-xs transition-colors duration-state-change bg-[#F59E0B]"></div>
+          <div class="flex flex-col items-center text-center min-w-[82px]">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change bg-[#F59E0B] text-white ring-4 ring-[#F59E0B]/25 shadow-sm">
+              <span class="font-headline text-title-md font-bold leading-none" aria-hidden="true">!</span>
+            </div>
+            <span class="mt-gutter-xs text-label-sm text-[#B45309] font-label font-semibold">Xử lý hồ sơ</span>
+            <span class="text-[11px] font-label font-semibold text-[#B45309]">(Đợi bổ sung)</span>
+          </div>
+        <div class="flex-1 h-[3px] rounded-full mt-[17px] mx-gutter-xs transition-colors duration-state-change bg-light-outline-variant/50"></div>
+          <div class="flex flex-col items-center text-center min-w-[82px]">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant">
+              <span class="font-label text-label-sm">4</span>
+            </div>
+            <span class="mt-gutter-xs text-label-sm text-light-on-surface-variant font-body">Kết quả</span>
+            
+          </div>
+        </div>
+
+        <!-- Milestone Header & Toggle -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-md mb-gutter-sm">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-[18px] text-[#D97706]" aria-hidden="true">push_pin</span>
+            <h2 id="milestone-section-title" class="font-label text-label-lg text-light-on-surface uppercase tracking-wide">MỐC HIỆN TẠI: ĐỢI BỔ SUNG HỒ SƠ (3/4)</h2>
+          </div>
+
+          <button type="button" id="toggle-all-btn" onclick="toggleShowAll()" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-low hover:bg-light-surface-container-high border border-light-outline-variant font-label text-label-sm text-light-primary transition-colors duration-state-change">
+            <span id="toggle-all-label">Thu gọn</span>
+            <span id="toggle-all-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_less</span>
+          </button>
+        </div>
+
+        <!-- Milestone Cards Container -->
+        <div id="milestones-list" class="flex flex-col gap-gutter-sm">
+          <div class="rounded-lg border p-gutter-md transition-colors duration-state-change border-light-secondary/30 bg-light-surface-container-lowest">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm mb-gutter-xs">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <span class="px-gutter-sm py-gutter-xs rounded-sm font-mono text-mono-md font-semibold bg-light-secondary text-light-on-secondary">1</span>
+                <span class="font-label text-label-lg text-light-on-surface">Đã gửi hồ sơ trực tuyến</span>
+                <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full border font-label text-label-sm bg-light-surface-container-low text-light-primary border-light-outline-variant">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
+                  <span>Lê Minh Tuấn (Công dân)</span>
+                </span>
+              </div>
+              <span class="font-mono text-mono-md text-light-on-surface-variant">20:59 26/12</span>
+            </div>
+            <p class="font-body text-body-sm text-light-on-surface-variant">Người dân đã nộp đơn đề nghị thanh toán trực tiếp chi phí BHYT kèm 01 chứng từ.</p>
+          </div>
+        
+          <div class="rounded-lg border p-gutter-md transition-colors duration-state-change border-light-secondary/30 bg-light-surface-container-lowest">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm mb-gutter-xs">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <span class="px-gutter-sm py-gutter-xs rounded-sm font-mono text-mono-md font-semibold bg-light-secondary text-light-on-secondary">2</span>
+                <span class="font-label text-label-lg text-light-on-surface">Đã tiếp nhận hồ sơ</span>
+                <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full border font-label text-label-sm bg-light-surface-container-low text-light-primary border-light-outline-variant">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
+                  <span>Trần Văn Hùng (CB_TN02)</span>
+                </span>
+              </div>
+              <span class="font-mono text-mono-md text-light-on-surface-variant">21:03 26/12</span>
+            </div>
+            <p class="font-body text-body-sm text-light-on-surface-variant">Đã kiểm tra sơ bộ và chuyển hồ sơ sang bộ phận xử lý BHYT.</p>
+          </div>
+        
+          <div class="rounded-lg border p-gutter-md transition-colors duration-state-change border-[#F59E0B]/50 bg-[#FFFBEB]">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm mb-gutter-xs">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <span class="px-gutter-sm py-gutter-xs rounded-sm font-mono text-mono-md font-semibold bg-[#D97706] text-white">3</span>
+                <span class="font-label text-label-lg text-light-on-surface">Đợi bổ sung hồ sơ</span>
+                <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full border font-label text-label-sm bg-light-surface-container-lowest text-[#B45309] border-[#F59E0B]/40">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
+                  <span>Nguyễn Thị Lan (CB_CM01)</span>
+                </span>
+              </div>
+              <span class="font-mono text-mono-md text-light-on-surface-variant">21:08 26/12</span>
+            </div>
+            <p class="font-body text-body-sm text-light-on-surface-variant">Cán bộ BHYT yêu cầu người dân bổ sung bảng kê chi tiết chi phí khám chữa bệnh có xác nhận của cơ sở y tế.</p>
+          </div>
+        
+          <div class="rounded-lg border p-gutter-md transition-colors duration-state-change border-light-outline-variant bg-light-surface-container-lowest">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm mb-gutter-xs">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <span class="px-gutter-sm py-gutter-xs rounded-sm font-mono text-mono-md font-semibold bg-light-surface-container text-light-on-surface-variant">4</span>
+                <span class="font-label text-label-lg text-light-on-surface">Kết quả giải quyết</span>
+                <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full border font-label text-label-sm bg-light-surface-container-low text-light-primary border-light-outline-variant">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
+                  <span>Chờ bổ sung chứng từ</span>
+                </span>
+              </div>
+              <span class="font-mono text-mono-md text-light-on-surface-variant">--:--</span>
+            </div>
+            <p class="font-body text-body-sm text-light-on-surface-variant">Sẽ tiếp tục xử lý và ban hành kết quả ngay sau khi nhận đủ hồ sơ bổ sung.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dossier Details Card -->
+      <section aria-label="Thông tin chi tiết hồ sơ" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xl p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+        <div class="flex flex-wrap items-start justify-between gap-gutter-sm">
+          <h2 class="font-headline text-title-md text-light-on-surface">
+            Yêu cầu hoàn tiền cơ sở y tế Thủ Đức
+          </h2>
+          <span id="dossier-badge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-[#FEF3C7] text-[#92400E] font-label text-label-sm">Đợi bổ sung</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-lg gap-y-gutter-sm text-body-sm">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="text-light-on-surface-variant">Người gửi:</span>
+            <span class="font-label text-label-sm text-light-on-surface">Lê Minh Tuấn</span>
+            <span class="font-mono text-mono-md text-light-on-surface-variant">(079203001234)</span>
+          </div>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="text-light-on-surface-variant">Ngày gửi:</span>
+            <span class="font-label text-label-sm text-light-on-surface">20:59 26/12/2026</span>
+          </div>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="text-light-on-surface-variant">Loại đơn:</span>
+            <span class="font-label text-label-sm text-light-secondary">Thanh toán trực tiếp chi phí BHYT (Hoàn tiền)</span>
+          </div>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="text-light-on-surface-variant">Phụ trách:</span>
+            <span class="font-label text-label-sm text-light-on-surface">Nguyễn Thị Lan</span>
+            <span class="font-mono text-mono-md text-light-on-surface-variant">(CB_CM01)</span>
+          </div>
+        </div>
+
+        <!-- Content Box -->
+        <div class="bg-light-surface-container-low border border-light-outline-variant/60 rounded-lg p-gutter-md">
+          <span class="block font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider mb-gutter-xs">Nội dung</span>
+          <p class="font-body text-body-md text-light-on-surface">
+            Đề nghị xem xét thanh toán trực tiếp chi phí khám chữa bệnh ngoại trú ngày 24/12/2026 tại Bệnh viện TP. Thủ Đức do thẻ BHYT đang trong thời gian cập nhật dữ liệu.
+          </p>
+        </div>
+
+        <!-- Clean Document Row (without distracting thumbnail) -->
+        <div>
+          <span class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">Chứng từ đính kèm (1)</span>
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md p-gutter-sm rounded-lg border border-light-outline-variant bg-light-surface-container-lowest">
+            <div class="flex items-center gap-gutter-sm">
+              <div class="w-9 h-9 rounded-md bg-light-surface-variant text-light-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">description</span>
+              </div>
+              <div>
+                <p class="font-label text-label-sm text-light-on-surface">1. Giấy ra viện / Phiếu khám bệnh có đóng mộc đỏ</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant">Hồ sơ đính kèm đã được hệ thống lưu trữ</p>
+              </div>
+            </div>
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md bg-light-surface-container-low hover:bg-light-surface-container-high text-light-primary border border-light-outline-variant font-label text-label-sm transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
+              <span>Xem chứng từ</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dynamic Stage / Result Banner -->
+      <section id="result-banner" aria-label="Trạng thái kết quả hồ sơ" class="rounded-xl p-gutter-md border bg-[#FFFBEB] border-[#F59E0B]/40">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm mb-gutter-sm">
+          <div class="flex items-center gap-gutter-xs font-label text-label-lg text-[#B45309]">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">error</span>
+            <span>Yêu cầu bổ sung hồ sơ — Đợi người dân cập nhật</span>
+          </div>
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm bg-[#D97706] text-white">
+            Đợi bổ sung
+          </span>
+        </div>
+        <div class="bg-light-surface-container-lowest rounded-lg p-gutter-md border border-[#F59E0B]/30">
+          <div class="flex items-center gap-gutter-xs font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
+            <span>Nguyễn Thị Lan (CB_CM01)</span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface">Vui lòng bổ sung bảng kê chi tiết chi phí khám chữa bệnh có đóng mộc đỏ của cơ sở y tế để tiếp tục xử lý quyền lợi BHYT.</p>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <script>
+    const STEPS = [
+      { key: 1, code: 'M1', label: 'Đã gửi' },
+      { key: 2, code: 'M2', label: 'Tiếp nhận' },
+      { key: 3, code: 'M3', label: 'Xử lý hồ sơ' },
+      { key: 4, code: 'M4', label: 'Kết quả' }
+    ];
+
+    const MILESTONE_DATA = {
+      '1': {
+        activeStep: 1,
+        outcome: 'progress',
+        headerStatus: 'Đã gửi hồ sơ',
+        dossierBadge: 'Chờ tiếp nhận',
+        sectionTitle: 'MỐC HIỆN TẠI: ĐÃ GỬI HỒ SƠ (1/4)',
+        banner: {
+          tone: 'info',
+          icon: 'send',
+          title: 'Hồ sơ đã được gửi thành công lên Cổng BHYT',
+          badge: 'Chờ tiếp nhận',
+          actor: 'Hệ thống tiếp nhận tự động',
+          detail: 'Hồ sơ DT321028 đang chờ bộ phận một cửa tiếp nhận và kiểm tra thành phần chứng từ.'
+        },
+        milestones: [
+          { code: 'M1', title: 'Đã gửi hồ sơ trực tuyến', actor: 'Lê Minh Tuấn (Công dân)', time: '20:59 26/12', desc: 'Người dân đã nộp đơn đề nghị thanh toán trực tiếp chi phí BHYT kèm 01 chứng từ.', status: 'current' },
+          { code: 'M2', title: 'Tiếp nhận hồ sơ', actor: 'Chờ phân công', time: '--:--', desc: 'Kiểm tra tính hợp lệ của thông tin thẻ BHYT và giấy tờ đính kèm.', status: 'pending' },
+          { code: 'M3', title: 'Xử lý hồ sơ', actor: 'Chờ xử lý', time: '--:--', desc: 'Cán bộ BHYT đối chiếu quyền lợi, mức hưởng và định mức thanh toán.', status: 'pending' },
+          { code: 'M4', title: 'Kết quả giải quyết', actor: 'Chờ kết luận', time: '--:--', desc: 'Ban hành kết quả chấp thuận hoặc không chấp thuận thanh toán.', status: 'pending' }
+        ]
+      },
+      '2': {
+        activeStep: 2,
+        outcome: 'progress',
+        headerStatus: 'Đã tiếp nhận',
+        dossierBadge: 'Đã tiếp nhận',
+        sectionTitle: 'MỐC HIỆN TẠI: TIẾP NHẬN HỒ SƠ (2/4)',
+        banner: {
+          tone: 'info',
+          icon: 'inbox',
+          title: 'Hồ sơ đã được tiếp nhận và chuyển xử lý',
+          badge: 'Đã tiếp nhận',
+          actor: 'Bộ phận Tiếp nhận BHYT',
+          detail: 'Chứng từ hợp lệ. Hồ sơ đang được chuyển đến cán bộ phụ trách để xử lý quyền lợi BHYT.'
+        },
+        milestones: [
+          { code: 'M1', title: 'Đã gửi hồ sơ trực tuyến', actor: 'Lê Minh Tuấn (Công dân)', time: '20:59 26/12', desc: 'Người dân đã nộp đơn đề nghị thanh toán trực tiếp chi phí BHYT kèm 01 chứng từ.', status: 'done' },
+          { code: 'M2', title: 'Đã tiếp nhận hồ sơ', actor: 'Trần Văn Hùng (CB_TN02)', time: '21:03 26/12', desc: 'Đã kiểm tra đủ chứng từ và chuyển hồ sơ sang bộ phận xử lý BHYT.', status: 'current' },
+          { code: 'M3', title: 'Xử lý hồ sơ', actor: 'Nguyễn Thị Lan (CB_CM01)', time: '--:--', desc: 'Cán bộ BHYT đối chiếu quyền lợi, mức hưởng và định mức thanh toán.', status: 'pending' },
+          { code: 'M4', title: 'Kết quả giải quyết', actor: 'Chờ kết luận', time: '--:--', desc: 'Ban hành kết quả chấp thuận hoặc không chấp thuận thanh toán.', status: 'pending' }
+        ]
+      },
+      '3': {
+        activeStep: 3,
+        outcome: 'progress',
+        headerStatus: 'Đang xử lý hồ sơ',
+        dossierBadge: 'Đang xử lý',
+        sectionTitle: 'MỐC HIỆN TẠI: XỬ LÝ HỒ SƠ (3/4)',
+        banner: {
+          tone: 'info',
+          icon: 'pending_actions',
+          title: 'Cán bộ BHYT đang kiểm tra & xử lý hồ sơ',
+          badge: 'Đang xử lý',
+          actor: 'Nguyễn Thị Lan (CB_CM01)',
+          detail: 'Đang đối chiếu mức hưởng 80% theo mã thẻ GD4790123456789 và chứng từ khám chữa bệnh.'
+        },
+        milestones: [
+          { code: 'M1', title: 'Đã gửi hồ sơ trực tuyến', actor: 'Lê Minh Tuấn (Công dân)', time: '20:59 26/12', desc: 'Người dân đã nộp đơn đề nghị thanh toán trực tiếp chi phí BHYT kèm 01 chứng từ.', status: 'done' },
+          { code: 'M2', title: 'Đã tiếp nhận hồ sơ', actor: 'Trần Văn Hùng (CB_TN02)', time: '21:03 26/12', desc: 'Đã kiểm tra đủ chứng từ và chuyển hồ sơ sang bộ phận xử lý BHYT.', status: 'done' },
+          { code: 'M3', title: 'Đang xử lý hồ sơ', actor: 'Nguyễn Thị Lan (CB_CM01)', time: '21:08 26/12', desc: 'Cán bộ đang thẩm định chứng từ và đối chiếu quyền lợi BHYT theo Luật 51/2024.', status: 'current' },
+          { code: 'M4', title: 'Kết quả giải quyết', actor: 'Chờ kết luận', time: '--:--', desc: 'Ban hành kết quả chấp thuận hoặc không chấp thuận thanh toán.', status: 'pending' }
+        ]
+      },
+      '3-supplement': {
+        activeStep: 3,
+        outcome: 'supplement',
+        headerStatus: 'Đợi bổ sung hồ sơ',
+        dossierBadge: 'Đợi bổ sung',
+        sectionTitle: 'MỐC HIỆN TẠI: ĐỢI BỔ SUNG HỒ SƠ (3/4)',
+        banner: {
+          tone: 'warning',
+          icon: 'error',
+          title: 'Yêu cầu bổ sung hồ sơ — Đợi người dân cập nhật',
+          badge: 'Đợi bổ sung',
+          actor: 'Nguyễn Thị Lan (CB_CM01)',
+          detail: 'Vui lòng bổ sung bảng kê chi tiết chi phí khám chữa bệnh có đóng mộc đỏ của cơ sở y tế để tiếp tục xử lý quyền lợi BHYT.'
+        },
+        milestones: [
+          { code: 'M1', title: 'Đã gửi hồ sơ trực tuyến', actor: 'Lê Minh Tuấn (Công dân)', time: '20:59 26/12', desc: 'Người dân đã nộp đơn đề nghị thanh toán trực tiếp chi phí BHYT kèm 01 chứng từ.', status: 'done' },
+          { code: 'M2', title: 'Đã tiếp nhận hồ sơ', actor: 'Trần Văn Hùng (CB_TN02)', time: '21:03 26/12', desc: 'Đã kiểm tra sơ bộ và chuyển hồ sơ sang bộ phận xử lý BHYT.', status: 'done' },
+          { code: 'M3', title: 'Đợi bổ sung hồ sơ', actor: 'Nguyễn Thị Lan (CB_CM01)', time: '21:08 26/12', desc: 'Cán bộ BHYT yêu cầu người dân bổ sung bảng kê chi tiết chi phí khám chữa bệnh có xác nhận của cơ sở y tế.', status: 'supplement' },
+          { code: 'M4', title: 'Kết quả giải quyết', actor: 'Chờ bổ sung chứng từ', time: '--:--', desc: 'Sẽ tiếp tục xử lý và ban hành kết quả ngay sau khi nhận đủ hồ sơ bổ sung.', status: 'pending' }
+        ]
+      },
+      '4-pass': {
+        activeStep: 4,
+        outcome: 'pass',
+        headerStatus: 'Đã hoàn thành',
+        dossierBadge: 'Được chấp thuận',
+        sectionTitle: 'KẾT QUẢ GIẢI QUYẾT (4/4)',
+        banner: {
+          tone: 'pass',
+          icon: 'check_circle',
+          title: 'Kết Quả Giải Quyết — Được Chấp Thuận',
+          badge: 'Được chấp thuận',
+          actor: 'Nguyễn Thị Lan (CB_CM01)',
+          detail: 'PPH258291 – Hồ sơ đủ điều kiện thanh toán trực tiếp 80% chi phí BHYT trong phạm vi quyền lợi.'
+        },
+        milestones: [
+          { code: 'M1', title: 'Đã gửi hồ sơ trực tuyến', actor: 'Lê Minh Tuấn (Công dân)', time: '20:59 26/12', desc: 'Người dân đã nộp đơn đề nghị thanh toán trực tiếp chi phí BHYT.', status: 'done' },
+          { code: 'M2', title: 'Đã tiếp nhận hồ sơ', actor: 'Trần Văn Hùng (CB_TN02)', time: '21:03 26/12', desc: 'Đã kiểm tra đủ chứng từ và chuyển xử lý.', status: 'done' },
+          { code: 'M3', title: 'Hoàn tất xử lý hồ sơ', actor: 'Nguyễn Thị Lan (CB_CM01)', time: '21:11 26/12', desc: 'Đã đối chiếu hợp lệ mức hưởng và chứng từ khám chữa bệnh.', status: 'done' },
+          { code: 'M4', title: 'Được chấp thuận thanh toán', actor: 'Nguyễn Thị Lan (CB_CM01)', time: '21:14 26/12', desc: 'Kết luận CHẤP THUẬN (PPH258291): Hồ sơ đáp ứng đầy đủ tiêu chí thanh toán BHYT.', status: 'pass' }
+        ]
+      },
+      '4-fail': {
+        activeStep: 4,
+        outcome: 'fail',
+        headerStatus: 'Đã hoàn thành',
+        dossierBadge: 'Không chấp thuận',
+        sectionTitle: 'KHÔNG CHẤP THUẬN (1 MỐC)',
+        banner: {
+          tone: 'fail',
+          icon: 'cancel',
+          title: 'Kết Quả Giải Quyết — Không Được Chấp Thuận',
+          badge: 'Không chấp thuận',
+          actor: 'Nguyễn Thị Lan (CB_CM01)',
+          detail: 'PPH258291 – Không phù hợp với tiêu chí thanh toán trực tiếp BHYT (thiếu bảng kê chi tiết chi phí).'
+        },
+        milestones: [
+          { code: 'M1', title: 'Đã gửi hồ sơ trực tuyến', actor: 'Lê Minh Tuấn (Công dân)', time: '20:59 26/12', desc: 'Người dân đã nộp đơn đề nghị thanh toán trực tiếp chi phí BHYT.', status: 'done' },
+          { code: 'M2', title: 'Đã tiếp nhận hồ sơ', actor: 'Trần Văn Hùng (CB_TN02)', time: '21:03 26/12', desc: 'Đã kiểm tra đủ chứng từ và chuyển xử lý.', status: 'done' },
+          { code: 'M3', title: 'Hoàn tất xử lý hồ sơ', actor: 'Nguyễn Thị Lan (CB_CM01)', time: '21:11 26/12', desc: 'Đã đối chiếu mức hưởng và chứng từ khám chữa bệnh.', status: 'done' },
+          { code: 'M4', title: 'Không được chấp thuận', actor: 'Nguyễn Thị Lan (CB_CM01)', time: '21:14 26/12', desc: 'Cán bộ đã kết luận KHÔNG ĐƯỢC CHẤP THUẬN (PPH258291): Không phù hợp với tiêu chí.', status: 'fail' }
+        ]
+      }
+    };
+
+    let currentStage = '3-supplement';
+    let showAllMilestones = false;
+
+    function setStage(stage) {
+      currentStage = stage;
+      renderAll();
+    }
+
+    function toggleShowAll() {
+      showAllMilestones = !showAllMilestones;
+      renderMilestones();
+    }
+
+    function renderStepper(data) {
+      const container = document.getElementById('stepper-container');
+      let html = '';
+
+      STEPS.forEach((step, idx) => {
+        const isLast = idx === STEPS.length - 1;
+        let state = 'pending';
+        if (step.key < data.activeStep) state = 'done';
+        else if (step.key === data.activeStep) {
+          if (data.outcome === 'fail') state = 'fail';
+          else if (data.outcome === 'pass') state = 'pass';
+          else if (data.outcome === 'supplement') state = 'supplement';
+          else state = 'current';
+        }
+
+        let circleClass = 'bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant';
+        let iconHtml = `<span class="font-label text-label-sm">${step.key}</span>`;
+        let labelClass = 'text-light-on-surface-variant font-body';
+        let subLabelHtml = '';
+
+        if (state === 'done' || state === 'pass') {
+          circleClass = 'bg-light-secondary text-light-on-secondary shadow-sm';
+          iconHtml = `<span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>`;
+          labelClass = 'text-light-secondary font-label font-semibold';
+        } else if (state === 'current') {
+          circleClass = 'bg-light-primary text-light-on-primary ring-4 ring-light-primary/20 shadow-sm';
+          iconHtml = `<span class="font-label text-label-sm">${step.key}</span>`;
+          labelClass = 'text-light-primary font-label font-semibold';
+        } else if (state === 'supplement') {
+          circleClass = 'bg-[#F59E0B] text-white ring-4 ring-[#F59E0B]/25 shadow-sm';
+          iconHtml = `<span class="font-headline text-title-md font-bold leading-none" aria-hidden="true">!</span>`;
+          labelClass = 'text-[#B45309] font-label font-semibold';
+          subLabelHtml = `<span class="text-[11px] font-label font-semibold text-[#B45309]">(Đợi bổ sung)</span>`;
+        } else if (state === 'fail') {
+          circleClass = 'bg-light-error text-light-on-error ring-4 ring-light-error/20 shadow-sm';
+          iconHtml = `<span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>`;
+          labelClass = 'text-light-error font-label font-semibold';
+        }
+
+        html += `
+          <div class="flex flex-col items-center text-center min-w-[82px]">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change ${circleClass}">
+              ${iconHtml}
+            </div>
+            <span class="mt-gutter-xs text-label-sm ${labelClass}">${step.label}</span>
+            ${subLabelHtml}
+          </div>
+        `;
+
+        if (!isLast) {
+          const nextKey = STEPS[idx + 1].key;
+          let lineClass = 'bg-light-outline-variant/60';
+          if (nextKey < data.activeStep || (nextKey === data.activeStep && data.outcome !== 'fail')) {
+            if (nextKey === data.activeStep && data.outcome === 'supplement') {
+              lineClass = 'bg-[#F59E0B]';
+            } else if (nextKey === data.activeStep && data.outcome === 'progress') {
+              lineClass = 'bg-light-primary';
+            } else {
+              lineClass = 'bg-light-secondary';
+            }
+          }
+          if (nextKey === 4 && data.activeStep === 4 && data.outcome === 'fail') {
+            lineClass = 'bg-light-error';
+          }
+          if (step.key >= data.activeStep) {
+            lineClass = 'bg-light-outline-variant/50';
+          }
+          html += `<div class="flex-1 h-[3px] rounded-full mt-[17px] mx-gutter-xs transition-colors duration-state-change ${lineClass}"></div>`;
+        }
+      });
+
+      container.innerHTML = html;
+    }
+
+    function renderMilestones() {
+      const data = MILESTONE_DATA[currentStage];
+      const listEl = document.getElementById('milestones-list');
+      const toggleLabel = document.getElementById('toggle-all-label');
+      const toggleIcon = document.getElementById('toggle-all-icon');
+
+      toggleLabel.textContent = showAllMilestones ? 'Thu gọn' : 'Xem tất cả (4 mốc)';
+      toggleIcon.textContent = showAllMilestones ? 'expand_less' : 'expand_more';
+
+      const itemsToRender = showAllMilestones
+        ? data.milestones
+        : [data.milestones[data.activeStep - 1]];
+
+      listEl.innerHTML = itemsToRender.map(m => {
+        let cardBorder = 'border-light-outline-variant bg-light-surface-container-lowest';
+        let codeBadge = 'bg-light-surface-container text-light-on-surface-variant';
+        let actorBadge = 'bg-light-surface-container-low text-light-primary border-light-outline-variant';
+
+        if (m.status === 'current') {
+          cardBorder = 'border-light-primary/50 bg-light-surface-container-low';
+          codeBadge = 'bg-light-primary text-light-on-primary';
+        } else if (m.status === 'supplement') {
+          cardBorder = 'border-[#F59E0B]/50 bg-[#FFFBEB]';
+          codeBadge = 'bg-[#D97706] text-white';
+          actorBadge = 'bg-light-surface-container-lowest text-[#B45309] border-[#F59E0B]/40';
+        } else if (m.status === 'done' || m.status === 'pass') {
+          cardBorder = 'border-light-secondary/30 bg-light-surface-container-lowest';
+          codeBadge = 'bg-light-secondary text-light-on-secondary';
+        } else if (m.status === 'fail') {
+          cardBorder = 'border-light-error/40 bg-light-error-container/25';
+          codeBadge = 'bg-light-error text-light-on-error';
+        }
+
+        return `
+          <div class="rounded-lg border p-gutter-md transition-colors duration-state-change ${cardBorder}">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm mb-gutter-xs">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <span class="px-gutter-sm py-gutter-xs rounded-sm font-mono text-mono-md font-semibold ${codeBadge}">${m.code}</span>
+                <span class="font-label text-label-lg text-light-on-surface">${m.title}</span>
+                <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full border font-label text-label-sm ${actorBadge}">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
+                  <span>${m.actor}</span>
+                </span>
+              </div>
+              <span class="font-mono text-mono-md text-light-on-surface-variant">${m.time}</span>
+            </div>
+            <p class="font-body text-body-sm text-light-on-surface-variant">${m.desc}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderBanner(data) {
+      const bannerEl = document.getElementById('result-banner');
+      const b = data.banner;
+
+      let wrapClass = 'bg-light-surface-container-low border-light-primary/30';
+      let titleClass = 'text-light-primary';
+      let badgeClass = 'bg-light-primary text-light-on-primary';
+      let innerBorder = 'border-light-outline-variant/60';
+
+      if (b.tone === 'warning') {
+        wrapClass = 'bg-[#FFFBEB] border-[#F59E0B]/40';
+        titleClass = 'text-[#B45309]';
+        badgeClass = 'bg-[#D97706] text-white';
+        innerBorder = 'border-[#F59E0B]/30';
+      } else if (b.tone === 'pass') {
+        wrapClass = 'bg-light-secondary-container/40 border-light-secondary/40';
+        titleClass = 'text-light-secondary';
+        badgeClass = 'bg-light-secondary text-light-on-secondary';
+      } else if (b.tone === 'fail') {
+        wrapClass = 'bg-light-error-container/40 border-light-error/40';
+        titleClass = 'text-light-error';
+        badgeClass = 'bg-light-error text-light-on-error';
+      }
+
+      bannerEl.className = `rounded-xl p-gutter-md border ${wrapClass}`;
+      bannerEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm mb-gutter-sm">
+          <div class="flex items-center gap-gutter-xs font-label text-label-lg ${titleClass}">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">${b.icon}</span>
+            <span>${b.title}</span>
+          </div>
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm ${badgeClass}">
+            ${b.badge}
+          </span>
+        </div>
+        <div class="bg-light-surface-container-lowest rounded-lg p-gutter-md border ${innerBorder}">
+          <div class="flex items-center gap-gutter-xs font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
+            <span>${b.actor}</span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface">${b.detail}</p>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      const data = MILESTONE_DATA[currentStage];
+      const headerPill = document.getElementById('header-status-pill');
+      headerPill.textContent = data.headerStatus;
+      if (data.outcome === 'supplement') {
+        headerPill.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 font-label text-label-sm text-[#92400E]';
+      } else {
+        headerPill.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-on-primary/15 border border-light-on-primary/25 font-label text-label-sm text-light-on-primary';
+      }
+
+      document.getElementById('milestone-section-title').textContent = data.sectionTitle;
+
+      const dossierBadge = document.getElementById('dossier-badge');
+      dossierBadge.textContent = data.dossierBadge;
+      if (data.outcome === 'fail') {
+        dossierBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-error-container text-light-on-error-container font-label text-label-sm';
+      } else if (data.outcome === 'pass') {
+        dossierBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm';
+      } else if (data.outcome === 'supplement') {
+        dossierBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-[#FEF3C7] text-[#92400E] font-label text-label-sm';
+      } else {
+        dossierBadge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-variant text-light-primary font-label text-label-sm';
+      }
+
+      renderStepper(data);
+      renderMilestones();
+      renderBanner(data);
+    }
+
+    renderAll();
+  </script>
+
+
+<iframe data-snapdom-internal="" aria-hidden="true" style="position: absolute; left: -9999px; top: 0px; width: 0px; height: 0px; border: 0px; visibility: hidden; pointer-events: none;"></iframe><iframe data-snapdom-internal="" aria-hidden="true" style="position: absolute; left: -9999px; top: 0px; width: 0px; height: 0px; border: 0px; visibility: hidden; pointer-events: none;"></iframe></body></html>

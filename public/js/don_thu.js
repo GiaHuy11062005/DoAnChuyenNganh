@@ -2471,37 +2471,57 @@ function chonBuocCotMocHoSo(stepKey) {
     renderKhungStepperTichHopHoSo();
 }
 
+let chiTietDonPrintCache = null;
+
 function renderKhungStepperTichHopHoSo() {
     const host = document.getElementById('ct_stepperIntegratedHost');
     if (!host || !chiTietDonStepperState) return;
-    const { steps, grouped, lsList, selected } = chiTietDonStepperState;
+    const { steps, grouped, lsList, selected, activeStep, outcome, citizenName, defaultStep } = chiTietDonStepperState;
 
     const circleStyle = (st, isSelected) => {
-        const ring = isSelected ? ' ring-4 ring-sky-200 scale-105' : '';
-        if (st === 'done') return `bg-emerald-600 text-white border-emerald-600${ring}`;
-        if (st === 'current') return `bg-sky-600 text-white border-sky-600${ring}`;
-        if (st === 'warn') return `bg-amber-500 text-slate-950 border-amber-500${ring}`;
-        if (st === 'error') return `bg-rose-600 text-white border-rose-600${ring}`;
-        return `bg-white text-slate-400 border-slate-300${ring}`;
+        if (st === 'done' || st === 'pass') {
+            const ring = isSelected ? ' ring-4 ring-[#006A61]/25' : (st === 'pass' ? ' ring-4 ring-[#006A61]/20' : '');
+            return `bg-[#006A61] text-white shadow-sm${ring}`;
+        }
+        if (st === 'current') {
+            return `bg-[#004E8B] text-white ring-4 ring-[#004E8B]/20 shadow-sm`;
+        }
+        if (st === 'warn') {
+            return `bg-[#F59E0B] text-white ring-4 ring-[#F59E0B]/25 shadow-sm`;
+        }
+        if (st === 'error') {
+            return `bg-[#BA1A1A] text-white ring-4 ring-[#BA1A1A]/20 shadow-sm`;
+        }
+        const waitRing = isSelected ? ' ring-4 ring-[#004E8B]/15' : '';
+        return `bg-[#ECEEF5] text-[#414751] border border-[#C1C7D3]${waitRing}`;
     };
 
     const circleGlyph = (st, num) => {
-        if (st === 'done') return '✓';
-        if (st === 'warn') return '!';
-        if (st === 'error') return '✕';
-        return String(num);
+        if (st === 'done' || st === 'pass') return `<span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>`;
+        if (st === 'warn') return `<span class="font-headline-stitch text-[16px] font-bold leading-none" aria-hidden="true">!</span>`;
+        if (st === 'error') return `<span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>`;
+        return `<span class="font-semibold text-[12.5px]">${num}</span>`;
+    };
+
+    const labelColor = (st) => {
+        if (st === 'done' || st === 'pass') return 'text-[#006A61] font-semibold';
+        if (st === 'current') return 'text-[#004E8B] font-semibold';
+        if (st === 'warn') return 'text-[#B45309] font-semibold';
+        if (st === 'error') return 'text-[#BA1A1A] font-semibold';
+        return 'text-[#414751] font-normal';
     };
 
     const connectorCls = (leftStep, rightStep) => {
-        if (rightStep.state === 'error') return 'bg-rose-400';
-        if (leftStep.state === 'done' && rightStep.state !== 'wait') return 'bg-emerald-500';
-        if (leftStep.state === 'done') return 'bg-sky-300';
-        return 'bg-slate-200';
+        if (rightStep.state === 'error') return 'bg-[#BA1A1A]';
+        if (rightStep.state === 'warn') return 'bg-[#F59E0B]';
+        if (leftStep.state === 'done' && (rightStep.state === 'done' || rightStep.state === 'pass')) return 'bg-[#006A61]';
+        if (leftStep.state === 'done' && rightStep.state === 'current') return 'bg-[#004E8B]';
+        return 'bg-[#C1C7D3]/50';
     };
 
-    // Dải tròn o───o───o───o
+    // 1. Dải tròn 4 bước o───o───o───o chuẩn Stitch
     const stepperHtml = `
-        <div class="flex items-start justify-between px-1">
+        <div class="flex items-start justify-between gap-1 pb-5 border-b border-[#ECEEF5]">
             ${steps.map((s, idx) => {
                 const isSel = selected === s.num;
                 const countMoc = (grouped[s.num] || []).length;
@@ -2509,71 +2529,179 @@ function renderKhungStepperTichHopHoSo() {
                 const nodeBtn = `
                     <button type="button"
                         ${clickable ? `onclick="chonBuocCotMocHoSo(${s.num})"` : 'disabled'}
-                        class="flex flex-col items-center gap-1 group focus:outline-none ${clickable ? 'cursor-pointer' : 'cursor-default opacity-65'} min-w-[68px]">
-                        <span class="w-8 h-8 rounded-full border-2 flex items-center justify-center text-xs font-extrabold transition-all ${circleStyle(s.state, isSel)}">
+                        class="flex flex-col items-center text-center focus:outline-none ${clickable ? 'cursor-pointer' : 'cursor-default'} min-w-[70px] sm:min-w-[84px]">
+                        <span class="w-9 h-9 rounded-full flex items-center justify-center transition-all ${circleStyle(s.state, isSel)}">
                             ${circleGlyph(s.state, s.num)}
                         </span>
-                        <span class="text-[10px] font-bold text-center leading-tight ${isSel ? 'text-sky-900' : (s.state === 'wait' ? 'text-slate-400' : 'text-slate-700')}">
+                        <span class="mt-1.5 text-[12px] leading-tight ${labelColor(s.state)}">
                             ${escapeHTML(s.shortLabel)}
                         </span>
+                        ${s.subLabel ? `<span class="text-[11px] font-semibold leading-tight mt-0.5 ${labelColor(s.state)}">${escapeHTML(s.subLabel)}</span>` : ''}
                     </button>
                 `;
                 const lineHtml = idx < steps.length - 1
-                    ? `<div class="flex-1 h-[2.5px] mt-4 mx-1 rounded-full ${connectorCls(s, steps[idx + 1])}"></div>`
+                    ? `<div class="flex-1 h-[3px] mt-[17px] mx-1 rounded-full transition-colors ${connectorCls(s, steps[idx + 1])}"></div>`
                     : '';
                 return nodeBtn + lineHtml;
             }).join('')}
         </div>
     `;
 
-    // Chi tiết xử lý tích hợp ngay dưới dải o-o-o-o
+    // 2. Chi tiết cột mốc tích hợp ngay dưới dải tròn (CHỈ DÙNG SỐ 1, 2, 3, 4 — KHÔNG CÓ CHỮ M)
     const activeItems = selected === 'ALL'
         ? lsList.map((ls, i) => ({ ...ls, _mocSo: i + 1 }))
         : (grouped[selected] || []);
 
     const activeStepObj = steps.find(s => s.num === selected);
-    const detailHeaderTitle = selected === 'ALL'
-        ? `Toàn bộ tiến trình (${lsList.length} mốc)`
-        : `${activeStepObj?.shortLabel || `Bước ${selected}`} (${activeItems.length} mốc)`;
+    let pinIconColor = 'text-[#004E8B]';
+    let detailHeaderTitle = '';
+    if (selected === 'ALL') {
+        detailHeaderTitle = `TOÀN BỘ TIẾN TRÌNH (${lsList.length} MỐC)`;
+    } else if (selected === 4 && outcome === 'pass') {
+        pinIconColor = 'text-[#006A61]';
+        detailHeaderTitle = 'KẾT QUẢ GIẢI QUYẾT — ĐƯỢC CHẤP THUẬN';
+    } else if (selected === 4 && outcome === 'fail') {
+        pinIconColor = 'text-[#BA1A1A]';
+        detailHeaderTitle = 'KẾT QUẢ GIẢI QUYẾT — KHÔNG ĐƯỢC CHẤP THUẬN';
+    } else if (selected === 3 && outcome === 'supplement') {
+        pinIconColor = 'text-[#D97706]';
+        detailHeaderTitle = `MỐC HIỆN TẠI: ĐỢI BỔ SUNG HỒ SƠ (${selected}/4)`;
+    } else if (selected === activeStep) {
+        detailHeaderTitle = `MỐC HIỆN TẠI: ${(activeStepObj?.shortLabel || `BƯỚC ${selected}`).toUpperCase()} (${selected}/4)`;
+    } else {
+        pinIconColor = activeStepObj?.state === 'done' ? 'text-[#006A61]' : 'text-[#004E8B]';
+        detailHeaderTitle = `BƯỚC ${selected}/4: ${(activeStepObj?.shortLabel || '').toUpperCase()} (${activeItems.length} MỐC)`;
+    }
 
-    const renderCompactLogRow = (ls) => {
+    const renderStitchLogRow = (ls) => {
         const timeText = ls.ngay_va_gio
             ? new Date(ls.ngay_va_gio).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
-            : '';
+            : '--:--';
+        const stNorm = normalizeClient(ls.trang_thai || '');
+        const isRowFail = stNorm.includes('khong duoc chap thuan') || stNorm.includes('tu choi');
+        const isRowWarn = stNorm.includes('bo sung');
+        const isRowPass = stNorm.includes('duoc chap thuan') || stNorm.includes('hoan thanh');
+        const isRowLatest = ls._mocSo === lsList.length;
+
+        let cardCls = 'border-[#006A61]/30 bg-white';
+        let numCls = 'bg-[#006A61] text-white';
+        let actorCls = 'bg-[#F2F3FA] text-[#004E8B] border-[#C1C7D3]';
+
+        if (isRowFail) {
+            cardCls = 'border-[#BA1A1A]/40 bg-[#FFDAD6]/30';
+            numCls = 'bg-[#BA1A1A] text-white';
+            actorCls = 'bg-white text-[#93000A] border-[#BA1A1A]/35';
+        } else if (isRowWarn) {
+            cardCls = 'border-[#F59E0B]/50 bg-[#FFFBEB]';
+            numCls = 'bg-[#D97706] text-white';
+            actorCls = 'bg-white text-[#B45309] border-[#F59E0B]/40';
+        } else if (isRowPass) {
+            cardCls = 'border-[#006A61]/35 bg-[#86F2E4]/20';
+            numCls = 'bg-[#006A61] text-white';
+            actorCls = 'bg-white text-[#006F66] border-[#006A61]/30';
+        } else if (isRowLatest && !isRowPass && outcome === 'progress') {
+            cardCls = 'border-[#004E8B]/40 bg-[#F2F3FA]';
+            numCls = 'bg-[#004E8B] text-white';
+        }
+
+        const actorLabel = ls.ma_can_bo
+            ? `${ls.ten_can_bo || ls.ma_can_bo} (${ls.ma_can_bo})`
+            : (ls._mocSo === 1 ? `${citizenName || 'Công dân'} (Công dân)` : 'Hệ thống BHYT');
+
         return `
-            <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 space-y-1">
-                <div class="flex flex-wrap items-center justify-between gap-1.5">
-                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                        <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold shrink-0">M${ls._mocSo}</span>
-                        <strong class="text-slate-950 text-[11px]">${escapeHTML(ls.trang_thai || '')}</strong>
-                        ${ls.ma_can_bo ? `<span class="text-[10px] font-semibold text-sky-900 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded">👤 ${escapeHTML(ls.ten_can_bo || ls.ma_can_bo)} (${escapeHTML(ls.ma_can_bo)})</span>` : ''}
+            <div class="rounded-xl border p-3.5 transition-colors min-w-0 overflow-hidden ${cardCls}">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 min-w-0">
+                        <span class="min-w-[24px] h-6 px-2 rounded-md font-mono-stitch text-[12.5px] font-semibold inline-flex items-center justify-center shrink-0 ${numCls}">${ls._mocSo}</span>
+                        <strong class="text-[#191C21] text-[13.5px] font-semibold break-words [overflow-wrap:anywhere]">${escapeHTML(ls.trang_thai || '')}</strong>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11.5px] font-semibold ${actorCls}">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">person</span>
+                            <span>${escapeHTML(actorLabel)}</span>
+                        </span>
                     </div>
-                    <span class="text-[10px] font-mono text-slate-500 shrink-0">${escapeHTML(timeText)}</span>
+                    <span class="font-mono-stitch text-[12px] text-[#414751] shrink-0">${escapeHTML(timeText)}</span>
                 </div>
-                ${ls.noi_dung_xu_ly ? `<p class="text-[11px] text-slate-600 leading-snug">${escapeHTML(ls.noi_dung_xu_ly)}</p>` : ''}
+                ${ls.noi_dung_xu_ly ? `<p class="text-[12.5px] text-[#414751] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(ls.noi_dung_xu_ly)}</p>` : ''}
             </div>
         `;
     };
 
+    const isShowingAll = selected === 'ALL';
     host.innerHTML = `
-        <div class="bg-slate-50/90 border border-slate-200 rounded-2xl p-3.5 space-y-3">
+        <section aria-label="Tiến độ và lịch sử cột mốc hồ sơ"
+            class="bg-white border border-[#C1C7D3] rounded-[20px] p-4 sm:p-5 shadow-sm min-w-0 overflow-hidden">
             ${stepperHtml}
-            <div class="pt-2.5 border-t border-slate-200/80 space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-[11px] font-extrabold text-slate-800 uppercase tracking-wide">📌 ${escapeHTML(detailHeaderTitle)}</span>
-                    <button type="button" onclick="chonBuocCotMocHoSo(${selected === 'ALL' ? (chiTietDonStepperState.defaultStep || 1) : `'ALL'`})"
-                        class="text-[10px] font-bold px-2.5 py-0.5 rounded-full border transition-colors ${selected === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'}">
-                        ${selected === 'ALL' ? 'Thu gọn 1 bước' : `Xem tất cả (${lsList.length})`}
-                    </button>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-4 mb-3">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] ${pinIconColor} shrink-0" aria-hidden="true">push_pin</span>
+                    <h4 class="font-semibold text-[13px] text-[#191C21] uppercase tracking-wide break-words">${escapeHTML(detailHeaderTitle)}</h4>
                 </div>
-                <div class="space-y-1.5">
-                    ${activeItems.length > 0
-                        ? activeItems.map(renderCompactLogRow).join('')
-                        : '<div class="text-[11px] text-slate-400 italic py-1">Chưa có cập nhật xử lý ở bước này.</div>'}
-                </div>
+                <button type="button" onclick="chonBuocCotMocHoSo(${isShowingAll ? (defaultStep || 1) : `'ALL'`})"
+                    class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F2F3FA] hover:bg-[#E6E8EF] border border-[#C1C7D3] font-semibold text-[12px] text-[#004E8B] shrink-0 transition-colors">
+                    <span>${isShowingAll ? 'Thu gọn' : `Xem tất cả (${lsList.length} mốc)`}</span>
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">${isShowingAll ? 'expand_less' : 'expand_more'}</span>
+                </button>
             </div>
-        </div>
+            <div class="flex flex-col gap-2.5">
+                ${activeItems.length > 0
+                    ? activeItems.map(renderStitchLogRow).join('')
+                    : '<div class="text-[12px] text-[#414751] italic py-2 px-1">Chưa có cập nhật xử lý ở bước này.</div>'}
+            </div>
+        </section>
     `;
+}
+
+function inPhieuKetQuaHoSo() {
+    if (!chiTietDonPrintCache) return;
+    const { d, hsBHYT, phieu, isNo, loaiDonGon, ngayHoanTat } = chiTietDonPrintCache;
+    const win = window.open('', '_blank', 'width=820,height=900');
+    if (!win) return alert('Trình duyệt đang chặn cửa sổ in. Vui lòng cho phép pop-up để xuất phiếu PDF.');
+    const kqLabel = isNo ? 'KHÔNG ĐƯỢC CHẤP THUẬN' : 'ĐƯỢC CHẤP THUẬN';
+    const tieuDeSach = String(phieu?.tieu_de || 'Kết luận giải quyết hồ sơ quyền lợi BHYT')
+        .replace(/^\[(Được chấp thuận|Không được chấp thuận)\]\s*/i, '');
+    win.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Phiếu kết quả ${escapeHTML(d.ma_don_thu)}</title>
+        <style>
+            body { font-family: "Times New Roman", Times, serif; color: #111; margin: 36px 44px; line-height: 1.6; }
+            .top { text-align: center; margin-bottom: 20px; border-bottom: 1.5px solid #004E8B; padding-bottom: 12px; }
+            .top h2 { margin: 0; font-size: 18px; color: #004E8B; text-transform: uppercase; }
+            .meta { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14.5px; }
+            .meta td { padding: 6px 8px; border: 1px solid #cbd5e1; vertical-align: top; }
+            .meta td.k { width: 32%; font-weight: bold; background: #f8fafc; }
+            .box { border: 1.5px solid ${isNo ? '#BA1A1A' : '#006A61'}; border-radius: 8px; padding: 14px 16px; margin-top: 16px; background: ${isNo ? '#fff5f5' : '#f0fdfa'}; }
+            .box h3 { margin: 0 0 8px 0; font-size: 16px; color: ${isNo ? '#BA1A1A' : '#006A61'}; }
+            .content { white-space: pre-wrap; word-break: break-word; font-size: 15px; }
+            .sign { margin-top: 32px; text-align: right; font-size: 14px; }
+            @media print { .no-print { display: none; } }
+        </style></head><body>
+        <div class="top">
+            <div style="font-size:13px;font-weight:bold;">CỔNG THÔNG TIN &amp; GIẢI QUYẾT QUYỀN LỢI BHYT TP.HCM</div>
+            <h2>PHIẾU KẾT QUẢ GIẢI QUYẾT HỒ SƠ ĐƠN THƯ BHYT</h2>
+            <div style="font-size:13px;">Mã hồ sơ: <strong>${escapeHTML(d.ma_don_thu)}</strong> • Mã phiếu: <strong>${escapeHTML(phieu?.ma_phieu || '---')}</strong></div>
+        </div>
+        <table class="meta">
+            <tr><td class="k">Người gửi / CCCD</td><td>${escapeHTML(d.ten_nguoi_dan || d.ma_dinh_danh)} (${escapeHTML(d.ma_dinh_danh)})</td></tr>
+            <tr><td class="k">Mã số thẻ BHYT</td><td>${escapeHTML(hsBHYT?.ma_the_bhyt || 'Chưa liên kết')}</td></tr>
+            <tr><td class="k">Loại đơn thư</td><td>${escapeHTML(loaiDonGon)}</td></tr>
+            <tr><td class="k">Tiêu đề hồ sơ</td><td>${escapeHTML(d.tieu_de)}</td></tr>
+            <tr><td class="k">Cán bộ giải quyết</td><td>${escapeHTML(phieu?.ten_can_bo || d.ten_can_bo || 'Cán bộ chuyên môn')}${phieu?.ma_can_bo || d.ma_can_bo ? ` (${escapeHTML(phieu?.ma_can_bo || d.ma_can_bo)})` : ''}</td></tr>
+            <tr><td class="k">Thời gian hoàn tất</td><td>${escapeHTML(ngayHoanTat)}</td></tr>
+        </table>
+        <div class="box">
+            <h3>KẾT LUẬN: ${kqLabel}</h3>
+            <div style="font-weight:bold;margin-bottom:6px;">${escapeHTML(tieuDeSach)}</div>
+            <div class="content">${escapeHTML(phieu?.noi_dung || '')}</div>
+        </div>
+        <div class="sign">
+            <div><em>TP. Hồ Chí Minh, ngày ${escapeHTML(ngayHoanTat)}</em></div>
+            <div style="font-weight:bold;margin-top:6px;">Cán bộ chuyên môn giải quyết</div>
+            <div style="margin-top:42px;font-weight:bold;">${escapeHTML(phieu?.ten_can_bo || d.ten_can_bo || '')}</div>
+        </div>
+        <div class="no-print" style="margin-top:24px;text-align:center;">
+            <button onclick="window.print()" style="padding:8px 18px;background:#004E8B;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer;">In / Lưu thành PDF</button>
+        </div>
+    </body></html>`);
+    win.document.close();
+    setTimeout(() => { try { win.focus(); win.print(); } catch {} }, 250);
 }
 
 async function moPopupChiTietDon(maDon, focusBoSung = false) {
@@ -2586,31 +2714,68 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
 
     const d = data.donThu;
     const lsList = Array.isArray(data.lichSuXuLy) ? data.lichSuXuLy : [];
+    const phList = Array.isArray(data.phieuPhanHoi) ? data.phieuPhanHoi : [];
     const tt = d.trang_thai_hien_tai || 'Chờ tiếp nhận';
     const isRejected = tt === 'Từ chối tiếp nhận';
     const isNeedMore = tt === 'Yêu cầu bổ sung hồ sơ';
     const isDone = tt === 'Đã hoàn thành';
-    const isResultRejected = isDone && Array.isArray(data.phieuPhanHoi) && data.phieuPhanHoi.some(p => /không được chấp thuận/i.test(p.tieu_de || ''));
+    const isResultRejected = isDone && phList.some(p => /không được chấp thuận/i.test(p.tieu_de || ''));
     const hasAccepted = Boolean(d.ma_can_bo) || tt === 'Đang xử lý' || isNeedMore || isDone;
 
-    // 4 cột mốc tròn o-o-o-o tích hợp trực tiếp chi tiết xử lý ngay bên dưới
+    // Xác định bước đang hoạt động & sắc thái tiến trình theo đúng dữ liệu thật
+    let activeStep = 1;
+    let outcome = 'progress';
+    if (isRejected) {
+        activeStep = 2;
+        outcome = 'fail';
+    } else if (isDone) {
+        activeStep = 4;
+        outcome = isResultRejected ? 'fail' : 'pass';
+    } else if (isNeedMore) {
+        activeStep = 3;
+        outcome = 'supplement';
+    } else if (hasAccepted) {
+        activeStep = 3;
+        outcome = 'progress';
+    }
+
     const stepsOverview = [
-        { num: 1, shortLabel: 'Đã gửi', state: 'done' },
-        { num: 2, shortLabel: isRejected ? 'Từ chối' : 'Tiếp nhận', state: isRejected ? 'error' : (hasAccepted ? 'done' : 'current') },
-        { num: 3, shortLabel: isNeedMore ? 'Bổ sung' : 'Chuyên môn', state: isDone ? 'done' : (isNeedMore ? 'warn' : (hasAccepted && !isRejected ? 'current' : 'wait')) },
-        { num: 4, shortLabel: isResultRejected ? 'Không chấp thuận' : (isDone ? 'Chấp thuận' : 'Kết quả'), state: isResultRejected ? 'error' : (isDone ? 'done' : 'wait') }
+        { num: 1, shortLabel: 'Đã gửi', subLabel: '', state: activeStep === 1 ? 'current' : 'done' },
+        {
+            num: 2,
+            shortLabel: 'Tiếp nhận',
+            subLabel: isRejected ? '(Từ chối)' : '',
+            state: isRejected ? 'error' : (activeStep > 2 ? 'done' : (activeStep === 2 ? 'current' : 'wait'))
+        },
+        {
+            num: 3,
+            shortLabel: 'Xử lý hồ sơ',
+            subLabel: isNeedMore ? '(Đợi bổ sung)' : '',
+            state: isDone ? 'done' : (isNeedMore ? 'warn' : (activeStep === 3 ? 'current' : 'wait'))
+        },
+        {
+            num: 4,
+            shortLabel: 'Kết quả',
+            subLabel: isDone ? (isResultRejected ? '(Không chấp thuận)' : '(Hoàn thành)') : '',
+            state: isDone ? (isResultRejected ? 'error' : 'pass') : 'wait'
+        }
     ];
 
     const grouped = phanNhomCotMocVao4Buoc(lsList);
-    let defaultStep = 1;
-    if (isDone && grouped[4].length > 0) defaultStep = 4;
-    else if (hasAccepted && !isRejected && grouped[3].length > 0) defaultStep = 3;
-    else if ((hasAccepted || isRejected) && grouped[2].length > 0) defaultStep = 2;
+    let defaultStep = activeStep;
+    if ((grouped[defaultStep] || []).length === 0 && lsList.length > 0) {
+        for (let k = defaultStep; k >= 1; k--) {
+            if ((grouped[k] || []).length > 0) { defaultStep = k; break; }
+        }
+    }
 
     chiTietDonStepperState = {
         steps: stepsOverview,
         grouped,
         lsList,
+        activeStep,
+        outcome,
+        citizenName: d.ten_nguoi_dan || d.ma_dinh_danh,
         defaultStep,
         selected: defaultStep
     };
@@ -2619,69 +2784,326 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
     const isStaffViewer = currentUser?.vai_tro === 'CAN_BO' || currentUser?.vai_tro === 'TIEP_NHAN' || currentUser?.vai_tro === 'ADMIN';
     const nhomInfo = timNhomQuyenLoiTheoTen(d.loai_thu);
     const hsBHYT = data.hoSoBHYT || null;
-    const ngayGuiGon = d.ngay_gui
-        ? new Date(d.ngay_gui).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
+    const fmtDateTime = (v) => v
+        ? new Date(v).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' })
         : '---';
+    const ngayGuiGon = fmtDateTime(d.ngay_gui);
+    const latestLog = lsList.length > 0 ? lsList[lsList.length - 1] : null;
+    const latestPhieu = phList.length > 0 ? phList[0] : null;
+    const ngayHoanTat = fmtDateTime(latestPhieu?.ngay_phan_hoi || latestLog?.ngay_va_gio || d.ngay_gui);
     const loaiDonGon = (nhomInfo.tenHienThi || d.loai_thu || '')
         .replace(/^Đề nghị\s+/i, '')
         .replace(/^Yêu cầu\s+/i, '');
 
-    document.getElementById('ct_title').innerText = `Hồ Sơ ${d.ma_don_thu} — ${nhanTrangThaiDonGian(tt)}`;
+    chiTietDonPrintCache = latestPhieu ? {
+        d, hsBHYT, phieu: latestPhieu, isNo: isResultRejected, loaiDonGon, ngayHoanTat
+    } : null;
+
+    // Cập nhật Header Modal chuẩn Stitch (icon + mã hồ sơ monospace + pill trạng thái)
+    const headerIconEl = document.getElementById('ct_headerIcon');
+    const titleEl = document.getElementById('ct_title');
+    const headerPillEl = document.getElementById('ct_headerStatusPill');
+    if (headerIconEl) {
+        headerIconEl.innerText = isDone ? (isResultRejected ? 'cancel' : 'verified') : 'folder_shared';
+    }
+    if (titleEl) {
+        titleEl.innerHTML = isDone
+            ? `HỒ SƠ <span class="font-mono-stitch">${escapeHTML(d.ma_don_thu)}</span> — ĐÃ HOÀN THÀNH`
+            : `HỒ SƠ <span class="font-mono-stitch">${escapeHTML(d.ma_don_thu)}</span>`;
+    }
+    if (headerPillEl) {
+        headerPillEl.classList.remove('hidden');
+        if (isNeedMore) {
+            headerPillEl.innerText = 'Đợi bổ sung hồ sơ';
+            headerPillEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#92400E] text-[12px] font-semibold';
+        } else if (isDone && !isResultRejected) {
+            headerPillEl.innerText = 'Được chấp thuận';
+            headerPillEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#86F2E4] text-[#006F66] text-[12px] font-semibold';
+        } else if (isDone && isResultRejected) {
+            headerPillEl.innerText = 'Không chấp thuận';
+            headerPillEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FFDAD6] text-[#93000A] text-[12px] font-semibold';
+        } else if (isRejected) {
+            headerPillEl.innerText = 'Từ chối tiếp nhận';
+            headerPillEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FFDAD6] text-[#93000A] text-[12px] font-semibold';
+        } else {
+            headerPillEl.innerText = nhanTrangThaiDonGian(tt);
+            headerPillEl.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/15 border border-white/25 text-white text-[12px] font-semibold';
+        }
+    }
+
+    // Pill trạng thái trong thẻ Thông tin chi tiết hồ sơ
+    let dossierPillText = nhanTrangThaiDonGian(tt);
+    let dossierPillCls = 'bg-[#DDE3EF] text-[#004E8B]';
+    if (isNeedMore) {
+        dossierPillText = 'Đợi bổ sung';
+        dossierPillCls = 'bg-[#FEF3C7] text-[#92400E]';
+    } else if (isDone && !isResultRejected) {
+        dossierPillText = 'Đã hoàn thành';
+        dossierPillCls = 'bg-[#86F2E4] text-[#006F66]';
+    } else if ((isDone && isResultRejected) || isRejected) {
+        dossierPillText = isRejected ? 'Từ chối' : 'Không chấp thuận';
+        dossierPillCls = 'bg-[#FFDAD6] text-[#93000A]';
+    }
+
+    // Ghi chú bổ sung gần nhất (nếu đang đợi bổ sung)
+    const latestSupplementLog = [...lsList].reverse().find(x => normalizeClient(x.trang_thai || '').includes('bo sung')) || latestLog;
+
+    // Banner kết quả / trạng thái cuối khung chuẩn Stitch (đồng bộ 100% dữ liệu thật)
+    let bottomBannerHtml = '';
+    if (phList.length > 0) {
+        const isNo = isResultRejected;
+        bottomBannerHtml = `
+            <section aria-label="Kết quả giải quyết hồ sơ"
+                class="rounded-[20px] p-4 sm:p-5 border ${isNo ? 'bg-[#FFDAD6]/35 border-[#BA1A1A]/35' : 'bg-[#86F2E4]/30 border-[#006A61]/35'} space-y-3 min-w-0 overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 font-semibold text-[14px] ${isNo ? 'text-[#93000A]' : 'text-[#006A61]'}">
+                        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">${isNo ? 'cancel' : 'check_circle'}</span>
+                        <span>${isNo ? 'Kết Quả Giải Quyết — Không Được Chấp Thuận' : 'Kết Quả Giải Quyết — Được Chấp Thuận'}</span>
+                    </div>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-semibold ${isNo ? 'bg-[#BA1A1A] text-white' : 'bg-[#006A61] text-white'}">
+                        ${isNo ? 'Không chấp thuận' : 'Được chấp thuận'}
+                    </span>
+                </div>
+                ${phList.map((p, idx) => {
+                    const cleanTitle = String(p.tieu_de || '').replace(/^\[(Được chấp thuận|Không được chấp thuận)\]\s*/i, '');
+                    return `
+                        <div class="bg-white rounded-2xl p-4 border ${isNo ? 'border-[#BA1A1A]/25' : 'border-[#006A61]/25'} space-y-2 min-w-0 overflow-hidden">
+                            <div class="font-semibold text-[14px] text-[#191C21] break-words [overflow-wrap:anywhere]">
+                                <span class="font-mono-stitch text-[#004E8B]">${escapeHTML(p.ma_phieu)}</span> — ${escapeHTML(cleanTitle || p.tieu_de)}
+                            </div>
+                            <div class="flex items-center gap-1.5 text-[12px] font-medium text-[#414751]">
+                                <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
+                                <span>Cán bộ kết luận: ${escapeHTML(p.ten_can_bo || d.ten_can_bo || 'Cán bộ chuyên môn')}${p.ma_can_bo ? ` (${escapeHTML(p.ma_can_bo)})` : ''}</span>
+                            </div>
+                            <p class="text-[13.5px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(p.noi_dung)}</p>
+                            ${idx === 0 ? `
+                                <div class="pt-3 mt-1 border-t border-[#ECEEF5] flex flex-wrap justify-end gap-2">
+                                    <button type="button" onclick="closeModal('modalChiTietDon')"
+                                        class="px-4 py-1.5 rounded-xl bg-[#F2F3FA] hover:bg-[#E6E8EF] border border-[#C1C7D3] text-[#191C21] font-semibold text-[12.5px] transition-colors">
+                                        Đóng
+                                    </button>
+                                    <button type="button" onclick="inPhieuKetQuaHoSo()"
+                                        class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl ${isNo ? 'bg-[#BA1A1A] hover:opacity-90' : 'bg-[#006A61] hover:opacity-90'} text-white font-semibold text-[12.5px] shadow-sm transition-opacity">
+                                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">download</span>
+                                        <span>Tải phiếu kết quả (PDF)</span>
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('')}
+            </section>
+        `;
+    } else if (isNeedMore) {
+        const actorBS = latestSupplementLog?.ma_can_bo
+            ? `${latestSupplementLog.ten_can_bo || latestSupplementLog.ma_can_bo} (${latestSupplementLog.ma_can_bo})`
+            : (d.ten_can_bo ? `${d.ten_can_bo} (${d.ma_can_bo || ''})` : 'Cán bộ chuyên môn BHYT');
+        bottomBannerHtml = `
+            <section aria-label="Yêu cầu bổ sung hồ sơ"
+                class="rounded-[20px] p-4 sm:p-5 border bg-[#FFFBEB] border-[#F59E0B]/45 space-y-3 min-w-0 overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 font-semibold text-[14px] text-[#B45309]">
+                        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">error</span>
+                        <span>Yêu cầu bổ sung hồ sơ — Đợi người dân cập nhật</span>
+                    </div>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-semibold bg-[#D97706] text-white">
+                        Đợi bổ sung
+                    </span>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#F59E0B]/30 space-y-1.5 min-w-0 overflow-hidden">
+                    <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[#414751]">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
+                        <span>${escapeHTML(actorBS)}</span>
+                    </div>
+                    <p class="text-[13.5px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(latestSupplementLog?.noi_dung_xu_ly || 'Vui lòng nộp bổ sung chứng từ còn thiếu để tiếp tục xử lý hồ sơ.')}</p>
+                </div>
+                ${isOwnerCitizen ? `
+                    <form id="formNguoiDanBoSung" onsubmit="guiBoSungTuNguoiDan(event, '${escapeHTML(d.ma_don_thu)}')"
+                        class="bg-white border border-[#F59E0B]/40 rounded-2xl p-3.5 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-1">
+                            <div class="font-bold text-[#92400E] text-xs inline-flex items-center gap-1">
+                                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">upload_file</span>
+                                <span>Nộp bổ sung giấy tờ còn thiếu</span>
+                            </div>
+                            <span class="text-[11px] text-[#92400E] bg-[#FEF3C7] border border-[#F59E0B]/35 px-2.5 py-0.5 rounded-full font-semibold">Ảnh / .PDF ≤10MB</span>
+                        </div>
+                        <textarea name="ghiChuBoSung" rows="2" placeholder="Ghi ngắn gọn giấy tờ bạn vừa bổ sung..."
+                            class="w-full border border-[#C1C7D3] focus:border-[#D97706] rounded-xl px-3 py-2 text-xs bg-[#F8F9FF] focus:bg-white outline-none"></textarea>
+                        <div class="space-y-1.5">
+                            ${[...(nhomInfo.giayToCanNop || []).map(x => x.replace(/^Thiếu\s+/i, '')), 'Giấy tờ bổ sung khác'].map((lbl, idx) => {
+                                const iId = `bsSlotFile_${idx}`;
+                                const nId = `bsSlotName_${idx}`;
+                                const cId = `bsSlotClear_${idx}`;
+                                const pId = `bsSlotPrev_${idx}`;
+                                return `
+                                    <div class="p-2.5 rounded-xl border border-[#ECEEF5] bg-[#F8F9FF] space-y-1.5">
+                                        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="text-[12px] font-semibold text-[#191C21]">${idx + 1}. ${escapeHTML(lbl)}</div>
+                                                <div id="${nId}" class="text-[11px] text-[#414751] truncate">Chưa chọn tệp</div>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 shrink-0">
+                                                <input type="file" id="${iId}" class="hidden bs-doc-file" data-doc-label="${escapeHTML(lbl)}"
+                                                    accept="${ALLOWED_UPLOAD_ACCEPT}"
+                                                    onchange="kiemTraTepHopLeClient(this, '${nId}', '${cId}', '${pId}')">
+                                                <label for="${iId}"
+                                                    class="cursor-pointer inline-flex items-center gap-1 bg-white hover:bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/45 font-semibold px-2.5 py-1 rounded-lg text-[11px]">
+                                                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">attach_file</span>
+                                                    <span>Chọn tệp</span>
+                                                </label>
+                                                <button type="button" id="${cId}" onclick="xoaTepSlot('${iId}', '${nId}', '${cId}', '${pId}')"
+                                                    class="hidden text-[12px] font-bold text-[#BA1A1A] px-1.5 py-0.5 rounded">&times;</button>
+                                            </div>
+                                        </div>
+                                        <div id="${pId}" class="hidden pt-1 border-t border-[#ECEEF5]"></div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                        <div class="flex justify-end pt-1">
+                            <button type="submit" class="inline-flex items-center gap-1.5 bg-[#D97706] hover:bg-[#B45309] text-white font-semibold px-4 py-2 rounded-xl text-xs shadow-sm transition-colors">
+                                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">send</span>
+                                <span>Gửi bổ sung hồ sơ</span>
+                            </button>
+                        </div>
+                    </form>
+                ` : ''}
+            </section>
+        `;
+    } else if (isRejected) {
+        bottomBannerHtml = `
+            <section aria-label="Từ chối tiếp nhận"
+                class="rounded-[20px] p-4 sm:p-5 border bg-[#FFDAD6]/35 border-[#BA1A1A]/35 space-y-2.5 min-w-0 overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 font-semibold text-[14px] text-[#93000A]">
+                        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">cancel</span>
+                        <span>Hồ sơ bị từ chối tiếp nhận</span>
+                    </div>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-semibold bg-[#BA1A1A] text-white">Từ chối</span>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#BA1A1A]/25 space-y-1 min-w-0 overflow-hidden">
+                    <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[#414751]">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
+                        <span>${escapeHTML(latestLog?.ten_can_bo ? `${latestLog.ten_can_bo} (${latestLog.ma_can_bo || ''})` : 'Bộ phận Tiếp nhận BHYT')}</span>
+                    </div>
+                    <p class="text-[13.5px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(latestLog?.noi_dung_xu_ly || 'Hồ sơ chưa phù hợp điều kiện tiếp nhận.')}</p>
+                </div>
+            </section>
+        `;
+    } else {
+        const isWaiting = activeStep === 1;
+        bottomBannerHtml = `
+            <section aria-label="Trạng thái hiện tại"
+                class="rounded-[20px] p-4 sm:p-5 border bg-[#F2F3FA] border-[#004E8B]/25 space-y-2.5 min-w-0 overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 font-semibold text-[14px] text-[#004E8B]">
+                        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">${isWaiting ? 'send' : 'pending_actions'}</span>
+                        <span>${isWaiting ? 'Hồ sơ đã gửi thành công — Chờ Bộ phận Tiếp nhận' : 'Cán bộ chuyên môn đang kiểm tra & xử lý hồ sơ'}</span>
+                    </div>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-semibold bg-[#004E8B] text-white">
+                        ${escapeHTML(nhanTrangThaiDonGian(tt))}
+                    </span>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border border-[#C1C7D3]/60 space-y-1 min-w-0 overflow-hidden">
+                    <div class="flex items-center gap-1.5 text-[12px] font-semibold text-[#414751]">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">badge</span>
+                        <span>${escapeHTML(d.ten_can_bo ? `${d.ten_can_bo} (${d.ma_can_bo || ''})` : 'Bộ phận Tiếp nhận BHYT')}</span>
+                    </div>
+                    <p class="text-[13px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(latestLog?.noi_dung_xu_ly || (isWaiting ? `Hồ sơ ${d.ma_don_thu} đang chờ bộ phận tiếp nhận kiểm tra và phân công cán bộ chuyên môn.` : 'Hồ sơ đang được cán bộ chuyên môn đối chiếu quyền lợi BHYT.'))}</p>
+                </div>
+            </section>
+        `;
+    }
+
     document.getElementById('ct_body').innerHTML = `
-        <!-- 1. CỘT MỐC TRÒN o-o-o-o TÍCH HỢP CHI TIẾT XỬ LÝ NGAY BÊN DƯỚI -->
+        <!-- 1. CỘT MỐC TRÒN 4 BƯỚC TÍCH HỢP LỊCH SỬ XỬ LÝ -->
         <div id="ct_stepperIntegratedHost"></div>
 
-        <!-- 2. THÔNG TIN HỒ SƠ TINH GỌN (ÍT CHỮ, ĐẦY ĐỦ THÔNG TIN) -->
-        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
-            <div class="flex flex-wrap justify-between items-start gap-2 pb-2 border-b border-slate-100">
-                <strong class="text-sm text-slate-950 leading-snug">${escapeHTML(d.tieu_de)}</strong>
+        <!-- 2. THÔNG TIN CHI TIẾT HỒ SƠ (ĐỒNG BỘ DỮ LIỆU THẬT TỪ CSDL) -->
+        <section aria-label="Thông tin chi tiết hồ sơ"
+            class="bg-white border border-[#C1C7D3] rounded-[20px] p-4 sm:p-5 shadow-sm space-y-3.5 min-w-0 overflow-hidden">
+            <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[#ECEEF5] min-w-0">
+                <div class="min-w-0 flex-1">
+                    <h4 class="font-headline-stitch font-bold text-[15.5px] text-[#191C21] leading-snug break-words [overflow-wrap:anywhere]">${escapeHTML(d.tieu_de)}</h4>
+                    ${isDone ? `<p class="text-[12.5px] text-[#414751] mt-0.5">${escapeHTML(loaiDonGon)}</p>` : ''}
+                </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                     ${renderBadgeSLA(d.sla)}
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${badgeTrangThai(tt)}">${escapeHTML(nhanTrangThaiDonGian(tt))}</span>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-semibold ${dossierPillCls}">${escapeHTML(dossierPillText)}</span>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] text-slate-700">
-                <div><span class="text-slate-500">Người gửi:</span> <strong class="text-slate-950">${escapeHTML(d.ten_nguoi_dan || d.ma_dinh_danh)}</strong> <span class="font-mono text-slate-500">(${escapeHTML(d.ma_dinh_danh)})</span></div>
-                <div><span class="text-slate-500">Ngày gửi:</span> <strong class="text-slate-900">${escapeHTML(ngayGuiGon)}</strong></div>
-                <div class="truncate" title="${escapeHTML(nhomInfo.tenHienThi || d.loai_thu)}"><span class="text-slate-500">Loại đơn:</span> <strong class="text-teal-800">${escapeHTML(loaiDonGon)}</strong></div>
-                <div><span class="text-slate-500">Phụ trách:</span> ${d.ten_can_bo ? `<strong class="text-slate-950">${escapeHTML(d.ten_can_bo)}</strong> <span class="font-mono text-slate-500">(${escapeHTML(d.ma_can_bo || '')})</span>` : '<span class="text-slate-400">Chờ phân công</span>'}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-[12.5px] text-[#414751] min-w-0">
+                <div class="min-w-0 break-words">
+                    <span>Người gửi:</span>
+                    <strong class="text-[#191C21] ml-1">${escapeHTML(d.ten_nguoi_dan || d.ma_dinh_danh)}</strong>
+                    <span class="font-mono-stitch text-[#414751] ml-1">(${escapeHTML(d.ma_dinh_danh)})</span>
+                </div>
+                <div class="min-w-0">
+                    <span>${isDone ? 'Ngày hoàn tất:' : 'Ngày gửi:'}</span>
+                    <strong class="text-[#191C21] ml-1">${escapeHTML(isDone ? ngayHoanTat : ngayGuiGon)}</strong>
+                </div>
+                <div class="min-w-0 break-words">
+                    ${hsBHYT?.ma_the_bhyt ? `
+                        <span>Mã số thẻ BHYT:</span>
+                        <strong class="font-mono-stitch text-[#004E8B] ml-1">${escapeHTML(hsBHYT.ma_the_bhyt)}</strong>
+                    ` : `
+                        <span>Loại đơn:</span>
+                        <strong class="text-[#006A61] ml-1">${escapeHTML(loaiDonGon)}</strong>
+                    `}
+                </div>
+                <div class="min-w-0 break-words">
+                    <span>${isDone ? 'Cán bộ giải quyết:' : 'Phụ trách:'}</span>
+                    ${d.ten_can_bo
+                        ? `<strong class="text-[#191C21] ml-1">${escapeHTML(d.ten_can_bo)}</strong> <span class="font-mono-stitch text-[#414751]">(${escapeHTML(d.ma_can_bo || '')})</span>`
+                        : '<span class="text-[#717782] ml-1">Chờ phân công</span>'}
+                </div>
+                ${hsBHYT?.ma_the_bhyt && !isDone ? `
+                    <div class="sm:col-span-2 min-w-0 break-words">
+                        <span>Loại đơn:</span>
+                        <strong class="text-[#006A61] ml-1">${escapeHTML(loaiDonGon)}</strong>
+                    </div>
+                ` : ''}
             </div>
 
-            <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 text-xs text-slate-800">
-                <div class="text-[10px] font-bold uppercase text-slate-500 mb-0.5">Nội dung</div>
-                <div class="whitespace-pre-wrap leading-relaxed">${escapeHTML(d.noi_dung)}</div>
+            <div class="bg-[#F2F3FA] border border-[#C1C7D3]/60 rounded-xl p-3.5 min-w-0 overflow-hidden">
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#414751] mb-1">Nội dung</span>
+                <div class="text-[13.5px] text-[#191C21] leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">${escapeHTML(d.noi_dung)}</div>
             </div>
 
             ${(() => {
                 const tepList = layDanhSachTepDon(d);
                 if (tepList.length === 0) {
-                    return '<div class="text-[11px] text-amber-800">⚠️ Chưa đính kèm chứng từ.</div>';
+                    return '<div class="text-[12px] text-[#B45309] flex items-center gap-1"><span class="material-symbols-outlined text-[16px]" aria-hidden="true">info</span><span>Chưa đính kèm chứng từ.</span></div>';
                 }
                 return `
-                    <div class="space-y-1.5">
-                        <div class="text-[11px] font-bold text-slate-700">📎 Chứng từ (${tepList.length})</div>
-                        <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50/50 overflow-hidden">
+                    <div class="space-y-2">
+                        <span class="block text-[12px] font-semibold text-[#414751]">Chứng từ đính kèm (${tepList.length})</span>
+                        <div class="flex flex-col gap-2">
                             ${tepList.map((f, idx) => {
                                 const isPdf = String(f.kieu || '').toUpperCase() === 'PDF' || String(f.url || '').toLowerCase().endsWith('.pdf');
                                 return `
-                                    <div class="px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]">
-                                        <div class="flex items-center gap-2 min-w-0 flex-1">
-                                            ${!isPdf ? `<img src="${escapeHTML(f.url)}" alt="${escapeHTML(f.loaiGiayTo)}" onclick='moXemTruocAnh(${JSON.stringify(f.url)}, ${JSON.stringify(f.loaiGiayTo)})' class="w-10 h-10 object-cover rounded-lg border border-slate-300 hover:border-sky-500 cursor-zoom-in shrink-0 transition-colors">` : '<span class="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-base shrink-0">📄</span>'}
-                                            <div class="min-w-0">
-                                                <div class="font-semibold text-slate-900 truncate">${idx + 1}. ${escapeHTML(f.loaiGiayTo)}</div>
-                                                <div class="text-[10px] text-slate-500 truncate">${escapeHTML(f.tenTep || (isPdf ? 'PDF' : 'Hình ảnh'))}</div>
+                                    <div class="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-xl border border-[#C1C7D3] bg-white min-w-0">
+                                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                                            <div class="w-9 h-9 rounded-lg bg-[#DDE3EF] text-[#004E8B] flex items-center justify-center shrink-0">
+                                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">${isPdf ? 'picture_as_pdf' : 'description'}</span>
+                                            </div>
+                                            <div class="min-w-0 flex-1">
+                                                <p class="font-semibold text-[12.5px] text-[#191C21] truncate">${idx + 1}. ${escapeHTML(f.loaiGiayTo)}</p>
+                                                <p class="text-[11.5px] text-[#414751] truncate">${escapeHTML(f.tenTep || 'Hồ sơ đính kèm đã được hệ thống lưu trữ')}</p>
                                             </div>
                                         </div>
                                         ${!isPdf ? `
                                             <button type="button" onclick='moXemTruocAnh(${JSON.stringify(f.url)}, ${JSON.stringify(f.loaiGiayTo)})'
-                                                class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] shrink-0 transition-colors">
-                                                🔍 Xem &amp; Zoom
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F3FA] hover:bg-[#E6E8EF] text-[#004E8B] border border-[#C1C7D3] font-semibold text-[12px] shrink-0 transition-colors">
+                                                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
+                                                <span>Xem chứng từ</span>
                                             </button>
                                         ` : `
                                             <a href="${escapeHTML(f.url)}" target="_blank"
-                                                class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-bold text-[10px] shrink-0">
-                                                Mở PDF &nearr;
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F2F3FA] hover:bg-[#E6E8EF] text-[#004E8B] border border-[#C1C7D3] font-semibold text-[12px] shrink-0 transition-colors">
+                                                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">open_in_new</span>
+                                                <span>Mở PDF</span>
                                             </a>
                                         `}
                                     </div>
@@ -2691,96 +3113,28 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
                     </div>
                 `;
             })()}
-        </div>
+        </section>
 
-        <!-- 3. THẺ BHYT ĐỐI CHIẾU GỌN 1 DÒNG (CHỈ CÁN BỘ — BẤM ĐỂ MỞ RỘNG) -->
+        <!-- 3. THẺ BHYT ĐỐI CHIẾU GỌN (CHỈ CÁN BỘ — BẤM ĐỂ MỞ RỘNG) -->
         ${isStaffViewer && hsBHYT ? `
-            <details class="bg-sky-50/70 border border-sky-200 rounded-xl overflow-hidden text-xs">
-                <summary class="px-3 py-2 font-bold text-sky-950 cursor-pointer select-none flex flex-wrap justify-between items-center gap-2 text-[11px]">
-                    <span>🪪 Thẻ BHYT: <span class="font-mono">${escapeHTML(hsBHYT.ma_the_bhyt || '---')}</span> • Mức ${escapeHTML(hsBHYT.muc_huong_co_ban || 80)}% • ${escapeHTML(hsBHYT.noi_dang_ky_kcb || '---')}</span>
-                    <span class="text-[10px] font-semibold text-sky-700">Chi tiết thẻ ▾</span>
+            <details class="bg-white border border-[#C1C7D3] rounded-2xl overflow-hidden text-xs shadow-2xs">
+                <summary class="px-4 py-2.5 font-semibold text-[#004E8B] cursor-pointer select-none flex flex-wrap justify-between items-center gap-2 text-[12px] bg-[#F2F3FA]">
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">badge</span>
+                        <span>Thẻ BHYT: <strong class="font-mono-stitch">${escapeHTML(hsBHYT.ma_the_bhyt || '---')}</strong> • Mức ${escapeHTML(hsBHYT.muc_huong_co_ban || 80)}% • ${escapeHTML(hsBHYT.noi_dang_ky_kcb || '---')}</span>
+                    </span>
+                    <span class="text-[11px] font-semibold text-[#004E8B]">Chi tiết thẻ ▾</span>
                 </summary>
-                <div class="px-3 pb-2.5 pt-2 border-t border-sky-200/70 grid grid-cols-2 gap-1.5 text-[11px] text-slate-700">
-                    <div>Mã quyền lợi: <strong>Mã ${escapeHTML(hsBHYT.ma_quyen_loi || 4)} (${escapeHTML(hsBHYT.muc_huong_co_ban || 80)}%)</strong></div>
-                    <div>5 năm liên tục: <strong>${hsBHYT.du_5_nam_lien_tuc ? 'Đã đủ' : 'Chưa đủ'}</strong></div>
-                    <div class="col-span-2">Khu vực: <strong>${escapeHTML(hsBHYT.khu_vuc_sinh_song || 'TP. Hồ Chí Minh')}</strong></div>
+                <div class="px-4 py-3 border-t border-[#ECEEF5] grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px] text-[#414751]">
+                    <div>Mã quyền lợi: <strong class="text-[#191C21]">Mã ${escapeHTML(hsBHYT.ma_quyen_loi || 4)} (${escapeHTML(hsBHYT.muc_huong_co_ban || 80)}%)</strong></div>
+                    <div>5 năm liên tục: <strong class="text-[#191C21]">${hsBHYT.du_5_nam_lien_tuc ? 'Đã đủ' : 'Chưa đủ'}</strong></div>
+                    <div class="sm:col-span-2">Khu vực: <strong class="text-[#191C21]">${escapeHTML(hsBHYT.khu_vuc_sinh_song || 'TP. Hồ Chí Minh')}</strong></div>
                 </div>
             </details>
         ` : ''}
 
-        <!-- 4. KHUNG BỔ SUNG GIẤY TỜ (KHI CHỜ BỔ SUNG) -->
-        ${isNeedMore && isOwnerCitizen ? `
-            <form id="formNguoiDanBoSung" onsubmit="guiBoSungTuNguoiDan(event, '${escapeHTML(d.ma_don_thu)}')"
-                class="bg-amber-50 border-2 border-amber-300 rounded-xl p-3 space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-1">
-                    <div class="font-bold text-amber-950 text-xs">📎 Nộp bổ sung giấy tờ còn thiếu</div>
-                    <span class="text-[10px] text-amber-900 bg-white border border-amber-300 px-2 py-0.5 rounded-full font-medium">Ảnh / .PDF ≤10MB</span>
-                </div>
-                <textarea name="ghiChuBoSung" rows="2" placeholder="Ghi ngắn gọn giấy tờ bạn vừa bổ sung..."
-                    class="w-full border border-amber-300 rounded-lg px-3 py-1.5 text-xs bg-white"></textarea>
-                <div class="space-y-1.5">
-                    ${[...(nhomInfo.giayToCanNop || []).map(x => x.replace(/^Thiếu\s+/i, '')), 'Giấy tờ bổ sung khác'].map((lbl, idx) => {
-                        const iId = `bsSlotFile_${idx}`;
-                        const nId = `bsSlotName_${idx}`;
-                        const cId = `bsSlotClear_${idx}`;
-                        const pId = `bsSlotPrev_${idx}`;
-                        return `
-                            <div class="p-2 rounded-lg border border-amber-200 bg-white space-y-1.5">
-                                <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
-                                    <div class="min-w-0 flex-1">
-                                        <div class="text-[11px] font-semibold text-slate-800">${idx + 1}. ${escapeHTML(lbl)}</div>
-                                        <div id="${nId}" class="text-[10px] text-slate-400 truncate">Chưa chọn tệp</div>
-                                    </div>
-                                    <div class="flex items-center gap-1.5 shrink-0">
-                                        <input type="file" id="${iId}" class="hidden bs-doc-file" data-doc-label="${escapeHTML(lbl)}"
-                                            accept="${ALLOWED_UPLOAD_ACCEPT}"
-                                            onchange="kiemTraTepHopLeClient(this, '${nId}', '${cId}', '${pId}')">
-                                        <label for="${iId}"
-                                            class="cursor-pointer bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-semibold px-2.5 py-1 rounded-lg text-[11px]">
-                                            📎 Chọn tệp
-                                        </label>
-                                        <button type="button" id="${cId}" onclick="xoaTepSlot('${iId}', '${nId}', '${cId}', '${pId}')"
-                                            class="hidden text-[11px] font-bold text-rose-600 px-1.5 py-0.5 rounded">&times;</button>
-                                    </div>
-                                </div>
-                                <div id="${pId}" class="hidden pt-1 border-t border-amber-100"></div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-                <div class="flex justify-end">
-                    <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-1.5 rounded-lg text-xs">
-                        Gửi bổ sung
-                    </button>
-                </div>
-            </form>
-        ` : ''}
-
-        <!-- 5. KẾT QUẢ GIẢI QUYẾT CUỐI CÙNG (PHÂN BIỆT XANH = ĐƯỢC CHẤP THUẬN / ĐỎ = KHÔNG ĐƯỢC CHẤP THUẬN) -->
-        ${data.phieuPhanHoi.length > 0 ? (() => {
-            const isNo = isResultRejected;
-            return `
-                <div class="${isNo ? 'bg-rose-50 border-rose-300' : 'bg-emerald-50 border-emerald-300'} p-3 rounded-xl border space-y-1.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="font-bold text-xs ${isNo ? 'text-rose-900' : 'text-emerald-900'}">
-                            ${isNo ? '✕ Kết Quả Giải Quyết — Không Được Chấp Thuận' : '✓ Kết Quả Giải Quyết — Được Chấp Thuận'}
-                        </span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isNo ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">
-                            ${isNo ? '✕ Không chấp thuận' : '✓ Được chấp thuận'}
-                        </span>
-                    </div>
-                    ${data.phieuPhanHoi.map(p => `
-                        <div class="bg-white p-2.5 rounded-lg border ${isNo ? 'border-rose-200' : 'border-emerald-200'} space-y-1 text-xs">
-                            <div class="flex flex-wrap justify-between gap-1">
-                                <strong class="text-slate-950">${escapeHTML(p.ma_phieu)} — ${escapeHTML(p.tieu_de)}</strong>
-                                <span class="text-[10px] text-slate-500">👤 ${escapeHTML(p.ten_can_bo || 'Chuyên môn')}${p.ma_can_bo ? ` (${escapeHTML(p.ma_can_bo)})` : ''}</span>
-                            </div>
-                            <p class="text-slate-700 leading-relaxed">${escapeHTML(p.noi_dung)}</p>
-                        </div>
-                    `).join('')}
-                </div>
-            `;
-        })() : ''}
+        <!-- 4. BANNER TRẠNG THÁI / BỔ SUNG / KẾT QUẢ GIẢI QUYẾT -->
+        ${bottomBannerHtml}
     `;
 
     renderKhungStepperTichHopHoSo();

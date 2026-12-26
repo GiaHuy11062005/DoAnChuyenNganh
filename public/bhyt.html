@@ -2149,16 +2149,29 @@
         </div>
     </div>
 
-    <!-- POPUP 8: XEM CHI TIẾT ĐƠN, LỊCH SỬ XỬ LÝ & PHIẾU PHẢN HỒI -->
+    <!-- POPUP 8: XEM CHI TIẾT ĐƠN, LỊCH SỬ XỬ LÝ & PHIẾU PHẢN HỒI (ĐỒNG BỘ STITCH: historylistletter.html) -->
     <div id="modalChiTietDon" onclick="closeOnBackdrop(event, 'modalChiTietDon')"
-        class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
-            <div class="bg-slate-800 text-white px-5 py-3.5 flex justify-between items-center">
-                <h3 id="ct_title" class="font-bold text-sm uppercase">Chi Tiết Hồ Sơ & Tiến Trình Xử Lý</h3>
-                <button type="button" onclick="closeModal('modalChiTietDon')"
-                    class="text-white hover:text-amber-300 font-bold text-lg">&times;</button>
+        class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-50 p-3 sm:p-4">
+        <div
+            class="bg-white border border-[#C1C7D3] rounded-[20px] shadow-2xl max-w-[680px] w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div
+                class="bg-gradient-to-r from-[#004E8B] to-[#0066B3] text-white px-5 sm:px-6 py-4 flex items-center justify-between gap-3 shrink-0">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <span id="ct_headerIcon" class="material-symbols-outlined text-[22px] text-[#D2E3FF] shrink-0"
+                        aria-hidden="true">folder_shared</span>
+                    <h3 id="ct_title"
+                        class="font-headline-stitch font-bold text-[15px] sm:text-[16px] text-white tracking-tight truncate">
+                        HỒ SƠ — TIẾN TRÌNH XỬ LÝ</h3>
+                    <span id="ct_headerStatusPill"
+                        class="hidden inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[12px] font-semibold"></span>
+                </div>
+                <button type="button" onclick="closeModal('modalChiTietDon')" aria-label="Đóng"
+                    class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 transition-colors">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+                </button>
             </div>
-            <div id="ct_body" class="p-5 overflow-y-auto space-y-4 text-xs"></div>
+            <div id="ct_body"
+                class="p-4 sm:p-6 bg-[#F8F9FF] overflow-y-auto overflow-x-hidden space-y-4 text-xs min-w-0"></div>
         </div>
     </div>
 
@@ -3112,10 +3125,10 @@
     </div>
 
     <!-- Tách rõ JS theo chức năng: Dùng chung -> Chức năng 1 (Tra cứu & Bản đồ) -> Chức năng 2 (Đơn thư 2 tuyến) -> Quản trị -->
-    <script src="js/core.js?v=20261226y"></script>
-    <script src="js/bhyt_tracuu.js?v=20261226y"></script>
-    <script src="js/don_thu.js?v=20261226y"></script>
-    <script src="js/admin.js?v=20261226y"></script>
+    <script src="js/core.js?v=20261226za"></script>
+    <script src="js/bhyt_tracuu.js?v=20261226za"></script>
+    <script src="js/don_thu.js?v=20261226za"></script>
+    <script src="js/admin.js?v=20261226za"></script>
 </body>
 
 </html>
