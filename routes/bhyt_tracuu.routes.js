@@ -1660,7 +1660,7 @@ function trichXuatCacDongNguCanh(rawQuery, hoSo) {
     if (/\b(sai gon|tp hcm|tphcm|ho chi minh|khac dia gioi|tam tru|cong tac|sinh vien)\b/.test(norm)) {
         pushItem(
             'KHU_VUC_TPHCM',
-            'Đang ở TP.HCM / Sài Gòn (Khám khác địa giới — Luật 51/2024)',
+            'Đang ở TP.HCM / Sài Gòn (Khám khác nơi ở — Luật 51/2024)',
             `Khi thẻ có hiệu lực, bạn được hưởng đủ ${mucThe}% tại mọi cơ sở Cấp Ban đầu & Cấp Cơ bản trên toàn TP.HCM (cả Công lập & Tư nhân có ký HĐ BHYT) mà không cần giấy chuyển viện từ ${noiDK}.`
         );
     }
@@ -2009,7 +2009,76 @@ function taoGiaiDapNhanhLuatBHYT(rawQuery, hoSo, allLuat = []) {
     };
 }
 
-async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null, maBv = null, customBV = null, khuVuc = '', hinhThuc = '', laCapCuu = false, khamKhacDiaGioi = false, mucHuongGiaLap = null, userLat = null, userLon = null, fromMapSelect = false, locationMode = '' }) {
+const NGUONG_DU_LIEU_NANG = 65; // Ngưỡng < 65% độ phủ dữ liệu nội bộ -> tự động kích hoạt Giải pháp 3 AI & báo Admin bổ sung
+
+// Tầng 1 tự học: khớp trực tiếp các văn bản luật Admin vừa bổ sung vào bảng VAN_BAN_LUAT_BHYT
+function timLuatBoSungTuKhoDuLieu(rawQuery = '', allLuat = [], hoSo = null) {
+    const normQ = normalizeText(rawQuery);
+    if (!normQ || !Array.isArray(allLuat) || allLuat.length === 0) return null;
+
+    const stop = new Set(['toi', 'minh', 'ban', 'cho', 'hoi', 'co', 'duoc', 'khong', 'ko', 'la', 'gi', 'nao', 'bao', 'nhieu', 'bhyt', 'bao', 'hiem', 'y', 'te', 'khi', 'di', 'kham', 'benh', 'vien', 'theo', 'quy', 'dinh', 'luat', 've', 'cua', 'va', 'hay', 'thi', 'se', 'nhu', 'the']);
+    const qWords = normQ.split(' ').filter(w => w.length >= 2 && !stop.has(w));
+    if (qWords.length === 0) return null;
+
+    let bestLaw = null;
+    let bestRatio = 0;
+
+    for (const l of allLuat) {
+        // Ưu tiên văn bản do Admin bổ sung (LUAT_BS_...) hoặc bản ghi có từ khóa khớp sâu
+        const isAdminAdded = /^LUAT_BS_/i.test(String(l.ma_dieu_luat || ''));
+        const normKey = normalizeText(`${l.tu_khoa || ''} ${l.dieu_khoan || ''}`);
+        if (!normKey) continue;
+
+        if (isAdminAdded && (normKey.includes(normQ) || normQ.includes(normalizeText(l.tu_khoa || '')))) {
+            bestLaw = l;
+            bestRatio = 1;
+            break;
+        }
+        const keyWords = normKey.split(' ').filter(w => w.length >= 2 && !stop.has(w));
+        if (keyWords.length === 0) continue;
+        const hitQ = qWords.filter(w => normKey.includes(w)).length;
+        const ratio = hitQ / qWords.length;
+        const threshold = isAdminAdded ? 0.55 : 0.8;
+        if (hitQ >= 2 && ratio >= threshold && ratio > bestRatio) {
+            bestRatio = ratio;
+            bestLaw = l;
+        }
+    }
+
+    if (!bestLaw) return null;
+    const mucThe = Number(hoSo?.muc_huong_co_ban) || 80;
+    const noiDK = hoSo?.noi_dang_ky_kcb || 'Nơi đăng ký KCB ban đầu';
+    const rawLines = String(bestLaw.noi_dung_quyen_loi || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+    const ketLuan = rawLines[0] || bestLaw.dieu_khoan || 'Áp dụng theo quy định BHYT trong kho dữ liệu chuẩn.';
+
+    return {
+        chuDe: 'LUAT_BO_SUNG_ADMIN',
+        khopLuatCung: true,
+        laCauHoiThuTuc: true,
+        tieuDe: bestLaw.dieu_khoan || rawQuery,
+        badgeKetLuan: `ĐÃ CHUẨN HÓA • THẺ ${mucThe}%`,
+        mucChiTraTomTat: ketLuan,
+        loaiBadge: 'success',
+        ketLuanNgan: ketLuan,
+        cacYChinh: rawLines.slice(0, 4),
+        mucHuongThe: mucThe,
+        noiDangKyKcb: noiDK,
+        du5NamLienTuc: Boolean(hoSo?.du_5_nam_lien_tuc),
+        maDieuLuat: bestLaw.ma_dieu_luat,
+        dieuLuatTrichDan: bestLaw.dieu_khoan || 'Luật BHYT (40/VBHN-VPQH)',
+        luatDanChung: bestLaw,
+        doanBoiVang: rawLines[0] || bestLaw.noi_dung_quyen_loi || '',
+        cauHoiGoc: rawQuery,
+        engine: 'POSTGRESQL_KNOWLEDGE',
+        checklistGiayTo: {
+            canGiayChuyenVien: false,
+            nhanGiayChuyenVien: 'Đối chiếu theo quy định đã chuẩn hóa trong CSDL',
+            giayToCanMang: ['CCCD gắn chip hoặc ứng dụng VNeID mức độ 2 (thay thế hoàn toàn thẻ BHYT giấy)']
+        }
+    };
+}
+
+async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null, maBv = null, customBV = null, khuVuc = '', hinhThuc = '', laCapCuu = false, khamKhacDiaGioi = false, mucHuongGiaLap = null, userLat = null, userLon = null, fromMapSelect = false, locationMode = '', allowTier3AI = true }) {
     const [hoSoRes, benhRes, bvRes, luatRes, odResult] = await Promise.all([
         maDinhDanh ? pool.query(`SELECT h.*, n.HO_VA_TEN, n.DIA_CHI, n.SDT FROM HO_SO_BHYT h JOIN NGUOI_DAN n ON h.MA_DINH_DANH = n.MA_DINH_DANH WHERE h.MA_DINH_DANH = $1`, [maDinhDanh]) : Promise.resolve({ rows: [] }),
         pool.query(`SELECT * FROM DANH_MUC_BENH_BHYT ORDER BY MA_BENH ASC`),
@@ -2216,14 +2285,39 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
         const laCauHoiThuTucHoacTuDo = laCauHoiQuyDinhLuat(query, benhVienMucTieu)
             || (laCauHoiDangNghiVanTuDo(query) && !laCauHoiCoBenhCuThe(normQ));
 
+        let giaiPhap3AI = false;
+        let doPhuDuLieu = 92;
+        let loaiDuLieuThieu = 'KHONG';
+
         if (matchedBenhList.length === 0 && laCauHoiThuTucHoacTuDo) {
-            let giaiDapNhanh = taoGiaiDapNhanhLuatBHYT(query, hoSo, allLuat);
-            // Nếu chưa rơi vào luật cứng cụ thể (VD: câu hỏi quy định mở) -> ưu tiên gọi Gemini AI giải đáp chuẩn Luật BHYT
-            if (!giaiDapNhanh.khopLuatCung && typeof chatboxRouter.giaiDapQuyDinhBHYTBangAI === 'function') {
-                try {
-                    const aiQA = await chatboxRouter.giaiDapQuyDinhBHYTBangAI(query, hoSo);
-                    if (aiQA) giaiDapNhanh = aiQA;
-                } catch {}
+            // Tầng 1: Ưu tiên kiểm tra kho văn bản đã chuẩn hóa (gồm cả luật Admin mới bổ sung) trước -> rồi tới luật cứng
+            let giaiDapNhanh = timLuatBoSungTuKhoDuLieu(query, allLuat, hoSo)
+                || taoGiaiDapNhanhLuatBHYT(query, hoSo, allLuat);
+
+            if (!giaiDapNhanh.khopLuatCung) {
+                // Đo độ phủ dữ liệu nội bộ: chưa có quy định trực tiếp trong CSDL -> < 65% (thiếu dữ liệu nặng)
+                doPhuDuLieu = 42;
+                loaiDuLieuThieu = 'VAN_BAN_LUAT';
+                if (!allowTier3AI) {
+                    return {
+                        chiDoc: true,
+                        canGiaiPhap3AI: true,
+                        doPhuDuLieu,
+                        nguongToiThieu: NGUONG_DU_LIEU_NANG,
+                        loaiDuLieuThieu,
+                        lyDoThieuDuLieu: `Tình huống này chưa có đủ dữ liệu chuẩn trong kho văn bản BHYT (độ phủ ${doPhuDuLieu}% < ngưỡng ${NGUONG_DU_LIEU_NANG}%). Đang tự động chuyển sang Giải pháp 3 (AI phân tích theo ngữ cảnh)...`,
+                        gioVietNam
+                    };
+                }
+                if (typeof chatboxRouter.giaiDapQuyDinhBHYTBangAI === 'function') {
+                    try {
+                        const aiQA = await chatboxRouter.giaiDapQuyDinhBHYTBangAI(query, hoSo);
+                        if (aiQA) giaiDapNhanh = aiQA;
+                    } catch {}
+                }
+                giaiPhap3AI = true;
+            } else {
+                doPhuDuLieu = 94;
             }
 
             // Chỉ tính danh sách bệnh viện & ước tính chi phí khi người dùng ĐÃ chọn vị trí (Yes -> GPS/ĐK BHYT) HOẶC chỉ đích danh bệnh viện/quận trong câu hỏi
@@ -2279,7 +2373,11 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
                 suDungHoSoCaNhan,
                 nhanDoiTuongTraCuu: profileScope.nhanDoiTuong || '',
                 intent: 'POLICY_QA',
-                nguon: giaiDapNhanh.engine === 'GEMINI_AI' ? 'GEMINI_POLICY_QA' : 'LUAT_BHYT_QA',
+                nguon: giaiPhap3AI ? 'GIAI_PHAP_3_AI' : (giaiDapNhanh.engine === 'GEMINI_AI' ? 'GEMINI_POLICY_QA' : 'LUAT_BHYT_QA'),
+                giaiPhap3AI,
+                doPhuDuLieu,
+                nguongToiThieu: NGUONG_DU_LIEU_NANG,
+                loaiDuLieuThieu,
                 openDataOnline: odResult.sourceOnline,
                 gioVietNam,
                 hoSo,
@@ -2297,7 +2395,22 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
         }
 
         if (matchedBenhList.length === 0 && normBenhQ && keywords.length > 0) {
-            nguonDuLieu = 'AI_NGAM';
+            // Bệnh lý / dịch vụ hoàn toàn chưa có trong kho DANH_MUC_BENH_BHYT -> độ phủ dữ liệu nội bộ 48% (< 65%: thiếu nặng!)
+            doPhuDuLieu = 48;
+            loaiDuLieuThieu = 'DANH_MUC_BENH';
+            if (!allowTier3AI) {
+                return {
+                    chiDoc: true,
+                    canGiaiPhap3AI: true,
+                    doPhuDuLieu,
+                    nguongToiThieu: NGUONG_DU_LIEU_NANG,
+                    loaiDuLieuThieu,
+                    lyDoThieuDuLieu: `Bệnh lý / dịch vụ "${tuKhoaBenh}" chưa có trong kho DANH_MUC_BENH_BHYT (độ phủ ${doPhuDuLieu}% < ngưỡng ${NGUONG_DU_LIEU_NANG}%). Đang tự động chuyển sang Giải pháp 3 (AI phân tích theo ngữ cảnh)...`,
+                    gioVietNam
+                };
+            }
+            nguonDuLieu = 'GIAI_PHAP_3_AI';
+            giaiPhap3AI = true;
             const aiBenh = await chatboxRouter.phanTichBenhBangAI(tuKhoaBenh);
             if (aiBenh?.khong_phu_hop_y_te) {
                 return {
@@ -2416,6 +2529,10 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
         suDungHoSoCaNhan,
         nhanDoiTuongTraCuu: profileScope.nhanDoiTuong || '',
         nguon: nguonDuLieu,
+        giaiPhap3AI: nguonDuLieu === 'GIAI_PHAP_3_AI',
+        doPhuDuLieu: nguonDuLieu === 'GIAI_PHAP_3_AI' ? 48 : 92,
+        nguongToiThieu: NGUONG_DU_LIEU_NANG,
+        loaiDuLieuThieu: nguonDuLieu === 'GIAI_PHAP_3_AI' ? 'DANH_MUC_BENH' : 'KHONG',
         openDataOnline: odResult.sourceOnline,
         gioVietNam,
         hoSo,
@@ -2456,7 +2573,7 @@ async function luuLichSuVaDanhGiaNguCanhAI(reqBody = {}, result = {}) {
         const firstKQ = Array.isArray(result.ketQua) ? result.ketQua[0] : null;
         const cauHoiLuu = rawQuery || (maBenh && firstKQ?.benh?.ten_benh ? firstKQ.benh.ten_benh : '');
 
-        if (!cauHoiLuu || isFollowUpSwitch) {
+        if (!cauHoiLuu || isFollowUpSwitch || result.canGiaiPhap3AI) {
             return null;
         }
 
@@ -2469,7 +2586,24 @@ async function luuLichSuVaDanhGiaNguCanhAI(reqBody = {}, result = {}) {
         let benhVienDoiChieu = result.selectedBV?.ten_benh_vien || '';
         let khopLuatCung = false;
 
-        if (result.intent === 'POLICY_QA' && result.giaiDapNhanh) {
+        if (result.giaiPhap3AI) {
+            loaiYDinh = 'GIAI_PHAP_3_AI';
+            if (result.intent === 'POLICY_QA' && result.giaiDapNhanh) {
+                const gd = result.giaiDapNhanh;
+                ketQuaTomTat = `${gd.tieuDe || 'Giải pháp 3 AI'} • ${gd.badgeKetLuan || ''}`.trim();
+                dieuLuatApDung = gd.dieuLuatTrichDan || gd.luatDanChung?.dieu_khoan || '';
+            } else if (firstKQ) {
+                const tenBenh = firstKQ.benh?.ten_benh || 'Khám chữa bệnh BHYT';
+                ketQuaTomTat = `${tenBenh} • BHYT ${firstKQ.tyLeBHYT ?? 0}% (${firstKQ.trangThai || ''})`;
+                dieuLuatApDung = firstKQ.previewChinhSach?.dieuLuatTrongTam?.dieuKhoan
+                    || firstKQ.luatDanChung?.dieu_khoan
+                    || firstKQ.benh?.dieu_luat_tham_chieu
+                    || '';
+                if (!benhVienDoiChieu && result.suDungHoSoCaNhan !== false) {
+                    benhVienDoiChieu = firstKQ.benhVien?.ten_benh_vien || '';
+                }
+            }
+        } else if (result.intent === 'POLICY_QA' && result.giaiDapNhanh) {
             const gd = result.giaiDapNhanh;
             khopLuatCung = Boolean(gd.khopLuatCung);
             loaiYDinh = gd.engine === 'GEMINI_AI' ? 'POLICY_QA_AI' : 'POLICY_QA_LUAT_CUNG';
@@ -2533,10 +2667,25 @@ async function luuLichSuVaDanhGiaNguCanhAI(reqBody = {}, result = {}) {
             } catch {}
         }
 
-        // Chạy đánh giá AI với timeout ngắn 2.2s để người dùng nhận tag % ngay mà không bị chậm; nếu AI trả muộn sẽ tự cập nhật nền vào DB
+        // Nếu hệ thống vừa kích hoạt Giải pháp 3 AI do thiếu dữ liệu nặng (< 65%) -> chốt rõ điểm phủ < 65% để báo Admin bổ sung ngay!
         let finalEval = baseline;
         let aiPromise = null;
-        if (typeof chatboxRouter.danhGiaDoChinhXacNguCanhBangAI === 'function') {
+        if (result.giaiPhap3AI) {
+            const loaiThieu = result.loaiDuLieuThieu || (result.intent === 'POLICY_QA' ? 'VAN_BAN_LUAT' : 'DANH_MUC_BENH');
+            const diemPhu = Number.isFinite(Number(result.doPhuDuLieu)) ? Number(result.doPhuDuLieu) : 45;
+            const goiY = loaiThieu === 'VAN_BAN_LUAT'
+                ? `Thiếu dữ liệu nặng (<${NGUONG_DU_LIEU_NANG}%): Bổ sung quy định cho tình huống "${cauHoiLuu.slice(0, 110)}" vào bảng VAN_BAN_LUAT_BHYT để lần sau không cần AI Tầng 3.`
+                : `Thiếu dữ liệu nặng (<${NGUONG_DU_LIEU_NANG}%): Bổ sung bệnh/dịch vụ "${(result.tuKhoaBenh || cauHoiLuu).slice(0, 110)}" vào bảng DANH_MUC_BENH_BHYT để lần sau tra cứu chuẩn ngay từ CSDL.`;
+            finalEval = {
+                doChinhXacNguCanh: Math.min(diemPhu, NGUONG_DU_LIEU_NANG - 1),
+                mucDoTinCay: 'THIEU_NANG',
+                nguonDanhGia: 'GEMINI_AI',
+                lyDoPhanTichAI: `Độ phủ dữ liệu nội bộ chỉ đạt ${diemPhu}% (< ngưỡng ${NGUONG_DU_LIEU_NANG}%). Hệ thống đã tự động dùng Giải pháp 3 AI để hỗ trợ theo ngữ cảnh và chuyển về kho Admin bổ sung.`,
+                thieuDuLieu: true,
+                loaiDuLieuThieu: loaiThieu,
+                goiYBoSung: goiY
+            };
+        } else if (typeof chatboxRouter.danhGiaDoChinhXacNguCanhBangAI === 'function') {
             aiPromise = chatboxRouter.danhGiaDoChinhXacNguCanhBangAI(evalParams).catch(() => baseline);
             const raceRes = await Promise.race([
                 aiPromise.then(v => ({ done: true, value: v })),

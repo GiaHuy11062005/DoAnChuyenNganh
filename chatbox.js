@@ -179,7 +179,7 @@ function getGeminiModelChain() {
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-async function callGeminiJSON({ systemInstruction, contents, temperature = 0.2 }) {
+async function callGeminiJSON({ systemInstruction, contents, temperature = 0.2, timeoutMs = 14000 }) {
     const keys = getGeminiKeys();
     if (keys.length === 0) return null;
 
@@ -191,7 +191,7 @@ async function callGeminiJSON({ systemInstruction, contents, temperature = 0.2 }
         for (const model of models) {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 14000);
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
 
             try {
                 const body = {
@@ -614,7 +614,7 @@ function buildGeminiSystemInstruction({ hoSo, allLuat, allBenh, contextBV = [], 
         const dungText = bv.is_noi_dk
             ? `ĐÚNG TUYẾN (Nơi ĐK ban đầu — ${cap2025}) - hưởng ${mucThe}% nội & ngoại trú, không cần giấy chuyển viện`
             : (bv.dung_tuyen
-                ? `ĐÚNG TUYẾN (${cap2025}) - hưởng ${mucThe}% nội & ngoại trú toàn quốc (kể cả khám khác địa giới tạm trú/công tác/sinh viên), không cần giấy chuyển viện`
+                ? `ĐÚNG TUYẾN (${cap2025}) - hưởng ${mucThe}% nội & ngoại trú toàn quốc (kể cả khám khác nơi ở tạm trú/công tác/sinh viên), không cần giấy chuyển viện`
                 : `Trái tuyến (${cap2025}) - Nội trú ${bv.ty_le_chi_tra_noi_tru}% mức thẻ (${Math.round(mucThe * (bv.ty_le_chi_tra_noi_tru || 0) / 100)}%), Ngoại trú 0% nếu không có giấy chuyển viện (RIÊNG 62 bệnh hiếm/hiểm nghèo theo TT 01/2025 được lên thẳng hưởng đủ ${mucThe}%)`);
         const distStr = bv.dist_chat !== null && bv.dist_chat !== undefined ? ` | ~${bv.dist_chat} km` : '';
         const metaExtra = [
@@ -636,7 +636,7 @@ QUY ĐỊNH PHÁP LÝ BẮT BUỘC — CHÍNH SÁCH BHYT CẬP NHẬT ĐÚNG M�
   + "Cấp Cơ bản (Tuyến Quận/Huyện cũ)": Bệnh viện Quận/Huyện, Bệnh viện Đa khoa khu vực, Trung tâm Y tế có giường.
   + "Cấp Chuyên sâu (Tuyến Tỉnh/Trung ương cũ)": Bệnh viện Tuyến Tỉnh/TP và Trung ương (Chợ Rẫy, Ung Bướu, ĐH Y Dược, 115, Gia Định, Từ Dũ, Nhi Đồng...).
 - Bình đẳng Công lập & Tư nhân (Nghị định 188/2025/NĐ-CP): Bệnh viện tư nhân/quốc tế CÓ ký hợp đồng BHYT được hưởng tỷ lệ % BHYT hoàn toàn giống bệnh viện công lập cùng cấp, nhưng Quỹ BHYT chỉ thanh toán trên khung giá nhà nước; phần chênh lệch dịch vụ tư nhân/quốc tế người bệnh tự chi trả.
-- Khám khác địa giới (người tạm trú, đi công tác, sinh viên học tập xa nơi ĐK ban đầu): Được hưởng 100% mức hưởng thẻ tại Cấp Ban đầu và Cấp Cơ bản trên toàn quốc KHÔNG cần giấy chuyển viện.
+- Khám khác nơi ở (người tạm trú, đi công tác, sinh viên học tập xa nơi ĐK ban đầu): Được hưởng 100% mức hưởng thẻ tại Cấp Ban đầu và Cấp Cơ bản trên toàn quốc KHÔNG cần giấy chuyển viện.
 - Nhóm 62 bệnh hiếm / bệnh hiểm nghèo (Phụ lục Thông tư 01/2025/TT-BYT — ung thư, suy thận mạn chạy thận, ghép tạng, lupus, tim bẩm sinh, Thalassemia, hemophilia, u não...): Được LÊN THẲNG Cấp Chuyên sâu (Chợ Rẫy, Ung Bướu, ĐH Y Dược...) hưởng 100% mức hưởng thẻ mà KHÔNG cần giấy chuyển viện.
 - Ngoại trú trái tuyến Cấp Chuyên sâu (tính đến 16/03/2026): Tự đi khám ngoại trú trái tuyến tại Cấp Chuyên sâu không có giấy chuyển viện vẫn là 0% (lộ trình mở rộng thanh toán 50% ngoại trú trái tuyến chỉ bắt đầu từ 01/7/2026).
 - Nghị quyết 261/2025/QH15 (hiệu lực từ 01/01/2026): Tăng cường tỷ lệ thanh toán cho hộ cận nghèo, người cao tuổi từ đủ 75 tuổi hưởng trợ cấp hưu trí xã hội và lộ trình chi trả sàng lọc/phát hiện sớm bệnh.
@@ -2231,6 +2231,41 @@ Trả về DUY NHẤT 1 JSON hợp lệ:
     };
 }
 
+const BANG_TRANG_40_VBHN = {
+    12: 5, 13: 7, 14: 8, 15: 9, 16: 10, 17: 11, 18: 11, 19: 12, 20: 12,
+    21: 13, 22: 14, 23: 18, 24: 19, 25: 19, 26: 19, 27: 20, 28: 21,
+    29: 22, 30: 23, 31: 24, 32: 25, 33: 26, 36: 27, 37: 28, 49: 33
+};
+
+function lamSachChinhTaVanBanChinhSach(text = '') {
+    return String(text || '')
+        .replace(/\bzdj[ęe]ci[ae]\b/gi, 'ảnh')
+        .replace(/\b(?:photo|picture|image)\b/gi, 'ảnh')
+        .replace(/[\u4e00-\u9fff\u0400-\u04ff]+/g, '')
+        .replace(/\bniếu\b/gi, 'nếu')
+        .replace(/\btiệp\b/gi, 'tệp')
+        .replace(/\btoài khoản\b/gi, 'tài khoản')
+        .replace(/\bmộc đổ\b/gi, 'mộc đỏ')
+        .replace(/\bphẩu thuật\b/gi, 'phẫu thuật')
+        .replace(/khác địa giới/gi, 'khác nơi ở')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+}
+
+function xacDinhDieuVaTrang40VBHN(dieuLuatTrichDan = '', noiDung = '') {
+    const combined = `${dieuLuatTrichDan} ${noiDung}`;
+    const m = combined.match(/(?:Khoản\s+(\d+(?:\s*,\s*\d+)?)\s+)?Điều\s+(\d+)/i);
+    if (m) {
+        const khoan = m[1] ? m[1].replace(/\s+/g, ' ').trim() : '';
+        const soDieu = Number(m[2]);
+        const maDieuLuat = `LUAT_${soDieu}`;
+        const nhanDieu = khoan ? `Khoản ${khoan} Điều ${soDieu}` : `Điều ${soDieu}`;
+        const soTrang = BANG_TRANG_40_VBHN[soDieu] || null;
+        return { maDieuLuat, nhanDieu, soDieu, soTrang };
+    }
+    return { maDieuLuat: 'LUAT_22', nhanDieu: 'Luật BHYT (40/VBHN-VPQH)', soDieu: null, soTrang: null };
+}
+
 // Giải đáp câu hỏi quy định/thủ tục BHYT tự do bằng Gemini AI (Hallucination Guard: KHÔNG bịa bệnh & KHÔNG bịa chi phí)
 async function giaiDapQuyDinhBHYTBangAI(rawQuery, hoSo = null) {
     const keys = getGeminiKeys();
@@ -2238,15 +2273,16 @@ async function giaiDapQuyDinhBHYTBangAI(rawQuery, hoSo = null) {
 
     const mucThe = Number(hoSo?.muc_huong_co_ban) || 80;
     const noiDK = hoSo?.noi_dang_ky_kcb || hoSo?.noi_dk_ban_dau || 'chưa cập nhật';
-    const prompt = `Bạn là chuyên gia Luật Bảo hiểm Y tế Việt Nam (Luật BHYT sửa đổi 51/2024/QH15 hiệu lực 01/7/2025, Thông tư 01/2025/TT-BYT, Thông tư 22/2024/TT-BYT).
+    const prompt = `Bạn là chuyên gia Luật Bảo hiểm Y tế Việt Nam (Văn bản hợp nhất 40/VBHN-VPQH tích hợp Luật BHYT sửa đổi 51/2024/QH15 hiệu lực 01/7/2025, Thông tư 01/2025/TT-BYT, Thông tư 22/2024/TT-BYT).
 Thông tin thẻ người hỏi: mức hưởng ${mucThe}%, nơi ĐK KCB ban đầu "${noiDK}", đủ 5 năm liên tục: ${hoSo?.du_5_nam_lien_tuc ? 'Có' : 'Chưa'}.
 
 Câu hỏi của người dân: "${rawQuery}"
 
 YÊU CẦU BẮT BUỘC:
 - Trả lời TRỰC TIẾP, dễ hiểu, chính xác theo Luật BHYT Việt Nam.
+- TUYỆT ĐỐI chỉ viết 100% tiếng Việt chuẩn chính tả; KHÔNG lẫn bất kỳ từ tiếng nước ngoài nào (như tiếng Anh, tiếng Ba Lan, tiếng Trung...). Tự soát lỗi chính tả trước khi trả kết quả.
 - TUYỆT ĐỐI KHÔNG bịa tên bệnh, KHÔNG bịa số tiền dự toán chi phí.
-- Chỉ trích dẫn ĐÚNG 1 điều/khoản luật trọng tâm nhất áp dụng cho câu hỏi này và chỉ ra đúng 1 câu cần bôi vàng trong nội dung điều luật đó.
+- Chỉ trích dẫn ĐÚNG 1 điều/khoản luật cụ thể (phải nêu rõ số Điều, VD: "Khoản 1 Điều 20 Luật BHYT" hoặc "Điều 28 Luật BHYT") và chỉ ra đúng 1 câu cần bôi vàng trong nội dung điều luật đó.
 
 Trả về DUY NHẤT 1 JSON hợp lệ:
 {
@@ -2255,8 +2291,8 @@ Trả về DUY NHẤT 1 JSON hợp lệ:
   "loaiBadge": "success | warning | info",
   "ketLuanNgan": "1-2 câu trả lời trực tiếp CÓ/KHÔNG và lý do chính",
   "cacYChinh": ["Ý chính 1 ngắn gọn", "Ý chính 2 ngắn gọn", "Ý chính 3 ngắn gọn"],
-  "dieuLuatTrichDan": "VD: Điều 16 Luật BHYT (sửa đổi Luật 51/2024/QH15)",
-  "noiDungDieuLuat": "Nội dung tóm tắt chuẩn xác của đúng 1 điều luật áp dụng (2-3 câu)",
+  "dieuLuatTrichDan": "VD: Khoản 1 Điều 20 Luật BHYT (40/VBHN-VPQH)",
+  "noiDungDieuLuat": "Nội dung tóm tắt chuẩn xác bằng tiếng Việt của đúng 1 điều luật áp dụng (2-3 câu)",
   "doanBoiVang": "Đúng 1 cụm câu quan trọng nhất nằm nguyên văn trong noiDungDieuLuat để bôi vàng"
 }`;
 
@@ -2268,28 +2304,31 @@ Trả về DUY NHẤT 1 JSON hợp lệ:
     const p = gem?.parsed || gem?.data;
     if (!p || !p.ketLuanNgan) return null;
 
-    const noiDungDieuLuat = String(p.noiDungDieuLuat || '').trim();
-    const doanBoiVang = String(p.doanBoiVang || '').trim();
-    const dieuLuatTrichDan = String(p.dieuLuatTrichDan || 'Luật BHYT sửa đổi 51/2024/QH15').trim();
+    const noiDungDieuLuat = lamSachChinhTaVanBanChinhSach(p.noiDungDieuLuat || '');
+    const doanBoiVang = lamSachChinhTaVanBanChinhSach(p.doanBoiVang || '');
+    const dieuLuatTrichDan = lamSachChinhTaVanBanChinhSach(p.dieuLuatTrichDan || 'Luật BHYT sửa đổi 51/2024/QH15');
+    const mappedLaw = xacDinhDieuVaTrang40VBHN(dieuLuatTrichDan, noiDungDieuLuat);
 
     return {
         chuDe: 'AI_POLICY_QA',
         laCauHoiThuTuc: true,
-        tieuDe: String(p.tieuDe || rawQuery).trim(),
-        badgeKetLuan: String(p.badgeKetLuan || `MỨC THẺ ${mucThe}%`).trim(),
-        mucChiTraTomTat: String(p.ketLuanNgan).trim(),
+        tieuDe: lamSachChinhTaVanBanChinhSach(p.tieuDe || rawQuery),
+        badgeKetLuan: lamSachChinhTaVanBanChinhSach(p.badgeKetLuan || `MỨC THẺ ${mucThe}%`),
+        mucChiTraTomTat: lamSachChinhTaVanBanChinhSach(p.ketLuanNgan),
         loaiBadge: ['success', 'warning', 'info'].includes(p.loaiBadge) ? p.loaiBadge : 'info',
-        ketLuanNgan: String(p.ketLuanNgan).trim(),
-        cacYChinh: Array.isArray(p.cacYChinh) ? p.cacYChinh.map(x => String(x || '').trim()).filter(Boolean).slice(0, 4) : [],
+        ketLuanNgan: lamSachChinhTaVanBanChinhSach(p.ketLuanNgan),
+        cacYChinh: Array.isArray(p.cacYChinh) ? p.cacYChinh.map(x => lamSachChinhTaVanBanChinhSach(x)).filter(Boolean).slice(0, 4) : [],
         mucHuongThe: mucThe,
         noiDangKyKcb: noiDK,
         du5NamLienTuc: Boolean(hoSo?.du_5_nam_lien_tuc),
-        maDieuLuat: 'LUAT_AI',
+        maDieuLuat: mappedLaw.maDieuLuat,
         dieuLuatTrichDan,
         luatDanChung: noiDungDieuLuat ? {
-            ma_dieu_luat: 'LUAT_AI',
+            ma_dieu_luat: mappedLaw.maDieuLuat,
             dieu_khoan: dieuLuatTrichDan,
-            so_trang: 12,
+            nhan_dieu_luat: mappedLaw.nhanDieu,
+            so_trang: mappedLaw.soTrang,
+            tu_khoa: dieuLuatTrichDan,
             noi_dung_quyen_loi: noiDungDieuLuat
         } : null,
         doanBoiVang: doanBoiVang || noiDungDieuLuat,
@@ -2444,8 +2483,142 @@ Trả về DUY NHẤT 1 JSON hợp lệ:
     }
 }
 
+// Quét & đối chiếu Bảng kê chi phí khám chữa bệnh (Mẫu 01/BV, 02/BV) / Hóa đơn viện phí bằng Gemini Vision AI
+async function quetBangKeChiPhiBangAI({ fileBuffer, mimeType, fileName = '', hoSo = null }) {
+    const keys = getGeminiKeys();
+    if (keys.length === 0) {
+        return { error: 'Hệ thống chưa cấu hình GEMINI_API_KEY để quét bảng kê bằng AI.' };
+    }
+    if (!fileBuffer || !Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
+        return { error: 'Không đọc được dữ liệu tệp bảng kê tải lên.' };
+    }
+
+    const safeMime = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(String(mimeType || '').toLowerCase())
+        ? String(mimeType).toLowerCase()
+        : 'image/jpeg';
+    const base64Data = fileBuffer.toString('base64');
+    const mucThe = Number(hoSo?.muc_huong_co_ban) || 80;
+    const noiDK = hoSo?.noi_dang_ky_kcb || 'Chưa cập nhật';
+    const du5Nam = Boolean(hoSo?.du_5_nam_lien_tuc);
+
+    const prompt = `Bạn là chuyên gia thẩm định & đối chiếu chi phí Bảo hiểm Y tế Việt Nam (Văn bản hợp nhất 40/VBHN-VPQH tích hợp Luật 51/2024/QH15, Điều 21, Điều 22, Điều 23 và Thông tư 22/2024/TT-BYT).
+
+Thông tin thẻ BHYT của người dân đang tải bảng kê lên:
+- Mức hưởng cơ bản trên thẻ: ${mucThe}%
+- Nơi đăng ký KCB ban đầu: ${noiDK}
+- Mốc 5 năm liên tục: ${du5Nam ? 'Đã đủ 5 năm liên tục' : 'Chưa đủ 5 năm liên tục'}
+
+NHIỆM VỤ:
+Hãy đọc thật kỹ hình ảnh / tệp PDF đính kèm (tên tệp: "${fileName}"):
+1. Trước tiên xác định đây có phải là Bảng kê chi phí khám chữa bệnh (Mẫu 01/BV, 02/BV), hóa đơn viện phí, biên lai thu tiền bệnh viện hoặc đơn thuốc/phiếu chỉ định chi phí y tế hay không. Nếu KHÔNG phải (hoặc quá mờ không đọc được chữ/số), đặt "laBangKeYTe": false và giải thích ngắn gọn trong "lyDoKhongHopLe".
+2. Nếu ĐÚNG là chứng từ/bảng kê chi phí y tế ("laBangKeYTe": true):
+   - Trích xuất chính xác các thông tin & con số CÓ THẬT trên chứng từ (tuyệt đối KHÔNG bịa số nếu chứng từ không ghi; trường nào không thấy để null hoặc 0).
+   - Phân tích từng khoản mục chi phí chính (tối đa 12 khoản nổi bật nhất): phân loại nhóm ("Thuốc", "Phẫu thuật/Thủ thuật", "Thiết bị/Vật tư y tế", "Xét nghiệm/CĐHA", "Tiền giường/Khám", "Khác") và đánh giá theo Điều 21, 23 Luật BHYT:
+     + "TRONG_DANH_MUC": Nằm trong phạm vi chi trả BHYT bình thường.
+     + "VUOT_TRAN_HOAC_NGOAI_DM": Vật tư/thiết bị kỹ thuật cao vượt mức trần, dịch vụ theo yêu cầu hoặc ngoài danh mục BHYT (Điều 21, 23).
+     + "CAN_KIEM_TRA": Khoản nghi vấn bị tính sai tỷ lệ % BHYT hoặc cần cán bộ BHXH đối chiếu lại.
+   - Kiểm tra xem tỷ lệ % BHYT áp trên bảng kê có bất thường so với mức hưởng thẻ ${mucThe}% không, có mục nào bị thu ngoài danh mục đáng lưu ý không.
+   - Soạn sẵn "goiYTieuDeDon" và "goiYNoiDungDon" ngắn gọn, chuẩn hành chính để người dân bấm 1 nút gửi lên Bộ phận Tiếp nhận đối chiếu.
+   - TUYỆT ĐỐI chỉ viết 100% tiếng Việt chuẩn chính tả, không lẫn từ tiếng nước ngoài.
+
+Trả về DUY NHẤT 1 JSON hợp lệ:
+{
+  "laBangKeYTe": true,
+  "lyDoKhongHopLe": "",
+  "tenBenhVien": "Tên bệnh viện đọc được hoặc null",
+  "chanDoan": "Chẩn đoán / phương pháp phẫu thuật đọc được hoặc null",
+  "ngayKham": "Ngày vào/ra viện đọc được hoặc null",
+  "tongChiPhi": 0,
+  "quyBHYTDaTra": 0,
+  "nguoiBenhTuTra": 0,
+  "tyLeApDungTrenBangKe": "VD: 80% hoặc Chưa ghi rõ",
+  "cacKhoanMuc": [
+    {
+      "tenMuc": "Tên dịch vụ / thuốc / thiết bị y tế",
+      "nhom": "Phẫu thuật/Thủ thuật",
+      "soTien": 0,
+      "bhytTra": 0,
+      "tuTra": 0,
+      "trangThaiBHYT": "TRONG_DANH_MUC",
+      "giaiThich": "Giải thích ngắn 1 câu theo Điều 21/23 Luật BHYT"
+    }
+  ],
+  "phatHienCanDoiChieu": [
+    "Điểm cần đối chiếu hoặc lưu ý 1",
+    "Điểm cần đối chiếu hoặc lưu ý 2"
+  ],
+  "ketLuanDoiChieu": "Kết luận tổng quan 1-2 câu dễ hiểu cho người dân",
+  "dieuLuatApDung": "Điều 21 & Điều 22 Luật BHYT (40/VBHN-VPQH)",
+  "goiYTieuDeDon": "Đề nghị đối chiếu mức chi trả BHYT theo bảng kê viện phí...",
+  "goiYNoiDungDon": "Nội dung trình bày ngắn gọn, nêu rõ tên bệnh viện, ngày khám, tổng chi phí, số tiền BHYT đã trả/tự trả và các khoản đề nghị cơ quan BHXH đối chiếu lại theo Điều 21 Luật BHYT."
+}`;
+
+    const gem = await callGeminiJSON({
+        contents: [{
+            role: 'user',
+            parts: [
+                { text: prompt },
+                { inlineData: { mimeType: safeMime, data: base64Data } }
+            ]
+        }],
+        temperature: 0.1,
+        timeoutMs: 28000
+    });
+
+    const p = gem?.parsed || gem?.data;
+    if (!p) {
+        return { error: 'AI hiện đang bận hoặc không đọc được tệp này. Vui lòng thử lại sau vài giây hoặc chụp ảnh rõ nét hơn.' };
+    }
+
+    const cleanNum = (v) => {
+        if (v === null || v === undefined || v === '') return 0;
+        const n = Number(String(v).replace(/[^\d.-]/g, ''));
+        return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+    };
+
+    const cacKhoanMuc = Array.isArray(p.cacKhoanMuc)
+        ? p.cacKhoanMuc.slice(0, 15).map(m => ({
+            tenMuc: lamSachChinhTaVanBanChinhSach(m?.tenMuc || 'Khoản mục chi phí'),
+            nhom: lamSachChinhTaVanBanChinhSach(m?.nhom || 'Khác'),
+            soTien: cleanNum(m?.soTien),
+            bhytTra: cleanNum(m?.bhytTra),
+            tuTra: cleanNum(m?.tuTra),
+            trangThaiBHYT: ['TRONG_DANH_MUC', 'VUOT_TRAN_HOAC_NGOAI_DM', 'CAN_KIEM_TRA'].includes(m?.trangThaiBHYT)
+                ? m.trangThaiBHYT
+                : 'CAN_KIEM_TRA',
+            giaiThich: lamSachChinhTaVanBanChinhSach(m?.giaiThich || '')
+        }))
+        : [];
+
+    return {
+        success: true,
+        model: gem.model || 'gemini',
+        ketQua: {
+            laBangKeYTe: p.laBangKeYTe !== false,
+            lyDoKhongHopLe: lamSachChinhTaVanBanChinhSach(p.lyDoKhongHopLe || ''),
+            tenBenhVien: p.tenBenhVien ? lamSachChinhTaVanBanChinhSach(p.tenBenhVien) : null,
+            chanDoan: p.chanDoan ? lamSachChinhTaVanBanChinhSach(p.chanDoan) : null,
+            ngayKham: p.ngayKham ? lamSachChinhTaVanBanChinhSach(p.ngayKham) : null,
+            tongChiPhi: cleanNum(p.tongChiPhi),
+            quyBHYTDaTra: cleanNum(p.quyBHYTDaTra),
+            nguoiBenhTuTra: cleanNum(p.nguoiBenhTuTra),
+            tyLeApDungTrenBangKe: lamSachChinhTaVanBanChinhSach(p.tyLeApDungTrenBangKe || 'Chưa ghi rõ'),
+            mucHuongTheCaNhan: mucThe,
+            cacKhoanMuc,
+            phatHienCanDoiChieu: Array.isArray(p.phatHienCanDoiChieu)
+                ? p.phatHienCanDoiChieu.map(x => lamSachChinhTaVanBanChinhSach(x)).filter(Boolean).slice(0, 6)
+                : [],
+            ketLuanDoiChieu: lamSachChinhTaVanBanChinhSach(p.ketLuanDoiChieu || ''),
+            dieuLuatApDung: lamSachChinhTaVanBanChinhSach(p.dieuLuatApDung || 'Điều 21 Luật BHYT (40/VBHN-VPQH)'),
+            goiYTieuDeDon: lamSachChinhTaVanBanChinhSach(p.goiYTieuDeDon || ''),
+            goiYNoiDungDon: lamSachChinhTaVanBanChinhSach(p.goiYNoiDungDon || '')
+        }
+    };
+}
+
 router.phanTichBenhBangAI = phanTichBenhBangAI;
 router.giaiDapQuyDinhBHYTBangAI = giaiDapQuyDinhBHYTBangAI;
+router.quetBangKeChiPhiBangAI = quetBangKeChiPhiBangAI;
 router.tinhDiemNguCanhCoBan = tinhDiemNguCanhCoBan;
 router.danhGiaDoChinhXacNguCanhBangAI = danhGiaDoChinhXacNguCanhBangAI;
 router.phanLoai6NhomAI = phanLoai6NhomAI;

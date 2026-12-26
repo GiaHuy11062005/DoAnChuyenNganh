@@ -402,15 +402,6 @@
                 </div>
             </div>
 
-            <!-- Banner cảnh báo tự động khi ngoài giờ hành chính (trước 7h00, sau 17h00 hoặc Thứ 7 / Chủ nhật theo giờ Việt Nam) -->
-            <div id="muc1AfterHoursBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-950 px-4 py-2.5 rounded-2xl shadow-xs flex items-center gap-2.5 text-xs">
-                <span class="text-base shrink-0">⚠️</span>
-                <div class="leading-relaxed">
-                    <strong class="font-bold text-amber-950">Hiện ngoài giờ hành chính — Chỉ tiếp nhận Cấp cứu 24/7 hoặc khám BHYT ngoài giờ.</strong>
-                    <span id="muc1AfterHoursSub" class="text-amber-900 ml-1"></span>
-                </div>
-            </div>
-
             <!-- ZERO-TYPING UX: 6 TÌNH HUỐNG THÔNG DỤNG HIỆN SẴN TRÊN MÀN HÌNH CHÍNH (CHẠM 1 LẦN LÀ RA KẾT QUẢ) -->
             <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-sky-200 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -493,7 +484,6 @@
                         <div id="muc1SearchWrap" class="relative">
                             <div class="flex gap-2">
                                 <input type="text" id="muc1Query" autocomplete="off"
-                                    oninput="onNhapTuKhoaMuc1()"
                                     onkeydown="if(event.key==='Enter'){thucHienTraCuuMuc1();}"
                                     placeholder="VD: Mổ ruột thừa, chụp X-quang, đau dạ dày, mổ mắt ở Quận 3..."
                                     class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:ring-2 focus:ring-sky-600 focus:border-sky-600 outline-none bg-white">
@@ -536,10 +526,10 @@
                             </div>
                         </div>
 
-                        <!-- Checkbox Khám khác địa giới (Luật BHYT sửa đổi 51/2024/QH15 từ 01/7/2025) -->
+                        <!-- Checkbox Khám khác nơi ở (Luật BHYT sửa đổi 51/2024/QH15 từ 01/7/2025) -->
                         <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-slate-800 bg-slate-50 hover:bg-sky-50/70 px-3 py-2 rounded-xl border border-slate-200 transition-colors">
                             <input type="checkbox" id="muc1KhacDiaGioi" onchange="onDoiCheDoMuc1()" class="accent-sky-700 w-3.5 h-3.5">
-                            <span class="font-medium">Khám khác địa giới <span class="text-slate-500 font-normal">(Tạm trú / Công tác / Sinh viên — hưởng đủ tại Cấp Ban đầu &amp; Cấp Cơ bản toàn quốc)</span></span>
+                            <span class="font-medium">Khám khác nơi ở <span class="text-slate-500 font-normal">(Tạm trú / Công tác / Sinh viên — hưởng đủ tại Cấp Ban đầu &amp; Cấp Cơ bản toàn quốc)</span></span>
                         </label>
                         <p id="muc1CheDoNote" class="hidden text-[11px] text-slate-600"></p>
 
@@ -591,12 +581,12 @@
                 </div>
             </div>
 
-            <!-- Lịch sử tra cứu gần đây kèm Tag % Chính xác ngữ cảnh AI -->
+            <!-- Lịch sử tra cứu gần đây -->
             <details id="muc1LichSuDetails" class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden group">
                 <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap justify-between items-center gap-2 bg-slate-50/70 hover:bg-slate-50 list-none">
                     <div class="flex items-center gap-2">
                         <span class="text-slate-500 text-xs transition-transform group-open:rotate-90">▶</span>
-                        <span class="font-bold text-xs text-slate-950">🕘 Lịch Sử Tra Cứu Gần Đây (Kèm Tag % Chính Xác Ngữ Cảnh AI)</span>
+                        <span class="font-bold text-xs text-slate-950">🕘 Lịch Sử Tra Cứu Gần Đây</span>
                     </div>
                     <span id="muc1LichSuCount" class="text-[11px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full">0 lượt gần nhất</span>
                 </summary>
@@ -623,25 +613,9 @@
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                <!-- Cột trái: 1. Banner chuyển sang Trợ lý Hồ sơ AI (0% trùng vai) -> 2. Danh mục loại đơn (5 nhóm kèm SLA & Checklist riêng) -->
+                <!-- Cột trái: Danh mục loại đơn (5 nhóm kèm SLA & Checklist riêng) -->
                 <div class="lg:col-span-8 space-y-3">
-                    <!-- Thanh banner gọn chuyển sang Chatbox AI ở chế độ phỏng vấn & soạn đơn hành chính -->
-                    <button type="button" onclick="moChatboxSoanDon()"
-                        class="w-full text-left bg-gradient-to-r from-slate-900 via-sky-950 to-teal-900 hover:from-slate-800 hover:to-teal-800 text-white px-4 py-3.5 rounded-2xl shadow-xs border border-teal-700/60 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 transition-all">
-                        <div class="space-y-0.5 min-w-0">
-                            <div class="font-bold text-xs sm:text-sm text-white">
-                                ✨ Chưa rõ loại đơn hoặc ngại viết đơn hành chính? Nhờ Trợ lý AI phỏng vấn &amp; soạn sẵn &rarr;
-                            </div>
-                            <div class="text-[11px] text-sky-200">
-                                Tự động phân loại đúng nhóm, trích dẫn Luật BHYT, soạn sẵn đơn chuẩn hành chính và đổ 1 chạm vào biểu mẫu.
-                            </div>
-                        </div>
-                        <span class="bg-white text-slate-950 font-extrabold px-3.5 py-1.5 rounded-xl text-xs shrink-0 shadow-2xs">
-                            Mở Trợ lý AI &rarr;
-                        </span>
-                    </button>
-
-                    <!-- Khung 2: Danh mục loại đơn (5 nhóm — mỗi nhóm khi chọn tự xổ SLA, lưu ý riêng & checklist chứng từ) -->
+                    <!-- Danh mục loại đơn (5 nhóm — mỗi nhóm khi chọn tự xổ SLA, lưu ý riêng & checklist chứng từ) -->
                     <details open id="muc2ListDetails" class="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden group">
                         <summary class="px-4 py-3 cursor-pointer select-none flex flex-wrap justify-between items-center gap-2 hover:bg-slate-50 list-none border-b border-slate-100">
                             <div class="flex items-center gap-2">
@@ -826,10 +800,10 @@
                         <div id="adminAI_datChuan" class="text-lg font-extrabold text-sky-950 mt-1">0%</div>
                         <div class="text-[10px] text-sky-800 mt-0.5">Mục tiêu chất lượng tra cứu BHYT</div>
                     </div>
-                    <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300">
-                        <div class="text-[11px] text-amber-950 font-semibold">Truy vấn thiếu dữ liệu CSDL</div>
-                        <div id="adminAI_thieuDL" class="text-lg font-extrabold text-amber-900 mt-1">0 cần bổ sung</div>
-                        <div class="text-[10px] text-amber-800 mt-0.5">Bấm "+ Bổ sung Bệnh/Luật" ngay trong bảng</div>
+                    <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-300 cursor-pointer hover:bg-rose-100/70 transition-colors" onclick="locBangLichSuAIAdmin('THIEU_NANG')">
+                        <div class="text-[11px] text-rose-950 font-semibold">Thiếu dữ liệu nặng (&lt;65% • Giải pháp 3 AI)</div>
+                        <div id="adminAI_thieuDL" class="text-base font-extrabold text-rose-900 mt-1">0 cần bổ sung</div>
+                        <div class="text-[10px] text-rose-800 mt-0.5">Bấm để lọc &amp; bổ sung vào kho CSDL</div>
                     </div>
                 </div>
 
@@ -848,9 +822,13 @@
                             class="admin-ai-filter-btn px-3 py-1 rounded-full text-[11px] font-bold border bg-slate-900 text-white border-slate-900">
                             Tất cả lịch sử
                         </button>
+                        <button type="button" data-filter="THIEU_NANG" onclick="locBangLichSuAIAdmin('THIEU_NANG')"
+                            class="admin-ai-filter-btn px-3 py-1 rounded-full text-[11px] font-bold border bg-rose-50 text-rose-900 border-rose-300 hover:bg-rose-100">
+                            🚨 Thiếu dữ liệu nặng (&lt;65% — AI Tầng 3)
+                        </button>
                         <button type="button" data-filter="THIEU" onclick="locBangLichSuAIAdmin('THIEU')"
                             class="admin-ai-filter-btn px-3 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
-                            ⚠️ Thiếu dữ liệu chưa bổ sung
+                            ⚠️ Tất cả thiếu dữ liệu
                         </button>
                         <button type="button" data-filter="CAO" onclick="locBangLichSuAIAdmin('CAO')"
                             class="admin-ai-filter-btn px-3 py-1 rounded-full text-[11px] font-bold border bg-white text-slate-700 border-slate-300 hover:bg-slate-100">
@@ -2026,10 +2004,10 @@
     </div>
 
     <!-- Tách rõ JS theo chức năng: Dùng chung -> Chức năng 1 (Tra cứu & Bản đồ) -> Chức năng 2 (Đơn thư 2 tuyến) -> Quản trị -->
-    <script src="js/core.js?v=20261225d"></script>
-    <script src="js/bhyt_tracuu.js?v=20261225c"></script>
-    <script src="js/don_thu.js?v=20261225b"></script>
-    <script src="js/admin.js?v=20261224a"></script>
+    <script src="js/core.js?v=20261226c"></script>
+    <script src="js/bhyt_tracuu.js?v=20261226c"></script>
+    <script src="js/don_thu.js?v=20261226c"></script>
+    <script src="js/admin.js?v=20261226c"></script>
 </body>
 
 </html>

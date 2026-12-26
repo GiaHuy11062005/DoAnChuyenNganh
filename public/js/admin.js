@@ -19,6 +19,7 @@ function badgeTrangThaiAdmin(st) {
 
 function nhanLoaiYDinhAdmin(code) {
     const map = {
+        GIAI_PHAP_3_AI: '🚨 Giải pháp 3 — Thiếu dữ liệu nặng (<65%)',
         DISEASE_DB: 'Bệnh trong CSDL',
         DISEASE_AI_NGAM: 'Bệnh ngoài CSDL (AI suy luận)',
         POLICY_QA_LUAT_CUNG: 'Hỏi quy định (Luật chuẩn)',
@@ -58,7 +59,7 @@ function renderAdminThongKeAINguCanh() {
     setTxt('adminAI_tongLuot', `${tq.tongLuotTraCuu || 0}`);
     setTxt('adminAI_tyLeTB', `${tq.tyLeChinhXacTrungBinh || 0}%`);
     setTxt('adminAI_datChuan', `${tq.tyLeDatChuan80 || 0}% (${tq.soChinhXacCao || 0} lượt ≥85%)`);
-    setTxt('adminAI_thieuDL', `${tq.soThieuChuaBoSung || 0} cần bổ sung`);
+    setTxt('adminAI_thieuDL', `${tq.soThieuDuLieuNang || 0} thiếu nặng (<65%) • ${tq.soThieuChuaBoSung || 0} tổng thiếu`);
     setTxt('adminAI_daBoSungSub', `Đã bổ sung: ${tq.soDaBoSung || 0} • Gemini AI chấm: ${tq.soChamBoiGemini || 0}`);
 
     // Vẽ biểu đồ Chart.js phân bổ tỷ lệ % chính xác AI theo nhóm ngữ cảnh
@@ -117,6 +118,7 @@ function renderBangLichSuAIAdmin() {
     if (!tbody) return;
     const allRows = Array.isArray(adminAIStatsData?.lichSuChiTiet) ? adminAIStatsData.lichSuChiTiet : [];
     const filtered = allRows.filter(r => {
+        if (adminAIFilter === 'THIEU_NANG') return (Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI') && !Boolean(r.da_bo_sung);
         if (adminAIFilter === 'THIEU') return Boolean(r.thieu_du_lieu) && !Boolean(r.da_bo_sung);
         if (adminAIFilter === 'CAO') return Number(r.do_chinh_xac_ngu_canh) >= 85;
         if (adminAIFilter === 'DA_BO_SUNG') return Boolean(r.da_bo_sung);
@@ -127,14 +129,20 @@ function renderBangLichSuAIAdmin() {
         const tg = r.thoi_gian_tra_cuu
             ? new Date(r.thoi_gian_tra_cuu).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
             : '';
+        const isThieuNang = (Number(r.do_chinh_xac_ngu_canh) < 65 || r.loai_y_dinh === 'GIAI_PHAP_3_AI') && !Boolean(r.da_bo_sung);
         const statusHtml = r.da_bo_sung
             ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">✓ Đã bổ sung CSDL</span>'
-            : (r.thieu_du_lieu
+            : (isThieuNang
                 ? `<div class="space-y-1">
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-950 border border-amber-300">⚠️ Thiếu: ${r.loai_du_lieu_thieu === 'VAN_BAN_LUAT' ? 'Văn bản Luật' : 'Danh mục Bệnh'}</span>
-                        ${r.goi_y_bo_sung ? `<div class="text-[10px] text-amber-900 leading-snug">${escapeHTML(r.goi_y_bo_sung)}</div>` : ''}
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-900 border border-rose-300">🚨 Thiếu dữ liệu nặng (&lt;65% • Giải pháp 3 AI)</span>
+                        ${r.goi_y_bo_sung ? `<div class="text-[10px] text-rose-900 leading-snug">${escapeHTML(r.goi_y_bo_sung)}</div>` : ''}
                    </div>`
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">✓ Dữ liệu đầy đủ</span>');
+                : (r.thieu_du_lieu
+                    ? `<div class="space-y-1">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-950 border border-amber-300">⚠️ Thiếu: ${r.loai_du_lieu_thieu === 'VAN_BAN_LUAT' ? 'Văn bản Luật' : 'Danh mục Bệnh'}</span>
+                            ${r.goi_y_bo_sung ? `<div class="text-[10px] text-amber-900 leading-snug">${escapeHTML(r.goi_y_bo_sung)}</div>` : ''}
+                       </div>`
+                    : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">✓ Dữ liệu đầy đủ</span>'));
         return `
             <tr class="border-b hover:bg-indigo-50/30 align-top">
                 <td class="p-2.5 border whitespace-nowrap text-[11px]">

@@ -477,6 +477,7 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', async (req, res) => {
                     COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 85)::int AS so_chinh_xac_cao,
                     COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 65 AND DO_CHINH_XAC_NGU_CANH < 85)::int AS so_trung_binh,
                     COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH < 65)::int AS so_can_bo_sung,
+                    COUNT(*) FILTER (WHERE (DO_CHINH_XAC_NGU_CANH < 65 OR LOAI_Y_DINH = 'GIAI_PHAP_3_AI') AND DA_BO_SUNG = FALSE)::int AS so_thieu_du_lieu_nang,
                     COUNT(*) FILTER (WHERE DO_CHINH_XAC_NGU_CANH >= 80)::int AS so_dat_chuan_80,
                     COUNT(*) FILTER (WHERE THIEU_DU_LIEU = TRUE AND DA_BO_SUNG = FALSE)::int AS so_thieu_chua_bo_sung,
                     COUNT(*) FILTER (WHERE DA_BO_SUNG = TRUE)::int AS so_da_bo_sung,
@@ -517,6 +518,8 @@ router.get('/api/admin/thong-ke-ai-ngu-canh', async (req, res) => {
                 soChinhXacCao: Number(s.so_chinh_xac_cao) || 0,
                 soTrungBinh: Number(s.so_trung_binh) || 0,
                 soCanBoSung: Number(s.so_can_bo_sung) || 0,
+                soThieuDuLieuNang: Number(s.so_thieu_du_lieu_nang) || 0,
+                nguongThieuNang: 65,
                 soThieuChuaBoSung: Number(s.so_thieu_chua_bo_sung) || 0,
                 soDaBoSung: Number(s.so_da_bo_sung) || 0,
                 soChamBoiGemini: Number(s.so_cham_boi_gemini) || 0
@@ -532,10 +535,17 @@ router.post('/api/admin/lich-su-tra-cuu/:id/danh-dau-bo-sung', async (req, res) 
         await damBaoBangLichSuTraCuu();
         const daBoSung = req.body?.daBoSung !== false;
         const upd = await pool.query(
-            `UPDATE LICH_SU_TRA_CUU_BHYT SET DA_BO_SUNG = $1 WHERE MA_TRA_CUU = $2 RETURNING MA_TRA_CUU, DA_BO_SUNG`,
+            `UPDATE LICH_SU_TRA_CUU_BHYT SET DA_BO_SUNG = $1 WHERE MA_TRA_CUU = $2 RETURNING MA_TRA_CUU, CAU_HOI_TRA_CUU, DA_BO_SUNG`,
             [daBoSung, req.params.id]
         );
         if (upd.rows.length === 0) return res.status(404).json({ success: false, error: 'Không tìm thấy bản ghi lịch sử tra cứu.' });
+        // Nếu đánh dấu đã bổ sung -> đồng bộ luôn các lượt tra cứu trùng câu hỏi chưa bổ sung để bảng Admin gọn sạch
+        if (daBoSung && upd.rows[0].cau_hoi_tra_cuu) {
+            await pool.query(
+                `UPDATE LICH_SU_TRA_CUU_BHYT SET DA_BO_SUNG = TRUE WHERE LOWER(TRIM(CAU_HOI_TRA_CUU)) = LOWER(TRIM($1)) AND DA_BO_SUNG = FALSE`,
+                [upd.rows[0].cau_hoi_tra_cuu]
+            );
+        }
         res.json({ success: true, record: upd.rows[0] });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
