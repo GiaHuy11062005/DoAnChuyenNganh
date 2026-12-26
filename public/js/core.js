@@ -137,7 +137,7 @@ const NHOM_QUYEN_LOI_6 = [
         tuKhoaChinhSach: 'mức hưởng',
         sla: '15 – 30 ngày làm việc (theo Luật Khiếu nại)',
         coDieuKienHoanTien: false,
-        luuYNgan: 'Gửi khi cơ sở y tế tính sai tỷ lệ % BHYT (Đúng tuyến / Trái tuyến / Cấp cứu / 62 bệnh hiếm / Khám khác địa giới) hoặc từ chối thanh toán quyền lợi không đúng Điều 21, 22, 28 Luật BHYT.',
+        luuYNgan: 'Gửi khi cơ sở y tế tính sai tỷ lệ % BHYT (Đúng tuyến / Trái tuyến / Cấp cứu / 62 bệnh hiếm / Khám khác nơi ở) hoặc từ chối thanh toán quyền lợi không đúng Điều 21, 22, 28 Luật BHYT.',
         moTa: 'Khiếu nại tính sai mức hưởng %, sai tuyến hoặc bị từ chối thanh toán BHYT không đúng quy định.',
         canBoXuLy: 'Đối chiếu tỷ lệ % trên bảng kê viện phí với mã quyền lợi thẻ BHYT, tình trạng cấp cứu/chuyển tuyến và quy định Điều 21, 22, 28.',
         checklistChuanBi: [

@@ -151,7 +151,7 @@ function xayDungQuyenLoiVssID(hoSo) {
         noiDangKyKcb: noiDK,
         du5NamLienTuc: du5Nam,
         danhSachQuyenLoi: [
-            { nhom: 'Cấp Ban đầu & Cấp Cơ bản (Tuyến Quận/Huyện cũ)', tyLe: `${mucHuong}%`, chiTiet: `Hưởng đủ ${mucHuong}% tại nơi ĐK ban đầu (${noiDK}) và toàn bộ cơ sở Cấp Ban đầu / Cấp Cơ bản toàn quốc — kể cả khi khám khác địa giới (tạm trú, công tác, sinh viên) theo Luật 51/2024/QH15.` },
+            { nhom: 'Cấp Ban đầu & Cấp Cơ bản (Tuyến Quận/Huyện cũ)', tyLe: `${mucHuong}%`, chiTiet: `Hưởng đủ ${mucHuong}% tại nơi ĐK ban đầu (${noiDK}) và toàn bộ cơ sở Cấp Ban đầu / Cấp Cơ bản toàn quốc — kể cả khi khám khác nơi ở (tạm trú, công tác, sinh viên) theo Luật 51/2024/QH15.` },
             { nhom: 'Cấp Chuyên sâu (Tuyến Tỉnh cũ) — Không giấy chuyển viện', tyLe: `Nội trú ${mucHuong}% • Ngoại trú 0%`, chiTiet: `Nội trú hưởng 100% mức hưởng thẻ (${mucHuong}%); khám ngoại trú cần giấy chuyển tuyến từ ${noiDK} (trừ 62 bệnh hiếm/hiểm nghèo).` },
             { nhom: 'Cấp Chuyên sâu (Tuyến Trung ương cũ) — Không giấy chuyển viện', tyLe: `Nội trú ${Math.round(mucHuong * 0.4)}% • Ngoại trú 0%`, chiTiet: `Nội trú trái tuyến hưởng 40% mức hưởng thẻ (${Math.round(mucHuong * 0.4)}%); khám ngoại trú hưởng 0% nếu không có giấy chuyển tuyến.` },
             { nhom: '62 Bệnh hiếm / Bệnh hiểm nghèo (Thông tư 01/2025/TT-BYT)', tyLe: `${mucHuong}% (Lên thẳng Cấp Chuyên sâu)`, chiTiet: 'Được lên thẳng Cấp Chuyên sâu (Chợ Rẫy, Ung Bướu, ĐH Y Dược...) hưởng 100% mức hưởng thẻ không cần giấy chuyển viện.' },
@@ -334,7 +334,7 @@ function tinhQuyenLoiBHYT({ hoSo, benh, benhVien, hinhThuc = 'NOI_TRU', laCapCuu
         nhanTuyen = 'Đúng tuyến';
         tyLeTuyen = 100;
         chiTietTuyen = isKhacDiaGioi
-            ? `Khám khác địa giới (tạm trú/công tác/sinh viên) tại ${capInfo.nhanCap2025} — hưởng 100% mức thẻ toàn quốc (Luật 51/2024/QH15)`
+            ? `Khám khác nơi ở (tạm trú/công tác/sinh viên) tại ${capInfo.nhanCap2025} — hưởng 100% mức thẻ toàn quốc (Luật 51/2024/QH15)`
             : `Thông tuyến toàn quốc tại ${capInfo.nhanCap2025} — hưởng 100% mức hưởng thẻ cả nội trú & ngoại trú`;
         maLuatChon = 'LUAT_22_TRAI_TUYEN';
         contextBoiVang = 'thong tuyen quan huyen';
@@ -343,7 +343,7 @@ function tinhQuyenLoiBHYT({ hoSo, benh, benhVien, hinhThuc = 'NOI_TRU', laCapCuu
         nhanGiayChuyenVien = 'Không cần giấy chuyển viện (Thông tuyến Cấp Cơ bản toàn quốc)';
         lyDoGiayChuyenVien = `Dù thẻ của bạn ĐK ban đầu tại ${noiDkBanDau}, cơ sở này thuộc ${capInfo.nhanCap2025} nên được thông tuyến toàn quốc theo Luật 51/2024 & NĐ 188/2025.`;
         aiGoiYTheoBenhVien = isKhacDiaGioi
-            ? `Tại ${benhVien.ten_benh_vien} (${capInfo.nhanCap2025}): Theo Luật BHYT sửa đổi 51/2024/QH15 (từ 01/7/2025), người khám khác địa giới (tạm trú, công tác, sinh viên) tại Cấp Ban đầu & Cấp Cơ bản toàn quốc được hưởng đủ ${mucHuongThe}% mà không cần giấy chuyển viện.`
+            ? `Tại ${benhVien.ten_benh_vien} (${capInfo.nhanCap2025}): Theo Luật BHYT sửa đổi 51/2024/QH15 (từ 01/7/2025), người khám khác nơi ở (tạm trú, công tác, sinh viên) tại Cấp Ban đầu & Cấp Cơ bản toàn quốc được hưởng đủ ${mucHuongThe}% mà không cần giấy chuyển viện.`
             : `Tại ${benhVien.ten_benh_vien} (${capInfo.nhanCap2025}): Cơ sở thuộc nhóm thông tuyến toàn quốc — bạn được hưởng đủ ${mucHuongThe}% cả nội trú và ngoại trú mà không cần giấy chuyển viện.`;
     } else if (laBenhHiemNgheo) {
         nhanTuyen = 'Đúng tuyến';
@@ -437,7 +437,7 @@ function tinhQuyenLoiBHYT({ hoSo, benh, benhVien, hinhThuc = 'NOI_TRU', laCapCuu
         giayToCanMang.push('Hồ sơ bệnh án / Kết quả chẩn đoán xác định bệnh thuộc nhóm 62 bệnh hiếm/hiểm nghèo (nếu đã khám trước đó)');
     }
     if (isKhacDiaGioi && (capInfo.laCapBanDau || capInfo.laCapCoBan)) {
-        giayToCanMang.push('Thông tin cư trú trên VNeID (tạm trú) hoặc giấy công tác / thẻ sinh viên (nếu cơ sở yêu cầu đối chiếu khác địa giới)');
+        giayToCanMang.push('Thông tin cư trú trên VNeID (tạm trú) hoặc giấy công tác / thẻ sinh viên (nếu cơ sở yêu cầu đối chiếu khác nơi ở)');
     }
     const checklistGiayTo = {
         canGiayChuyenVien,
@@ -592,7 +592,7 @@ function taoVanBanPreviewChinhSach(item, hoSo, laws = []) {
         dongQuyenLoiBV = `Tại ${bv.ten_benh_vien} (${cap2025} — trùng Nơi ĐK KCB ban đầu "${noiDK}"), bạn được hưởng ĐÚNG TUYẾN ${item.tyLeBHYT}% (Quỹ trả ${fmt(item.tienBHYTTra)}, bạn tự trả ${fmt(item.tienDanTuTra)}) cho cả nội trú và ngoại trú.`;
     } else if (isTuyenHuyen) {
         dongQuyenLoiBV = item.khamKhacDiaGioi
-            ? `Tại ${bv.ten_benh_vien} (${cap2025}), áp dụng quy định Khám khác địa giới (tạm trú/công tác/sinh viên) theo Luật BHYT sửa đổi 51/2024/QH15 (từ 01/7/2025): hưởng đủ ${item.tyLeBHYT}% (Quỹ trả ${fmt(item.tienBHYTTra)}) toàn quốc không cần giấy chuyển viện.`
+            ? `Tại ${bv.ten_benh_vien} (${cap2025}), áp dụng quy định Khám khác nơi ở (tạm trú/công tác/sinh viên) theo Luật BHYT sửa đổi 51/2024/QH15 (từ 01/7/2025): hưởng đủ ${item.tyLeBHYT}% (Quỹ trả ${fmt(item.tienBHYTTra)}) toàn quốc không cần giấy chuyển viện.`
             : `Tại ${bv.ten_benh_vien} (${cap2025}), áp dụng thông tuyến toàn quốc theo Điều 22 Luật BHYT & Luật 51/2024/QH15: hưởng trọn ${item.tyLeBHYT}% (Quỹ trả ${fmt(item.tienBHYTTra)}) cả nội trú lẫn ngoại trú không cần giấy chuyển viện.`;
     } else if (item.laBenhHiemNgheo) {
         dongQuyenLoiBV = `Tại ${bv.ten_benh_vien} (${cap2025}), "${benh.ten_benh}" thuộc nhóm 62 bệnh hiếm / bệnh hiểm nghèo (Thông tư 01/2025/TT-BYT & Luật 51/2024/QH15) được LÊN THẲNG Cấp Chuyên sâu không cần giấy chuyển viện, hưởng trọn ${item.tyLeBHYT}% (Quỹ trả ${fmt(item.tienBHYTTra)}).`;
@@ -656,19 +656,19 @@ function taoVanBanPreviewChinhSach(item, hoSo, laws = []) {
     } else if (item.laPhauThuat || isThaiSan) {
         luatTrongTamObj = luat21 || {
             ma_dieu_luat: 'LUAT_21',
-            dieu_khoan: 'Điều 21 Luật BHYT - Phạm vi được hưởng của người tham gia BHYT',
-            so_trang: 12,
-            noi_dung_quyen_loi: 'Người tham gia BHYT được quỹ BHYT chi trả chi phí khám bệnh, chữa bệnh, phục hồi chức năng, khám thai định kỳ, sinh con; chi phí thuốc, hóa chất, vật tư y tế, dịch vụ kỹ thuật và phẫu thuật nằm trong danh mục do Bộ Y tế ban hành (không bao gồm vật tư tiêu hao ngoài danh mục).'
+            dieu_khoan: 'Điều 21 Luật BHYT (40/VBHN-VPQH) - Phạm vi được hưởng của người tham gia BHYT',
+            so_trang: 13,
+            noi_dung_quyen_loi: 'Người tham gia BHYT được quỹ BHYT chi trả chi phí khám bệnh, chữa bệnh, phục hồi chức năng, khám thai định kỳ, sinh con; chi phí thuốc, hóa chất, thiết bị y tế, dịch vụ kỹ thuật và phẫu thuật nằm trong danh mục do Bộ Y tế ban hành (không bao gồm thiết bị y tế tiêu hao ngoài danh mục).'
         };
         doanBoiVangLuat = isThaiSan
             ? 'khám thai định kỳ, sinh con'
-            : 'chi phí thuốc, hóa chất, vật tư y tế, dịch vụ kỹ thuật và phẫu thuật nằm trong danh mục do Bộ Y tế ban hành (không bao gồm vật tư tiêu hao ngoài danh mục).';
+            : 'chi phí thuốc, hóa chất, thiết bị y tế, dịch vụ kỹ thuật và phẫu thuật nằm trong danh mục do Bộ Y tế ban hành (không bao gồm thiết bị y tế tiêu hao ngoài danh mục).';
     } else {
         luatTrongTamObj = luat22 || {
             ma_dieu_luat: 'LUAT_22',
-            dieu_khoan: 'Điều 22 Luật BHYT - Mức hưởng % theo đối tượng (80%, 95%, 100%) & 5 năm liên tục',
+            dieu_khoan: 'Điều 22 Luật BHYT (40/VBHN-VPQH) - Mức hưởng % theo đối tượng (80%, 95%, 100%) & 5 năm liên tục',
             so_trang: 14,
-            noi_dung_quyen_loi: 'Mức hưởng BHYT đúng tuyến là 80%, 95%, 100% tùy đối tượng. Người tham gia BHYT đủ 5 năm liên tục trở lên và có số tiền cùng chi trả trong năm lớn hơn 6 tháng lương cơ sở được hưởng 100% chi phí trong phạm vi quy định.'
+            noi_dung_quyen_loi: 'Mức hưởng BHYT đúng tuyến là 80%, 95%, 100% tùy đối tượng. Người tham gia BHYT đủ 5 năm liên tục trở lên và có số tiền cùng chi trả trong năm lớn hơn 6 lần mức tham chiếu được hưởng 100% chi phí trong phạm vi quy định.'
         };
         doanBoiVangLuat = hoSo?.du_5_nam_lien_tuc
             ? trichDoanBoiVang(luatTrongTamObj, '5 nam')
