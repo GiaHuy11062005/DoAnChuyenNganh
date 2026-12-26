@@ -642,7 +642,7 @@ function taoVanBanPreviewChinhSach(item, hoSo, laws = []) {
             noi_dung_quyen_loi: 'Người mắc bệnh thuộc danh mục 62 bệnh hiếm, bệnh hiểm nghèo được lên thẳng Cấp Chuyên sâu (Tuyến Tỉnh/Trung ương cũ) không cần giấy chuyển viện và hưởng 100% mức hưởng thẻ.'
         };
         doanBoiVangLuat = trichDoanBoiVang(luatTrongTamObj, 'hiem ngheo');
-    } else if (!isDungNoiDK) {
+    } else if (!isDungNoiDK && !isTuyenHuyen) {
         luatTrongTamObj = luat22TT || {
             ma_dieu_luat: 'LUAT_22_TRAI_TUYEN',
             dieu_khoan: 'Khoản 3, 4 Điều 22 Luật BHYT (sửa đổi Luật 51/2024/QH15)',
@@ -651,9 +651,9 @@ function taoVanBanPreviewChinhSach(item, hoSo, laws = []) {
         };
         doanBoiVangLuat = trichDoanBoiVang(
             luatTrongTamObj,
-            isTuyenHuyen ? 'thong tuyen quan huyen' : (isTuyenTW ? 'trung uong' : 'tinh')
+            isTuyenTW ? 'trung uong' : 'tinh'
         );
-    } else if (item.laPhauThuat || isThaiSan) {
+    } else if (item.laPhauThuat || isThaiSan || isTuyenHuyen) {
         luatTrongTamObj = luat21 || {
             ma_dieu_luat: 'LUAT_21',
             dieu_khoan: 'Điều 21 Luật BHYT (40/VBHN-VPQH) - Phạm vi được hưởng của người tham gia BHYT',
@@ -662,7 +662,9 @@ function taoVanBanPreviewChinhSach(item, hoSo, laws = []) {
         };
         doanBoiVangLuat = isThaiSan
             ? 'khám thai định kỳ, sinh con'
-            : 'chi phí thuốc, hóa chất, thiết bị y tế, dịch vụ kỹ thuật và phẫu thuật nằm trong danh mục do Bộ Y tế ban hành (không bao gồm thiết bị y tế tiêu hao ngoài danh mục).';
+            : (item.laPhauThuat
+                ? 'chi phí thuốc, hóa chất, thiết bị y tế, dịch vụ kỹ thuật và phẫu thuật nằm trong danh mục do Bộ Y tế ban hành (không bao gồm thiết bị y tế tiêu hao ngoài danh mục).'
+                : 'khám bệnh, chữa bệnh, phục hồi chức năng, khám thai định kỳ, sinh con');
     } else {
         luatTrongTamObj = luat22 || {
             ma_dieu_luat: 'LUAT_22',

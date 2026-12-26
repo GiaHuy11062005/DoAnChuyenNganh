@@ -1040,6 +1040,28 @@ function nhanTrangThaiDonGian(tt) {
     return tt || 'Chờ tiếp nhận';
 }
 
+// Hiển thị thẳng trạng thái kết quả (✓ Được chấp thuận / ✕ Không được chấp thuận) cho đơn đã giải quyết
+function layNhanVaMauTrangThaiDon(d) {
+    const tt = d?.trang_thai_hien_tai || 'Chờ tiếp nhận';
+    if (tt === 'Đã hoàn thành') {
+        const checkText = `${d?.tieu_de_phan_hoi || ''} ${d?.moc_moi_nhat || ''}`;
+        if (/không được chấp thuận/i.test(checkText)) {
+            return {
+                label: '✕ Không được chấp thuận',
+                cls: 'bg-rose-100 text-rose-800 border border-rose-300'
+            };
+        }
+        return {
+            label: '✓ Được chấp thuận',
+            cls: 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+        };
+    }
+    return {
+        label: nhanTrangThaiDonGian(tt),
+        cls: badgeTrangThai(tt)
+    };
+}
+
 function timChuyenMonPhuHop(loaiThu, specialistList) {
     const nLoai = normalizeClient(loaiThu || '');
     if (!specialistList || specialistList.length === 0) return null;
@@ -1251,14 +1273,15 @@ async function khoiTaoTrangCaNhan() {
             recentEl.innerHTML = listArr.slice(0, 4).map(d => {
                 const nhomInfo = timNhomQuyenLoiTheoTen(d.loai_thu);
                 const loaiShow = nhomInfo?.tenHienThi || d.loai_thu;
+                const stBadge = layNhanVaMauTrangThaiDon(d);
                 return `
                     <div onclick="moPopupChiTietDon('${escapeHTML(d.ma_don_thu)}')"
                         class="py-2.5 hover:bg-slate-50 cursor-pointer transition-colors flex flex-wrap items-center justify-between gap-2">
                         <div class="min-w-0 flex-1 space-y-0.5">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono font-bold text-teal-900">📄 ${escapeHTML(d.ma_don_thu || '---')}</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeTrangThai(d.trang_thai_hien_tai)}">
-                                    ${escapeHTML(nhanTrangThaiDonGian(d.trang_thai_hien_tai))}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${stBadge.cls}">
+                                    ${escapeHTML(stBadge.label)}
                                 </span>
                                 <span class="text-[11px] text-slate-400">📅 ${d.ngay_gui ? new Date(d.ngay_gui).toLocaleDateString('vi-VN') : ''}</span>
                             </div>
@@ -2077,7 +2100,10 @@ async function loadDonThu() {
                         ${renderDanhSachTepCompact(d)}
                     </td>
                     <td class="p-2.5 border whitespace-nowrap">
-                        <span class="px-2 py-1 rounded-full text-[10px] font-bold ${badgeTrangThai(d.trang_thai_hien_tai)}">${escapeHTML(nhanTrangThaiDonGian(d.trang_thai_hien_tai))}</span>
+                        ${(() => {
+                            const stB = layNhanVaMauTrangThaiDon(d);
+                            return `<span class="px-2 py-1 rounded-full text-[10px] font-bold ${stB.cls}">${escapeHTML(stB.label)}</span>`;
+                        })()}
                         ${d.ten_can_bo ? `<div class="text-[10px] text-slate-600 mt-1">Chuyên môn: <strong>${escapeHTML(d.ten_can_bo)}</strong> (${escapeHTML(d.ma_can_bo || '')})</div>` : '<div class="text-[10px] text-slate-400 mt-1">Chưa chuyển chuyên môn</div>'}
                     </td>
                     <td class="p-2.5 border space-y-1.5 min-w-[195px]">
@@ -2208,14 +2234,15 @@ function renderLichSuDonNguoiDan() {
         const loaiShow = nhomInfo?.tenHienThi || d.loai_thu;
         const canRutDon = d.trang_thai_hien_tai === 'Chờ tiếp nhận';
         const canBoSung = d.trang_thai_hien_tai === 'Yêu cầu bổ sung hồ sơ';
+        const stBadge = layNhanVaMauTrangThaiDon(d);
 
         return `
             <div onclick="moPopupChiTietDon('${escapeHTML(d.ma_don_thu)}')"
                 class="p-3 border border-slate-200 hover:border-teal-500 rounded-xl bg-white hover:bg-slate-50/70 transition-all cursor-pointer space-y-1.5 shadow-2xs">
                 <div class="flex justify-between items-center gap-2">
                     <span class="font-mono font-bold text-teal-900 text-xs">📄 ${escapeHTML(d.ma_don_thu || '---')}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${badgeTrangThai(d.trang_thai_hien_tai)}">
-                        ${escapeHTML(nhanTrangThaiDonGian(d.trang_thai_hien_tai))}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${stBadge.cls}">
+                        ${escapeHTML(stBadge.label)}
                     </span>
                 </div>
                 <div class="font-semibold text-slate-900 text-xs leading-snug">${escapeHTML(loaiShow)}</div>
@@ -2325,22 +2352,37 @@ async function submitBoSungHoSo(e) {
 function moPopupPhanHoi(maDon, maCanBo) {
     document.getElementById('ph_maDon').value = maDon;
     document.getElementById('ph_maCanBo').value = maCanBo;
+    const kqEl = document.getElementById('ph_ketQuaDuyet');
+    if (kqEl) kqEl.value = 'CHAP_THUAN';
     document.getElementById('ph_labelDon').innerText = `Trả kết quả giải quyết cho hồ sơ: ${maDon}`;
     document.getElementById('ph_noiDung').value = '';
     openModal('modalPhanHoi');
 }
 
-async function submitPhanHoi(e) {
-    e.preventDefault();
+function submitPhanHoiQuyetDinh(ketQuaDuyet = 'CHAP_THUAN') {
+    const form = document.getElementById('formPhanHoiKetQua');
+    if (form && !form.reportValidity()) return;
+    const kqEl = document.getElementById('ph_ketQuaDuyet');
+    if (kqEl) kqEl.value = ketQuaDuyet;
+    submitPhanHoi({ preventDefault: () => {} }, ketQuaDuyet);
+}
+
+async function submitPhanHoi(e, ketQuaOverride = '') {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
     const maDon = document.getElementById('ph_maDon').value;
     const maCanBo = document.getElementById('ph_maCanBo').value || currentUser?.ma_lien_ket || '';
-    const tieuDe = document.getElementById('ph_tieuDe').value;
-    const noiDung = document.getElementById('ph_noiDung').value;
+    const tieuDe = document.getElementById('ph_tieuDe').value.trim();
+    const noiDung = document.getElementById('ph_noiDung').value.trim();
+    const ketQuaDuyet = ketQuaOverride || document.getElementById('ph_ketQuaDuyet')?.value || 'CHAP_THUAN';
+
+    if (noiDung.length < 10) {
+        return alert('Vui lòng nhập nội dung kết luận giải quyết (ít nhất 10 ký tự).');
+    }
 
     const res = await fetch(`/api/don-thu/${encodeURIComponent(maDon)}/phan-hoi`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ maCanBo, vaiTro: currentUser?.vai_tro || '', tieuDe, noiDung })
+        body: JSON.stringify({ maCanBo, vaiTro: currentUser?.vai_tro || '', tieuDe, noiDung, ketQuaDuyet })
     });
     const data = await res.json();
     if (!data.success) return alert(data.error || 'Không thể trả kết quả giải quyết.');
@@ -2387,7 +2429,7 @@ function phanNhomCotMocVao4Buoc(lsList = []) {
         const entry = { ...ls, _mocSo: idx + 1 };
         if (idx === 0 || st.includes('da gui')) {
             grouped[1].push(entry);
-        } else if (st.includes('hoan thanh') || st.includes('phan hoi')) {
+        } else if (st.includes('hoan thanh') || st.includes('phan hoi') || st.includes('chap thuan')) {
             grouped[4].push(entry);
         } else if (st.includes('bo sung') || st.includes('chuyen can bo') || st.includes('dang xu ly')) {
             grouped[3].push(entry);
@@ -2525,6 +2567,7 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
     const isRejected = tt === 'Từ chối tiếp nhận';
     const isNeedMore = tt === 'Yêu cầu bổ sung hồ sơ';
     const isDone = tt === 'Đã hoàn thành';
+    const isResultRejected = isDone && Array.isArray(data.phieuPhanHoi) && data.phieuPhanHoi.some(p => /không được chấp thuận/i.test(p.tieu_de || ''));
     const hasAccepted = Boolean(d.ma_can_bo) || tt === 'Đang xử lý' || isNeedMore || isDone;
 
     // 4 cột mốc tròn o-o-o-o tích hợp trực tiếp chi tiết xử lý ngay bên dưới
@@ -2532,7 +2575,7 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
         { num: 1, shortLabel: 'Đã gửi', state: 'done' },
         { num: 2, shortLabel: isRejected ? 'Từ chối' : 'Tiếp nhận', state: isRejected ? 'error' : (hasAccepted ? 'done' : 'current') },
         { num: 3, shortLabel: isNeedMore ? 'Bổ sung' : 'Chuyên môn', state: isDone ? 'done' : (isNeedMore ? 'warn' : (hasAccepted && !isRejected ? 'current' : 'wait')) },
-        { num: 4, shortLabel: 'Kết quả', state: isDone ? 'done' : 'wait' }
+        { num: 4, shortLabel: isResultRejected ? 'Không chấp thuận' : (isDone ? 'Chấp thuận' : 'Kết quả'), state: isResultRejected ? 'error' : (isDone ? 'done' : 'wait') }
     ];
 
     const grouped = phanNhomCotMocVao4Buoc(lsList);
@@ -2690,21 +2733,31 @@ async function moPopupChiTietDon(maDon, focusBoSung = false) {
             </form>
         ` : ''}
 
-        <!-- 5. KẾT QUẢ GIẢI QUYẾT CUỐI CÙNG (NẾU ĐÃ CÓ) -->
-        ${data.phieuPhanHoi.length > 0 ? `
-            <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-300 space-y-1.5">
-                <div class="font-bold text-emerald-900 text-xs">✓ Kết Quả Giải Quyết</div>
-                ${data.phieuPhanHoi.map(p => `
-                    <div class="bg-white p-2.5 rounded-lg border border-emerald-200 space-y-1 text-xs">
-                        <div class="flex flex-wrap justify-between gap-1">
-                            <strong class="text-slate-950">${escapeHTML(p.ma_phieu)} — ${escapeHTML(p.tieu_de)}</strong>
-                            <span class="text-[10px] text-slate-500">👤 ${escapeHTML(p.ten_can_bo || 'Chuyên môn')}${p.ma_can_bo ? ` (${escapeHTML(p.ma_can_bo)})` : ''}</span>
-                        </div>
-                        <p class="text-slate-700 leading-relaxed">${escapeHTML(p.noi_dung)}</p>
+        <!-- 5. KẾT QUẢ GIẢI QUYẾT CUỐI CÙNG (PHÂN BIỆT XANH = ĐƯỢC CHẤP THUẬN / ĐỎ = KHÔNG ĐƯỢC CHẤP THUẬN) -->
+        ${data.phieuPhanHoi.length > 0 ? (() => {
+            const isNo = isResultRejected;
+            return `
+                <div class="${isNo ? 'bg-rose-50 border-rose-300' : 'bg-emerald-50 border-emerald-300'} p-3 rounded-xl border space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-bold text-xs ${isNo ? 'text-rose-900' : 'text-emerald-900'}">
+                            ${isNo ? '✕ Kết Quả Giải Quyết — Không Được Chấp Thuận' : '✓ Kết Quả Giải Quyết — Được Chấp Thuận'}
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isNo ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}">
+                            ${isNo ? '✕ Không chấp thuận' : '✓ Được chấp thuận'}
+                        </span>
                     </div>
-                `).join('')}
-            </div>
-        ` : ''}
+                    ${data.phieuPhanHoi.map(p => `
+                        <div class="bg-white p-2.5 rounded-lg border ${isNo ? 'border-rose-200' : 'border-emerald-200'} space-y-1 text-xs">
+                            <div class="flex flex-wrap justify-between gap-1">
+                                <strong class="text-slate-950">${escapeHTML(p.ma_phieu)} — ${escapeHTML(p.tieu_de)}</strong>
+                                <span class="text-[10px] text-slate-500">👤 ${escapeHTML(p.ten_can_bo || 'Chuyên môn')}${p.ma_can_bo ? ` (${escapeHTML(p.ma_can_bo)})` : ''}</span>
+                            </div>
+                            <p class="text-slate-700 leading-relaxed">${escapeHTML(p.noi_dung)}</p>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        })() : ''}
     `;
 
     renderKhungStepperTichHopHoSo();

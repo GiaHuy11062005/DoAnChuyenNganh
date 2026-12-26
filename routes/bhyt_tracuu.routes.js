@@ -1307,24 +1307,32 @@ function tachQuanVaBenhTuCauHoi(rawQuery, allHospitals = []) {
     // 1. Phát hiện tên Bệnh viện đích trong câu hỏi trước (VD: "Bệnh viện Đại học Y Dược", "Bệnh viện Hoàn Mỹ Thủ Đức")
     const { benhVienPhatHien, matchedPhrase } = timBenhVienTrongCauHoi(raw, allHospitals);
 
-    // 2. Phát hiện Quận/Huyện trong phần còn lại của câu hỏi (nếu câu hỏi chỉ nói "Bệnh viện Hoàn Mỹ Thủ Đức" thì "Thủ Đức" thuộc tên BV, không tách nhầm thành vị trí riêng trừ khi có cụm "đang ở Thủ Đức" / "tôi ở Thủ Đức")
+    // 2. Phát hiện Quận/Huyện trong phần còn lại của câu hỏi
+    // Nếu người dùng nói "đi khám ... ở Thủ Đức nhưng có đăng ký BHYT ở Tân Phú" -> ưu tiên Quận ĐI KHÁM (Thủ Đức), không nhầm sang Quận đăng ký (Tân Phú)!
     const normWithoutHospital = matchedPhrase
         ? norm.replace(new RegExp(`(?:benh vien\\s+)?${matchedPhrase.replace(/\s+/g, '\\s+')}`, 'g'), ' ').replace(/\s+/g, ' ').trim()
         : norm;
+    const normForDestinationDistrict = normWithoutHospital
+        .replace(/\b(?:nhung\s+)?(?:co\s+|da\s+)?dang\s+ky\s+(?:the\s+)?(?:bhyt|kcb)?\s*(?:ban\s+dau\s*)?(?:o|tai)\s+[a-z0-9\s]{2,28}?(?=\s+(?:thi|va|nhung|ma|nen|co|huong|duoc|khong|vi|khi)|$)/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 
     let quanPhatHien = '';
     let matchedAlias = '';
     const sorted = [...DANH_SACH_QUAN_TPHCM].sort((a, b) => b.ten.length - a.ten.length);
-    for (const q of sorted) {
-        for (const al of q.aliases) {
-            const re = new RegExp(`(?:^|\\s)${al.replace(/\s+/g, '\\s+')}(?:$|\\s)`);
-            if (re.test(normWithoutHospital)) {
-                quanPhatHien = q.ten;
-                matchedAlias = al;
-                break;
+    const timQuanTrongChuoi = (str) => {
+        for (const q of sorted) {
+            for (const al of q.aliases) {
+                const re = new RegExp(`(?:^|\\s)${al.replace(/\s+/g, '\\s+')}(?:$|\\s)`);
+                if (re.test(str)) return { ten: q.ten, alias: al };
             }
         }
-        if (quanPhatHien) break;
+        return null;
+    };
+    const foundDest = timQuanTrongChuoi(normForDestinationDistrict) || timQuanTrongChuoi(normWithoutHospital);
+    if (foundDest) {
+        quanPhatHien = foundDest.ten;
+        matchedAlias = foundDest.alias;
     }
 
     // 3. Tách lõi tên bệnh (loại bỏ tên bệnh viện, tên quận và các từ hỏi về quyền lợi BHYT chung chung)
@@ -1418,7 +1426,111 @@ function layBenhVienTrongKhuVuc(khuVucTarget, dbHospitals, openDataHospitals = [
 // PHÂN LOẠI Ý ĐỊNH (INTENT ROUTING): CÂU HỎI THỦ TỤC / QUY ĐỊNH LUẬT BHYT VS TRA CỨU BỆNH LÝ
 // ==========================================
 function laCauHoiCoBenhCuThe(norm) {
-    return /\b(mo mat|thuy tinh the|phaco|gay xuong|day chang|viem ruot thua|ruot thua|dau chan|dau tay|dau lung|dau dau|dau bung|da day|noi soi|sot xuat huyet|viem phoi|kham thai|sinh con|sinh mo|chup x quang|x quang|mri|ct|sieu am|xet nghiem|ung thu|chay than|suy than|lupus|thalassemia|hemophilia|tham my|lam dep|can thi|lasik|kham suc khoe|kham tong quat|nho rang|tram rang|nieng rang|thay khop|dat stent|viem hong|viem xoang|amidan|tri|soi than|thoat vi|tieu duong|huyet ap|tim mach)\b/.test(norm);
+    return /\b(mo mat|kham mat|dau mat|thuy tinh the|phaco|gay xuong|day chang|viem ruot thua|ruot thua|dau chan|dau tay|dau lung|dau dau|dau bung|da day|noi soi|sot xuat huyet|viem phoi|kham thai|sinh con|sinh mo|chup x quang|x quang|mri|ct|sieu am|xet nghiem|ung thu|chay than|suy than|lupus|thalassemia|hemophilia|tham my|lam dep|can thi|lasik|kham suc khoe|kham tong quat|kham rang|dau rang|sau rang|nho rang|tram rang|nieng rang|rang gia|trong rang|boc su|nha khoa|viem nuou|viem loi|chua tuy|thay khop|dat stent|viem hong|viem xoang|amidan|tai mui hong|da lieu|kham da|viem da|di ung|nam da|tri|soi than|thoat vi|tieu duong|huyet ap|tim mach)\b/.test(norm);
+}
+
+// HƯỚNG 1 (CHUẨN 3 TẦNG POSTGRESQL + GEMINI AI):
+// KHÔNG hardcode dữ liệu bệnh vào Tầng 1 CSDL. Hàm này CHỈ kiểm tra xem trong câu hỏi có nêu thêm
+// bệnh lý / lượt khám nào CHƯA có dòng tương ứng trong bảng DANH_MUC_BENH_BHYT (PostgreSQL) hay không
+// -> nếu có thì đẩy sang Tầng 3 (Gemini AI) phân tích & báo về Admin bổ sung vào PostgreSQL!
+const NHOM_TIN_HIEU_BENH_KIEM_TRA_PG = [
+    {
+        nhan: 'Khám / điều trị răng (Nha khoa)',
+        queryRe: /\b(kham rang|dau rang|sau rang|nho rang|tram rang|viem nuou|viem loi|nha khoa|chua tuy|lay tuy|rang khon|rang gia|trong rang|nieng rang|boc rang su|boc su|tay trang rang|implant|chinh nha)\b/,
+        pgCoveredRe: /\b(rang|nha khoa|chinh nha|implant)\b/
+    },
+    {
+        nhan: 'Khám / điều trị Da liễu',
+        queryRe: /\b(da lieu|kham da|viem da|di ung|noi me day|nam da|vay nen|cham da)\b/,
+        pgCoveredRe: /\b(da lieu|viem da|di ung|nam da|ngoai da)\b/
+    },
+    {
+        nhan: 'Khám / điều trị Mắt',
+        queryRe: /\b(kham mat|dau mat|viem ket mac|mo mat|thuy tinh the|phaco|glocom|can thi|lasik|khuc xa|mo can)\b/,
+        pgCoveredRe: /\b(mat|thuy tinh the|phaco|can thi|khuc xa|lasik)\b/
+    },
+    {
+        nhan: 'Đau dạ dày / Nội soi tiêu hóa',
+        queryRe: /\b(da day|dau bao tu|viem loet da day|trao nguoc da day|noi soi)\b/,
+        pgCoveredRe: /\b(da day|bao tu|noi soi|tieu hoa)\b/
+    },
+    {
+        nhan: 'Chụp X-quang / Siêu âm / CT / MRI / Xét nghiệm',
+        queryRe: /\b(chup x quang|x quang|chup mri|chup ct|sieu am|xet nghiem mau|xet nghiem)\b/,
+        pgCoveredRe: /\b(x quang|mri|sieu am|xet nghiem|chan doan hinh anh)\b/
+    },
+    {
+        nhan: 'Khám thai / Sinh con (Thai sản)',
+        queryRe: /\b(kham thai|sinh con|sinh mo|de thuong|de mo|thai san)\b/,
+        pgCoveredRe: /\b(kham thai|sinh con|sinh mo|thai san)\b/
+    },
+    {
+        nhan: 'Chấn thương / Gãy xương / Đứt dây chằng / Thay khớp',
+        queryRe: /\b(gay xuong|day chang|dut day chang|thay khop|chan thuong|trat khop)\b/,
+        pgCoveredRe: /\b(gay xuong|day chang|thay khop|chan thuong|xuong)\b/
+    },
+    {
+        nhan: 'Tai Mũi Họng',
+        queryRe: /\b(tai mui hong|viem hong|viem xoang|amidan|viem tai|dau hong)\b/,
+        pgCoveredRe: /\b(tai mui hong|viem hong|viem xoang|amidan|viem tai)\b/
+    },
+    {
+        nhan: 'Tim mạch / Huyết áp / Tiểu đường',
+        queryRe: /\b(tim mach|huyet ap|tieu duong|dai thao duong|dat stent)\b/,
+        pgCoveredRe: /\b(tim mach|huyet ap|tieu duong|dai thao duong|stent)\b/
+    },
+    {
+        nhan: 'Bệnh lý khác (viêm phổi, sỏi thận, thoát vị, trĩ...)',
+        queryRe: /\b(viem phoi|soi than|thoat vi|benh tri|dau lung|dau dau|dau bung|dau chan|dau tay)\b/,
+        pgCoveredRe: /\b(viem phoi|soi than|thoat vi|tri|dau lung|dau dau|dau bung|dau chan|dau tay)\b/
+    }
+];
+
+function kiemTraCoLuotKhamChuaCoTrongPG(normQ, matchedPgBenh = []) {
+    if (!normQ) return { coThieu: false, danhSachThieu: [] };
+    const pgTexts = (Array.isArray(matchedPgBenh) ? matchedPgBenh : []).map(b => normalizeText(b.ten_benh || ''));
+    const danhSachThieu = [];
+
+    for (const nhom of NHOM_TIN_HIEU_BENH_KIEM_TRA_PG) {
+        if (!nhom.queryRe.test(normQ)) continue;
+        const daCoTrongPG = pgTexts.some(t => nhom.pgCoveredRe.test(t));
+        if (!daCoTrongPG) {
+            danhSachThieu.push(nhom.nhan);
+        }
+    }
+
+    // Kiểm tra thêm câu ghép kiểu "xong đi qua khám ... / bệnh khác ..." khi mới khớp 1 bệnh PG nhưng vế sau nhắc khám thêm bệnh lạ chưa có trong danh sách trên
+    if (danhSachThieu.length === 0 && matchedPgBenh.length === 1) {
+        const coVeGhep = /\b(xong di qua|xong qua|xong di kham|roi di kham|benh khac|kham them)\b/.test(normQ);
+        if (coVeGhep) {
+            const afterMatch = normQ.split(/\b(?:xong di qua|xong qua|xong di kham|roi di kham|benh khac|kham them)\b/).slice(1).join(' ');
+            const residual = afterMatch.replace(/\b(kham|di|qua|luon|nua|la|vua|xong|muon|co|mot|va|thi|o|tai|bhyt|duoc|khong)\b/g, ' ').replace(/\s+/g, ' ').trim();
+            if (residual.length >= 3 && !pgTexts.some(t => residual.split(' ').some(w => w.length >= 3 && t.includes(w)))) {
+                danhSachThieu.push(residual);
+            }
+        }
+    }
+
+    return { coThieu: danhSachThieu.length > 0, danhSachThieu };
+}
+
+function timViTriXuatHienBenhTrongCau(normQ, benh) {
+    const nb = normalizeText(benh?.ten_benh || '');
+    if (!normQ || !nb) return 9999;
+    const dbStop = new Set(['dieu', 'tri', 'noi', 'tru', 'ngoai', 'dinh', 'ky', 'khong', 'benh', 'ly', 'theo', 'yeu', 'cau', 'phau', 'thuat', 'kham', 'cho', 'nguoi', 'cua', 'va']);
+    const tokens = nb.split(' ').filter(w => w.length >= 2 && !dbStop.has(w));
+    let minPos = 9999;
+    for (let i = 0; i < tokens.length - 1; i++) {
+        const idx = normQ.indexOf(`${tokens[i]} ${tokens[i + 1]}`);
+        if (idx >= 0 && idx < minPos) minPos = idx;
+    }
+    if (minPos === 9999) {
+        for (const t of tokens) {
+            const idx = normQ.indexOf(t);
+            if (idx >= 0 && idx < minPos) minPos = idx;
+        }
+    }
+    return minPos;
 }
 
 function laCauHoiDangNghiVanTuDo(rawQuery) {
@@ -2011,13 +2123,20 @@ function taoGiaiDapNhanhLuatBHYT(rawQuery, hoSo, allLuat = []) {
 
 const NGUONG_DU_LIEU_NANG = 65; // Ngưỡng < 65% độ phủ dữ liệu nội bộ -> tự động kích hoạt Giải pháp 3 AI & báo Admin bổ sung
 
-// Tầng 1 tự học: khớp trực tiếp các văn bản luật Admin vừa bổ sung vào bảng VAN_BAN_LUAT_BHYT
+// Tầng 1 tự học: khớp trực tiếp các văn bản luật Admin vừa bổ sung vào bảng VAN_BAN_LUAT_BHYT (hỗ trợ khớp đa khu vực/quận huyện)
 function timLuatBoSungTuKhoDuLieu(rawQuery = '', allLuat = [], hoSo = null) {
     const normQ = normalizeText(rawQuery);
     if (!normQ || !Array.isArray(allLuat) || allLuat.length === 0) return null;
 
-    const stop = new Set(['toi', 'minh', 'ban', 'cho', 'hoi', 'co', 'duoc', 'khong', 'ko', 'la', 'gi', 'nao', 'bao', 'nhieu', 'bhyt', 'bao', 'hiem', 'y', 'te', 'khi', 'di', 'kham', 'benh', 'vien', 'theo', 'quy', 'dinh', 'luat', 've', 'cua', 'va', 'hay', 'thi', 'se', 'nhu', 'the']);
-    const qWords = normQ.split(' ').filter(w => w.length >= 2 && !stop.has(w));
+    // Loại bỏ tên quận/huyện/tỉnh cụ thể để 1 quy định Admin lưu (VD: Thủ Đức / Bình Thạnh) tự động áp dụng khớp cho mọi quận khác (Q1, Q7, Gò Vấp...)
+    const boTenDiaPhuong = (s) => String(s || '')
+        .replace(/\b(tp\s+thu duc|thu duc|binh thanh|go vap|tan binh|tan phu|phu nhuan|binh tan|binh chanh|nha be|hoc mon|cu chi|can gio|quan\s+\d+|q\d+|tp\s*hcm|tphcm|ho chi minh|sai gon|ha noi|da nang|can tho|binh duong|dong nai)\b/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const normQCore = boTenDiaPhuong(normQ);
+
+    const stop = new Set(['toi', 'tui', 'minh', 'ban', 'cho', 'hoi', 'co', 'duoc', 'khong', 'ko', 'la', 'gi', 'nao', 'bao', 'nhieu', 'bhyt', 'bao', 'hiem', 'y', 'te', 'khi', 'di', 'kham', 'benh', 'vien', 'theo', 'quy', 'dinh', 'luat', 've', 'cua', 'va', 'hay', 'thi', 'se', 'nhu', 'the', 'nhung', 'muon', 'dang', 'ky']);
+    const qWords = normQCore.split(' ').filter(w => w.length >= 2 && !stop.has(w));
     if (qWords.length === 0) return null;
 
     let bestLaw = null;
@@ -2027,26 +2146,27 @@ function timLuatBoSungTuKhoDuLieu(rawQuery = '', allLuat = [], hoSo = null) {
         // Ưu tiên văn bản do Admin bổ sung (LUAT_BS_... / LUAT_QA_...) hoặc bản ghi có từ khóa khớp sâu
         const isAdminAdded = /^LUAT_(?:BS|QA)_/i.test(String(l.ma_dieu_luat || ''));
         const normKey = normalizeText(`${l.tu_khoa || ''} ${l.dieu_khoan || ''}`);
-        if (!normKey) continue;
+        const normKeyCore = boTenDiaPhuong(normKey);
+        if (!normKeyCore) continue;
 
-        // Khớp trực tiếp theo từng cụm từ khóa phân tách bởi dấu phẩy do Admin nhập
+        // Khớp trực tiếp theo từng cụm từ khóa phân tách bởi dấu phẩy do Admin nhập (cả nguyên văn lẫn sau khi bỏ tên quận)
         if (isAdminAdded && l.tu_khoa) {
-            const phrases = String(l.tu_khoa).split(/[,;\n]+/).map(p => normalizeText(p)).filter(p => p.length >= 4);
-            if (phrases.some(p => normQ.includes(p) || p.includes(normQ))) {
+            const phrases = String(l.tu_khoa).split(/[,;\n]+/).map(p => boTenDiaPhuong(normalizeText(p))).filter(p => p.length >= 4);
+            if (phrases.some(p => normQCore.includes(p) || p.includes(normQCore))) {
                 bestLaw = l;
                 bestRatio = 1;
                 break;
             }
         }
 
-        if (isAdminAdded && (normKey.includes(normQ) || normQ.includes(normalizeText(l.tu_khoa || '')))) {
+        if (isAdminAdded && (normKeyCore.includes(normQCore) || (normQCore.length >= 8 && normQCore.includes(normKeyCore)))) {
             bestLaw = l;
             bestRatio = 1;
             break;
         }
-        const keyWords = normKey.split(' ').filter(w => w.length >= 2 && !stop.has(w));
+        const keyWords = normKeyCore.split(' ').filter(w => w.length >= 2 && !stop.has(w));
         if (keyWords.length === 0) continue;
-        const hitQ = qWords.filter(w => normKey.includes(w)).length;
+        const hitQ = qWords.filter(w => normKeyCore.includes(w)).length;
         const ratio = hitQ / qWords.length;
         const threshold = isAdminAdded ? 0.5 : 0.8;
         if (hitQ >= 2 && ratio >= threshold && ratio > bestRatio) {
@@ -2100,7 +2220,9 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
     const hoSoTaiKhoan = hoSoRes.rows[0] || null;
     const coTheBHYT = Boolean(hoSoTaiKhoan);
     const laCheDoGiaLap = !coTheBHYT;
-    const mucGiaLapSo = [0, 80, 95, 100].includes(Number(mucHuongGiaLap)) ? Number(mucHuongGiaLap) : 80;
+    const mucGiaLapSo = (mucHuongGiaLap !== null && mucHuongGiaLap !== undefined && mucHuongGiaLap !== '' && [0, 80, 95, 100].includes(Number(mucHuongGiaLap)))
+        ? Number(mucHuongGiaLap)
+        : 80;
     const hoSoNguonDauVao = hoSoTaiKhoan || {
         ma_the_bhyt: null,
         muc_huong_co_ban: mucGiaLapSo,
@@ -2263,45 +2385,116 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
             dieu_luat_tham_chieu: 'Điều 22 Luật BHYT & NĐ 188/2025/NĐ-CP'
         }];
     } else if (normQ) {
-        const stop = ['toi', 'minh', 'can', 'muon', 'bi', 'di', 'kham', 'benh', 'vien', 'o', 'tai', 'co', 'duoc', 'bhyt', 'chi', 'tra', 'khong', 'bao', 'nhieu', 'tien', 'nhap', 'noi', 'ngoai', 'tru', 'trai', 'dung', 'tuyen', 'huong'];
+        const stop = ['toi', 'tui', 'minh', 'can', 'muon', 'bi', 'di', 'kham', 'benh', 'vien', 'o', 'tai', 'co', 'duoc', 'bhyt', 'chi', 'tra', 'khong', 'ko', 'bao', 'nhieu', 'tien', 'nhap', 'noi', 'ngoai', 'tru', 'trai', 'dung', 'tuyen', 'huong', 'nhung', 'dang', 'ky', 'thi', 'chinh', 'sach', 'gi', 'nao', 'la', 'cua', 'va', 'hay', 'cho', 'hoi', 've', 'theo', 'quy', 'dinh'];
         const sourceForMatch = normBenhQ || normQ;
         const keywords = sourceForMatch.split(' ').filter(w => w.length >= 2 && !stop.includes(w));
 
-        if (normBenhQ) {
-            // Chấm điểm từng bệnh trong DANH_MUC_BENH_BHYT và CHỈ CHỌN DUY NHẤT 1 BỆNH KHỚP NHẤT (không đổ tràn lan toàn bộ DB)
-            const meaningful = keywords.filter(w => !['mo', 'phau', 'thuat', 'dieu', 'tri', 'benh'].includes(w));
-            const scoredBenh = allBenh.map(b => {
-                const nb = normalizeText(b.ten_benh);
-                let score = 0;
-                if (nb === normBenhQ) score += 100;
-                else if (nb.includes(normBenhQ)) score += 60;
-                else if (normBenhQ.includes(nb) && nb.length >= 6) score += 50;
-                if (meaningful.length > 0) {
-                    const hitCount = meaningful.filter(k => nb.includes(k)).length;
-                    if (hitCount === meaningful.length) score += 40 + hitCount * 5;
-                    else if (hitCount > 0 && meaningful.length >= 2 && hitCount >= Math.ceil(meaningful.length * 0.7)) score += hitCount * 10;
-                }
-                return { b, score };
-            }).filter(x => x.score > 0).sort((a, b) => b.score - a.score);
+        // BƯỚC KHỚP TẦNG 1 VỚI DANH_MUC_BENH_BHYT (ưu tiên đối chiếu ngược từ lõi tên bệnh trong PostgreSQL vào câu hỏi tự nhiên của người dân)
+        const dbStop = new Set(['dieu', 'tri', 'noi', 'tru', 'ngoai', 'dinh', 'ky', 'khong', 'benh', 'ly', 'theo', 'yeu', 'cau', 'phau', 'thuat', 'kham', 'cho', 'nguoi', 'cua', 'va']);
+        const scoredBenh = allBenh.map(b => {
+            const nb = normalizeText(b.ten_benh);
+            let score = 0;
 
-            if (scoredBenh.length > 0) {
-                matchedBenhList = [scoredBenh[0].b];
+            if (nb === normBenhQ || nb === normQ) score += 120;
+            else if (normBenhQ && nb.includes(normBenhQ) && normBenhQ.length >= 5) score += 75;
+            else if (normQ.includes(nb) && nb.length >= 6) score += 85;
+
+            // Tách cụm từ khóa cốt lõi từ tên bệnh trong PostgreSQL (VD: "tong quat", "suc khoe", "ruot thua", "sot xuat huyet", "chay than", "tham my", "lam dep")
+            const dbTokens = nb.split(' ').filter(w => w.length >= 2 && !dbStop.has(w));
+            if (dbTokens.length > 0) {
+                // Kiểm tra các cụm 2 từ liên tiếp (bigram) trong tên bệnh DB có xuất hiện nguyên vẹn trong câu hỏi người dùng không
+                let bigramHits = 0;
+                for (let i = 0; i < dbTokens.length - 1; i++) {
+                    const bg = `${dbTokens[i]} ${dbTokens[i + 1]}`;
+                    if (normQ.includes(bg)) bigramHits++;
+                }
+                if (bigramHits > 0) score += 55 + bigramHits * 20;
+
+                // Tỷ lệ từ lõi của bệnh DB xuất hiện trong câu hỏi
+                const dbHitCount = dbTokens.filter(t => normQ.includes(t)).length;
+                const dbRatio = dbHitCount / dbTokens.length;
+                if (dbHitCount >= 2 && dbRatio >= 0.5) {
+                    score += Math.round(dbRatio * 50) + dbHitCount * 6;
+                }
             }
+
+            // Đồng thời giữ đối chiếu xuôi khi câu hỏi ngắn gọn
+            const meaningful = keywords.filter(w => !['mo', 'phau', 'thuat', 'dieu', 'tri', 'benh'].includes(w));
+            if (meaningful.length > 0) {
+                const hitCount = meaningful.filter(k => nb.includes(k)).length;
+                if (hitCount === meaningful.length) score += 45 + hitCount * 5;
+                else if (hitCount >= 2 && hitCount >= Math.ceil(meaningful.length * 0.65)) score += hitCount * 10;
+            }
+
+            return { b, score };
+        }).filter(x => x.score >= 50).sort((a, b) => b.score - a.score);
+
+        if (scoredBenh.length > 0) {
+            // Lấy TẤT CẢ các bệnh khớp THẬT trong bảng DANH_MUC_BENH_BHYT (PostgreSQL) — sắp theo thứ tự xuất hiện trong câu
+            matchedBenhList = scoredBenh
+                .map(x => ({
+                    ...x.b,
+                    _viTriXuatHien: timViTriXuatHienBenhTrongCau(normQ, x.b),
+                    _nguonLuot: 'POSTGRESQL'
+                }))
+                .sort((a, b) => (a._viTriXuatHien ?? 9999) - (b._viTriXuatHien ?? 9999));
+            nguonDuLieu = 'POSTGRESQL';
         }
 
+        // HƯỚNG 1: Kiểm tra xem ngoài các bệnh đã khớp thật trong PostgreSQL, người dân còn nhắc thêm bệnh/lượt khám nào CHƯA CÓ trong PostgreSQL không
+        const missingInPG = kiemTraCoLuotKhamChuaCoTrongPG(normQ, matchedBenhList);
+        let cacBenhThieuTrongPG = [];
+
+        // Kiểm tra thêm kho văn bản Admin đã bổ sung (LUAT_BS_... / LUAT_QA_...) TRƯỚC KHI tính chuyện gọi AI Tầng 3
+        const adminSavedPolicy = (matchedBenhList.length === 0 && !missingInPG.coThieu)
+            ? timLuatBoSungTuKhoDuLieu(query, allLuat, hoSo)
+            : null;
+
         // INTENT ROUTING + HALLUCINATION GUARD:
-        // Nếu là câu hỏi thủ tục/quy định HOẶC câu hỏi tự do ("được ko", "được không", "là gì", "bao lâu", "thế nào", "?")
-        // mà KHÔNG khớp tên bệnh/dịch vụ nào trong DANH_MUC_BENH_BHYT -> TUYỆT ĐỐI KHÔNG chạy tính chi phí bệnh (không bịa tiền / không gán nhầm Điều 23)!
-        const laCauHoiThuTucHoacTuDo = laCauHoiQuyDinhLuat(query, benhVienMucTieu)
+        // Nếu đã khớp câu hỏi Admin lưu trong VAN_BAN_LUAT_BHYT HOẶC là câu hỏi thủ tục/quy định mà KHÔNG khớp tên bệnh nào trong DANH_MUC_BENH_BHYT
+        const laCauHoiThuTucHoacTuDo = Boolean(adminSavedPolicy)
+            || laCauHoiQuyDinhLuat(query, benhVienMucTieu)
             || (laCauHoiDangNghiVanTuDo(query) && !laCauHoiCoBenhCuThe(normQ));
 
         let giaiPhap3AI = false;
-        let doPhuDuLieu = 92;
+        let doPhuDuLieu = 95;
         let loaiDuLieuThieu = 'KHONG';
+
+        // TRƯỜNG HỢP LAI (HYBRID CSDL + GEMINI AI): Đã khớp >=1 bệnh trong PostgreSQL NHƯNG còn >=1 bệnh/lượt khám chưa có trong PostgreSQL
+        if (matchedBenhList.length > 0 && missingInPG.coThieu) {
+            doPhuDuLieu = 52;
+            loaiDuLieuThieu = 'DANH_MUC_BENH';
+            if (!allowTier3AI) {
+                return {
+                    chiDoc: true,
+                    canGiaiPhap3AI: true,
+                    doPhuDuLieu,
+                    nguongToiThieu: NGUONG_DU_LIEU_NANG,
+                    loaiDuLieuThieu,
+                    lyDoThieuDuLieu: `CSDL PostgreSQL đã có ${matchedBenhList.map(x => x.ten_benh).join(', ')} nhưng chưa có dữ liệu cho: ${missingInPG.danhSachThieu.join(', ')} (độ phủ ${doPhuDuLieu}% < ${NGUONG_DU_LIEU_NANG}%). Đang chuyển sang Giải pháp 3 (Gemini AI phân tích phần còn thiếu)...`,
+                    gioVietNam
+                };
+            }
+            const aiExtra = await chatboxRouter.phanTichNhieuLuotKhamBangAI(query, matchedBenhList);
+            if (aiExtra && Array.isArray(aiExtra.danh_sach_benh) && aiExtra.danh_sach_benh.length > 0) {
+                const taggedAi = aiExtra.danh_sach_benh.map(b => ({
+                    ...b,
+                    _viTriXuatHien: b._viTriXuatHien ?? timViTriXuatHienBenhTrongCau(normQ, b),
+                    _nguonLuot: 'GEMINI_AI'
+                }));
+                matchedBenhList = [...matchedBenhList, ...taggedAi]
+                    .sort((a, b) => (a._viTriXuatHien ?? 9999) - (b._viTriXuatHien ?? 9999))
+                    .slice(0, 4);
+                cacBenhThieuTrongPG = taggedAi.map(b => b.ten_benh);
+                nguonDuLieu = 'HYBRID_CSDL_AI';
+                giaiPhap3AI = true;
+            }
+        }
 
         if (matchedBenhList.length === 0 && laCauHoiThuTucHoacTuDo) {
             // Tầng 1: Ưu tiên kiểm tra kho văn bản đã chuẩn hóa (gồm cả luật Admin mới bổ sung) trước -> rồi tới luật cứng
-            let giaiDapNhanh = timLuatBoSungTuKhoDuLieu(query, allLuat, hoSo)
+            let giaiDapNhanh = adminSavedPolicy
+                || timLuatBoSungTuKhoDuLieu(query, allLuat, hoSo)
                 || taoGiaiDapNhanhLuatBHYT(query, hoSo, allLuat);
 
             if (!giaiDapNhanh.khopLuatCung) {
@@ -2409,25 +2602,28 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
             doPhuDuLieu = 48;
             loaiDuLieuThieu = 'DANH_MUC_BENH';
             if (!allowTier3AI) {
+                const tenThieu = missingInPG.danhSachThieu.length > 0
+                    ? missingInPG.danhSachThieu.join(', ')
+                    : tuKhoaBenh;
                 return {
                     chiDoc: true,
                     canGiaiPhap3AI: true,
                     doPhuDuLieu,
                     nguongToiThieu: NGUONG_DU_LIEU_NANG,
                     loaiDuLieuThieu,
-                    lyDoThieuDuLieu: `Bệnh lý / dịch vụ "${tuKhoaBenh}" chưa có trong kho DANH_MUC_BENH_BHYT (độ phủ ${doPhuDuLieu}% < ngưỡng ${NGUONG_DU_LIEU_NANG}%). Đang tự động chuyển sang Giải pháp 3 (AI phân tích theo ngữ cảnh)...`,
+                    lyDoThieuDuLieu: `Bệnh lý / dịch vụ "${tenThieu}" chưa có trong kho DANH_MUC_BENH_BHYT của PostgreSQL (độ phủ ${doPhuDuLieu}% < ngưỡng ${NGUONG_DU_LIEU_NANG}%). Đang tự động chuyển sang Giải pháp 3 (Gemini AI phân tích theo ngữ cảnh)...`,
                     gioVietNam
                 };
             }
             nguonDuLieu = 'GIAI_PHAP_3_AI';
             giaiPhap3AI = true;
-            const aiBenh = await chatboxRouter.phanTichBenhBangAI(tuKhoaBenh);
-            if (aiBenh?.khong_phu_hop_y_te) {
+            const aiMulti = await chatboxRouter.phanTichNhieuLuotKhamBangAI(query, []);
+            if (aiMulti?.khong_phu_hop_y_te) {
                 return {
                     chiDoc: true,
                     suDungHoSoCaNhan,
                     khongPhuHopYTe: true,
-                    thongBaoKhongPhuHop: aiBenh.thong_bao_khong_phu_hop,
+                    thongBaoKhongPhuHop: aiMulti.thong_bao_khong_phu_hop,
                     nguon: 'FILTERED',
                     openDataOnline: odResult.sourceOnline,
                     gioVietNam,
@@ -2439,7 +2635,35 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
                     ketQua: []
                 };
             }
-            matchedBenhList = [aiBenh];
+            if (aiMulti && Array.isArray(aiMulti.danh_sach_benh) && aiMulti.danh_sach_benh.length > 0) {
+                matchedBenhList = aiMulti.danh_sach_benh.map(b => ({
+                    ...b,
+                    _viTriXuatHien: b._viTriXuatHien ?? timViTriXuatHienBenhTrongCau(normQ, b),
+                    _nguonLuot: 'GEMINI_AI'
+                })).sort((a, b) => (a._viTriXuatHien ?? 9999) - (b._viTriXuatHien ?? 9999));
+                cacBenhThieuTrongPG = matchedBenhList.map(b => b.ten_benh);
+            } else {
+                const aiBenh = await chatboxRouter.phanTichBenhBangAI(tuKhoaBenh);
+                if (aiBenh?.khong_phu_hop_y_te) {
+                    return {
+                        chiDoc: true,
+                        suDungHoSoCaNhan,
+                        khongPhuHopYTe: true,
+                        thongBaoKhongPhuHop: aiBenh.thong_bao_khong_phu_hop,
+                        nguon: 'FILTERED',
+                        openDataOnline: odResult.sourceOnline,
+                        gioVietNam,
+                        hoSo,
+                        khuVucApDung,
+                        quanPhatHien,
+                        tuKhoaBenh,
+                        selectedBV: suDungHoSoCaNhan ? (selectedBV || allBV[0]) : (benhVienMucTieu || null),
+                        ketQua: []
+                    };
+                }
+                matchedBenhList = [{ ...aiBenh, _nguonLuot: 'GEMINI_AI' }];
+                cacBenhThieuTrongPG = [aiBenh.ten_benh];
+            }
         } else if (matchedBenhList.length === 0 && normQ) {
             return {
                 chiDoc: true,
@@ -2459,21 +2683,28 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
         }
     }
 
-    // Tuyệt đối KHÔNG đổ toàn bộ danh sách bệnh trong DB ra màn hình; chỉ giữ duy nhất 1 bệnh khớp nhất
-    if (matchedBenhList.length > 1) {
-        matchedBenhList = [matchedBenhList[0]];
+    // Cho phép giữ tối đa 4 lượt khám / bệnh lý khi người dân hỏi nhiều vấn đề cùng lúc (1 vấn đề vẫn giữ nguyên 1 khung như cũ!)
+    if (matchedBenhList.length > 4) {
+        matchedBenhList = matchedBenhList.slice(0, 4);
     } else if (matchedBenhList.length === 0 && !normQ && !maBenh && fromMapSelect && allBenh.length > 0) {
         matchedBenhList = [allBenh[0]];
     }
 
     const normDK = suDungHoSoCaNhan ? normalizeText(hoSoTaiKhoan?.noi_dang_ky_kcb || '') : '';
     const normMucTieu = benhVienMucTieu ? normalizeText(benhVienMucTieu.ten_benh_vien) : '';
+    const laNhieuLuotKham = matchedBenhList.length > 1;
 
-    const ketQua = matchedBenhList.map(benh => {
+    const ketQua = matchedBenhList.map((benh, idxLuot) => {
+        // Khi có nhiều lượt khám: tự tính chế độ Ngoại trú / Nội trú riêng cho từng bệnh (VD: Lượt 1 khám tổng quát = Ngoại trú, Lượt 2 mổ ruột thừa = Nội trú)
+        const hinhThucItem = laNhieuLuotKham
+            ? (benh.hinh_thuc_rieng
+                || (benh.la_phau_thuat ? 'NOI_TRU' : (benh.duoc_chi_tra === false ? 'NGOAI_TRU' : detectedHinhThuc)))
+            : detectedHinhThuc;
+
         const evaluatedList = hospitalsInDistrict.map(bv => {
             const item = tinhQuyenLoiBHYT({
                 hoSo, benh, benhVien: bv,
-                hinhThuc: detectedHinhThuc, laCapCuu: detectedCapCuu, khamKhacDiaGioi: detectedKhacDiaGioi, laws: allLuat
+                hinhThuc: hinhThucItem, laCapCuu: detectedCapCuu, khamKhacDiaGioi: detectedKhacDiaGioi, laws: allLuat
             });
             const previewChinhSach = taoVanBanPreviewChinhSach(item, hoSo, allLuat);
             const diemCK = tinhDiemChuyenKhoa(benh, bv);
@@ -2521,28 +2752,67 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
             ? `${benhVienMucTieu.khu_vuc} & so sánh gần ${khuVucNguoiDung}`
             : khuVucApDung;
 
+        // Tách ngữ cảnh riêng cho từng lượt khám khi có 2+ bệnh để khung bệnh nào chỉ hiển thị chính sách & bôi vàng đúng bệnh đó!
+        const tuKhoaNguCanhRieng = benh.tu_khoa_ngu_canh || benh.ten_benh || query || '';
+        const cacDongNguCanhRieng = laNhieuLuotKham
+            ? [{
+                key: `LUOT_${idxLuot + 1}`,
+                tuKhoaBoiDen: focusItem.benh?.ten_benh || 'Khám chữa bệnh BHYT',
+                noiDung: focusItem.trangThai === 'ĐẠT ĐIỀU KIỆN'
+                    ? (benh.ly_do_quy_dinh || `Thuộc phạm vi BHYT chi trả ${focusItem.tyLeBHYT}% (~${Number(focusItem.tienBHYTTra || 0).toLocaleString('vi-VN')} đ), dự kiến tự trả ~${Number(focusItem.tienDanTuTra || 0).toLocaleString('vi-VN')} đ.`)
+                    : (benh.ly_do_quy_dinh || `Không thuộc phạm vi BHYT chi trả (0%), dự kiến tự thanh toán ~${Number(focusItem.chiPhiDuKien || 0).toLocaleString('vi-VN')} đ.`)
+            }]
+            : trichXuatCacDongNguCanh(query || focusItem.benh?.ten_benh || '', hoSo);
+
         return {
             ...focusItem,
-            nguon: nguonDuLieu,
+            soThuTuLuot: idxLuot + 1,
+            hinhThucApDung: hinhThucItem,
+            nguon: benh._nguonLuot || nguonDuLieu,
             cauHoiGoc: query || '',
-            cacDongNguCanh: trichXuatCacDongNguCanh(query || focusItem.benh?.ten_benh || '', hoSo),
+            tuKhoaNguCanhRieng,
+            canhBaoRieng: benh.canh_bao_rieng || '',
+            cacDongNguCanh: cacDongNguCanhRieng,
             khuVucApDung: khuVucHienThi,
             khuVucNguoiDung,
             danhSachBenhVienXepHang: evaluatedList
         };
     });
 
+    const tongUocTinhNhieuLuot = ketQua.length > 1 ? {
+        soLuot: ketQua.length,
+        tongChiPhiDuKien: ketQua.reduce((s, k) => s + (Number(k.chiPhiDuKien) || 0), 0),
+        tongTienBHYTTra: ketQua.reduce((s, k) => s + (Number(k.tienBHYTTra) || 0), 0),
+        tongTienDanTuTra: ketQua.reduce((s, k) => s + (Number(k.tienDanTuTra) || 0), 0),
+        chiTietTungLuot: ketQua.map((k, i) => ({
+            luot: i + 1,
+            tenBenh: k.benh?.ten_benh || `Lượt ${i + 1}`,
+            duocChiTra: k.trangThai === 'ĐẠT ĐIỀU KIỆN',
+            tyLeBHYT: Number(k.tyLeBHYT) || 0,
+            chiPhiDuKien: Number(k.chiPhiDuKien) || 0,
+            tienBHYTTra: Number(k.tienBHYTTra) || 0,
+            tienDanTuTra: Number(k.tienDanTuTra) || 0
+        }))
+    } : null;
+
     const topBV = benhVienMucTieu || ketQua[0]?.benhVien || selectedBV || allBV[0];
+    const isTier3OrHybrid = nguonDuLieu === 'GIAI_PHAP_3_AI' || nguonDuLieu === 'HYBRID_CSDL_AI';
+    const finalDoPhu = nguonDuLieu === 'GIAI_PHAP_3_AI' ? 48 : (nguonDuLieu === 'HYBRID_CSDL_AI' ? 52 : 95);
+    const missingNamesForAdmin = matchedBenhList
+        .filter(b => b._nguonLuot === 'GEMINI_AI')
+        .map(b => b.ten_benh)
+        .filter(Boolean);
 
     return {
         chiDoc: true,
         suDungHoSoCaNhan,
         nhanDoiTuongTraCuu: profileScope.nhanDoiTuong || '',
         nguon: nguonDuLieu,
-        giaiPhap3AI: nguonDuLieu === 'GIAI_PHAP_3_AI',
-        doPhuDuLieu: nguonDuLieu === 'GIAI_PHAP_3_AI' ? 48 : 92,
+        giaiPhap3AI: isTier3OrHybrid,
+        doPhuDuLieu: finalDoPhu,
         nguongToiThieu: NGUONG_DU_LIEU_NANG,
-        loaiDuLieuThieu: nguonDuLieu === 'GIAI_PHAP_3_AI' ? 'DANH_MUC_BENH' : 'KHONG',
+        loaiDuLieuThieu: isTier3OrHybrid ? 'DANH_MUC_BENH' : 'KHONG',
+        cacBenhThieuTrongPG: missingNamesForAdmin,
         openDataOnline: odResult.sourceOnline,
         gioVietNam,
         hoSo,
@@ -2556,6 +2826,8 @@ async function xuLyTraCuuQuyenLoiHopNhat({ maDinhDanh, query = '', maBenh = null
         hinhThuc: detectedHinhThuc,
         laCapCuu: detectedCapCuu,
         khamKhacDiaGioi: detectedKhacDiaGioi,
+        laNhieuLuotKham,
+        tongUocTinhNhieuLuot,
         ketQua
     };
 }
@@ -2603,12 +2875,28 @@ async function luuLichSuVaDanhGiaNguCanhAI(reqBody = {}, result = {}) {
                 ketQuaTomTat = `${gd.tieuDe || 'Giải pháp 3 AI'} • ${gd.badgeKetLuan || ''}`.trim();
                 dieuLuatApDung = gd.dieuLuatTrichDan || gd.luatDanChung?.dieu_khoan || '';
             } else if (firstKQ) {
-                const tenBenh = firstKQ.benh?.ten_benh || 'Khám chữa bệnh BHYT';
-                ketQuaTomTat = `${tenBenh} • BHYT ${firstKQ.tyLeBHYT ?? 0}% (${firstKQ.trangThai || ''})`;
-                dieuLuatApDung = firstKQ.previewChinhSach?.dieuLuatTrongTam?.dieuKhoan
-                    || firstKQ.luatDanChung?.dieu_khoan
-                    || firstKQ.benh?.dieu_luat_tham_chieu
-                    || '';
+                const allKQ = Array.isArray(result.ketQua) ? result.ketQua : [firstKQ];
+                if (allKQ.length > 1) {
+                    const tomTatTungLuot = allKQ.map((k, idx) =>
+                        `Lượt ${idx + 1}: ${k.benh?.ten_benh || 'Khám BHYT'} (${k.tyLeBHYT ?? 0}%)`
+                    ).join(' + ');
+                    const tongTuTra = Number(result.tongUocTinhNhieuLuot?.tongTienDanTuTra || 0);
+                    ketQuaTomTat = `${allKQ.length} lượt khám: ${tomTatTungLuot} • Tổng tự trả ~${tongTuTra.toLocaleString('vi-VN')} đ`;
+                    const uniqueLaws = [...new Set(allKQ.map(k =>
+                        k.previewChinhSach?.dieuLuatTrongTam?.dieuKhoan
+                        || k.luatDanChung?.dieu_khoan
+                        || k.benh?.dieu_luat_tham_chieu
+                        || ''
+                    ).filter(Boolean))];
+                    dieuLuatApDung = uniqueLaws.join(' + ').slice(0, 240);
+                } else {
+                    const tenBenh = firstKQ.benh?.ten_benh || 'Khám chữa bệnh BHYT';
+                    ketQuaTomTat = `${tenBenh} • BHYT ${firstKQ.tyLeBHYT ?? 0}% (${firstKQ.trangThai || ''})`;
+                    dieuLuatApDung = firstKQ.previewChinhSach?.dieuLuatTrongTam?.dieuKhoan
+                        || firstKQ.luatDanChung?.dieu_khoan
+                        || firstKQ.benh?.dieu_luat_tham_chieu
+                        || '';
+                }
                 if (!benhVienDoiChieu && result.suDungHoSoCaNhan !== false) {
                     benhVienDoiChieu = firstKQ.benhVien?.ten_benh_vien || '';
                 }
@@ -2629,12 +2917,28 @@ async function luuLichSuVaDanhGiaNguCanhAI(reqBody = {}, result = {}) {
             else if (result.nguon === 'TRA_CUU_KHU_VUC') loaiYDinh = 'TRA_CUU_KHU_VUC';
             else loaiYDinh = 'DISEASE_DB';
 
-            const tenBenh = firstKQ.benh?.ten_benh || 'Khám chữa bệnh BHYT';
-            ketQuaTomTat = `${tenBenh} • BHYT ${firstKQ.tyLeBHYT ?? 0}% (${firstKQ.trangThai || ''})`;
-            dieuLuatApDung = firstKQ.previewChinhSach?.dieuLuatTrongTam?.dieuKhoan
-                || firstKQ.luatDanChung?.dieu_khoan
-                || firstKQ.benh?.dieu_luat_tham_chieu
-                || '';
+            const allKQ = Array.isArray(result.ketQua) ? result.ketQua : [firstKQ];
+            if (allKQ.length > 1) {
+                const tomTatTungLuot = allKQ.map((k, idx) =>
+                    `Lượt ${idx + 1}: ${k.benh?.ten_benh || 'Khám BHYT'} (${k.tyLeBHYT ?? 0}%)`
+                ).join(' + ');
+                const tongTuTra = Number(result.tongUocTinhNhieuLuot?.tongTienDanTuTra || 0);
+                ketQuaTomTat = `${allKQ.length} lượt khám: ${tomTatTungLuot} • Tổng tự trả ~${tongTuTra.toLocaleString('vi-VN')} đ`;
+                const uniqueLaws = [...new Set(allKQ.map(k =>
+                    k.previewChinhSach?.dieuLuatTrongTam?.dieuKhoan
+                    || k.luatDanChung?.dieu_khoan
+                    || k.benh?.dieu_luat_tham_chieu
+                    || ''
+                ).filter(Boolean))];
+                dieuLuatApDung = uniqueLaws.join(' + ').slice(0, 240);
+            } else {
+                const tenBenh = firstKQ.benh?.ten_benh || 'Khám chữa bệnh BHYT';
+                ketQuaTomTat = `${tenBenh} • BHYT ${firstKQ.tyLeBHYT ?? 0}% (${firstKQ.trangThai || ''})`;
+                dieuLuatApDung = firstKQ.previewChinhSach?.dieuLuatTrongTam?.dieuKhoan
+                    || firstKQ.luatDanChung?.dieu_khoan
+                    || firstKQ.benh?.dieu_luat_tham_chieu
+                    || '';
+            }
             if (!benhVienDoiChieu && result.suDungHoSoCaNhan !== false) {
                 benhVienDoiChieu = firstKQ.benhVien?.ten_benh_vien || '';
             }
@@ -2677,23 +2981,43 @@ async function luuLichSuVaDanhGiaNguCanhAI(reqBody = {}, result = {}) {
             } catch {}
         }
 
-        // Nếu hệ thống vừa kích hoạt Giải pháp 3 AI do thiếu dữ liệu nặng (< 65%) -> chốt rõ điểm phủ < 65% để báo Admin bổ sung ngay!
+        // Nếu khớp chuẩn từ CSDL PostgreSQL (Tầng 1) -> chốt trực tiếp nguồn CSDL_POSTGRESQL (nhanh, chính xác, không gắn nhầm nhãn Gemini AI)
+        const laNguonCSDLChuan = !result.giaiPhap3AI
+            && ['DISEASE_DB', 'POLICY_QA_LUAT_CUNG', 'TRA_CUU_BENH_VIEN', 'TRA_CUU_KHU_VUC'].includes(loaiYDinh);
+
         let finalEval = baseline;
         let aiPromise = null;
         if (result.giaiPhap3AI) {
             const loaiThieu = result.loaiDuLieuThieu || (result.intent === 'POLICY_QA' ? 'VAN_BAN_LUAT' : 'DANH_MUC_BENH');
             const diemPhu = Number.isFinite(Number(result.doPhuDuLieu)) ? Number(result.doPhuDuLieu) : 45;
+            const isHybrid = result.nguon === 'HYBRID_CSDL_AI';
+            const missingNamesStr = Array.isArray(result.cacBenhThieuTrongPG) && result.cacBenhThieuTrongPG.length > 0
+                ? result.cacBenhThieuTrongPG.join(', ')
+                : (result.tuKhoaBenh || cauHoiLuu);
             const goiY = loaiThieu === 'VAN_BAN_LUAT'
                 ? `Thiếu dữ liệu nặng (<${NGUONG_DU_LIEU_NANG}%): Bổ sung quy định cho tình huống "${cauHoiLuu.slice(0, 110)}" vào bảng VAN_BAN_LUAT_BHYT để lần sau không cần AI Tầng 3.`
-                : `Thiếu dữ liệu nặng (<${NGUONG_DU_LIEU_NANG}%): Bổ sung bệnh/dịch vụ "${(result.tuKhoaBenh || cauHoiLuu).slice(0, 110)}" vào bảng DANH_MUC_BENH_BHYT để lần sau tra cứu chuẩn ngay từ CSDL.`;
+                : `Thiếu dữ liệu trong PostgreSQL (<${NGUONG_DU_LIEU_NANG}%): Bổ sung bệnh/dịch vụ "${missingNamesStr.slice(0, 120)}" vào bảng DANH_MUC_BENH_BHYT để lần sau tra cứu trực tiếp từ CSDL.`;
             finalEval = {
                 doChinhXacNguCanh: Math.min(diemPhu, NGUONG_DU_LIEU_NANG - 1),
                 mucDoTinCay: 'THIEU_NANG',
-                nguonDanhGia: 'GEMINI_AI',
-                lyDoPhanTichAI: `Độ phủ dữ liệu nội bộ chỉ đạt ${diemPhu}% (< ngưỡng ${NGUONG_DU_LIEU_NANG}%). Hệ thống đã tự động dùng Giải pháp 3 AI để hỗ trợ theo ngữ cảnh và chuyển về kho Admin bổ sung.`,
+                nguonDanhGia: isHybrid ? 'HYBRID_CSDL_AI' : 'GEMINI_AI',
+                lyDoPhanTichAI: isHybrid
+                    ? `Một phần đã có trong PostgreSQL nhưng còn thiếu "${missingNamesStr.slice(0, 100)}" (độ phủ ${diemPhu}% < ${NGUONG_DU_LIEU_NANG}%). Gemini AI đã xử lý phần còn thiếu và đẩy về Admin bổ sung.`
+                    : `Độ phủ dữ liệu nội bộ chỉ đạt ${diemPhu}% (< ngưỡng ${NGUONG_DU_LIEU_NANG}%). Hệ thống đã tự động dùng Giải pháp 3 AI để hỗ trợ theo ngữ cảnh và chuyển về kho Admin bổ sung.`,
                 thieuDuLieu: true,
                 loaiDuLieuThieu: loaiThieu,
                 goiYBoSung: goiY
+            };
+        } else if (laNguonCSDLChuan) {
+            finalEval = {
+                ...baseline,
+                doChinhXacNguCanh: Math.max(Number(baseline.doChinhXacNguCanh) || 92, 92),
+                mucDoTinCay: 'CAO',
+                nguonDanhGia: 'CSDL_POSTGRESQL',
+                lyDoPhanTichAI: 'Khớp trực tiếp dữ liệu chuẩn trong CSDL PostgreSQL (Tầng 1) — không cần gọi AI Tầng 3.',
+                thieuDuLieu: false,
+                loaiDuLieuThieu: 'KHONG',
+                goiYBoSung: ''
             };
         } else if (typeof chatboxRouter.danhGiaDoChinhXacNguCanhBangAI === 'function') {
             aiPromise = chatboxRouter.danhGiaDoChinhXacNguCanhBangAI(evalParams).catch(() => baseline);

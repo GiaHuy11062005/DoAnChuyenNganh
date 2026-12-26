@@ -791,6 +791,7 @@ router.get('/api/don-thu', async (req, res) => {
                    (SELECT ct.TRANG_THAI FROM CHI_TIET_XU_LY_DON_THU ct WHERE ct.MA_DON_THU = d.MA_DON_THU ORDER BY ct.NGAY_VA_GIO DESC, ct.MA_CHI_TIET DESC LIMIT 1) AS MOC_MOI_NHAT,
                    (SELECT ct.NOI_DUNG_XU_LY FROM CHI_TIET_XU_LY_DON_THU ct WHERE ct.MA_DON_THU = d.MA_DON_THU ORDER BY ct.NGAY_VA_GIO DESC, ct.MA_CHI_TIET DESC LIMIT 1) AS GHI_CHU_MOI_NHAT,
                    (SELECT p.MA_PHIEU FROM PHIEU_PHAN_HOI p WHERE p.MA_DON_THU = d.MA_DON_THU ORDER BY p.NGAY_PHAN_HOI DESC LIMIT 1) AS MA_PHIEU_PHAN_HOI,
+                   (SELECT p.TIEU_DE FROM PHIEU_PHAN_HOI p WHERE p.MA_DON_THU = d.MA_DON_THU ORDER BY p.NGAY_PHAN_HOI DESC LIMIT 1) AS TIEU_DE_PHAN_HOI,
                    (SELECT p.NOI_DUNG FROM PHIEU_PHAN_HOI p WHERE p.MA_DON_THU = d.MA_DON_THU ORDER BY p.NGAY_PHAN_HOI DESC LIMIT 1) AS NOI_DUNG_PHAN_HOI
             FROM DON_THU d
             LEFT JOIN NGUOI_DAN n ON d.MA_DINH_DANH = n.MA_DINH_DANH
@@ -1351,16 +1352,23 @@ router.post('/api/don-thu/:id/phan-hoi', async (req, res) => {
         const maDon = req.params.id;
         const maCanBo = String(req.body.maCanBo || '').trim();
         const vaiTro = String(req.body.vaiTro || '').trim();
-        const tieuDe = String(req.body.tieuDe || '').trim();
+        const tieuDeRaw = String(req.body.tieuDe || '').trim();
         const noiDung = String(req.body.noiDung || '').trim();
+        const ketQuaDuyet = String(req.body.ketQuaDuyet || 'CHAP_THUAN').trim().toUpperCase() === 'KHONG_CHAP_THUAN'
+            ? 'KHONG_CHAP_THUAN'
+            : 'CHAP_THUAN';
 
         if (vaiTro && vaiTro !== 'CAN_BO') {
             return res.status(403).json({ success: false, error: 'Chỉ Cán bộ chuyên môn phụ trách mới có quyền trả kết quả giải quyết.' });
         }
 
-        if (tieuDe.length < 5 || noiDung.length < 10) {
+        if (tieuDeRaw.length < 5 || noiDung.length < 10) {
             return res.status(400).json({ success: false, error: 'Vui lòng nhập đầy đủ tiêu đề và nội dung kết quả trả lời (ít nhất 10 ký tự).' });
         }
+
+        const isKhongChapThuan = ketQuaDuyet === 'KHONG_CHAP_THUAN';
+        const tieuDeClean = tieuDeRaw.replace(/^\[(Được chấp thuận|Không được chấp thuận)\]\s*/i, '');
+        const tieuDe = `${isKhongChapThuan ? '[Không được chấp thuận]' : '[Được chấp thuận]'} ${tieuDeClean}`;
 
         await client.query('BEGIN');
         const donRes = await client.query(`SELECT * FROM DON_THU WHERE MA_DON_THU = $1 FOR UPDATE`, [maDon]);
@@ -1391,14 +1399,16 @@ router.post('/api/don-thu/:id/phan-hoi', async (req, res) => {
             [maPhieu, maDon, cbInfo ? cbInfo.ma_can_bo : null, tieuDe, noiDung]
         );
         await client.query(`UPDATE DON_THU SET TRANG_THAI_HIEN_TAI = 'Đã hoàn thành' WHERE MA_DON_THU = $1`, [maDon]);
+        const trangThaiMoc = isKhongChapThuan ? 'Không được chấp thuận' : 'Đã hoàn thành (Được chấp thuận)';
+        const ketLuanLabel = isKhongChapThuan ? 'KHÔNG ĐƯỢC CHẤP THUẬN' : 'ĐƯỢC CHẤP THUẬN';
         await client.query(
             `INSERT INTO CHI_TIET_XU_LY_DON_THU (MA_DON_THU, MA_CAN_BO, TRANG_THAI, NOI_DUNG_XU_LY)
-             VALUES ($1, $2, 'Đã hoàn thành', $3)`,
-            [maDon, cbInfo ? cbInfo.ma_can_bo : null, `${cbLabel} đã hoàn tất xử lý và gửi Phiếu phản hồi ${maPhieu}: ${noiDung}`]
+             VALUES ($1, $2, $3, $4)`,
+            [maDon, cbInfo ? cbInfo.ma_can_bo : null, trangThaiMoc, `${cbLabel} đã kết luận ${ketLuanLabel} (${maPhieu}): ${noiDung}`]
         );
 
         await client.query('COMMIT');
-        res.json({ success: true, maPhieu });
+        res.json({ success: true, maPhieu, ketQuaDuyet });
     } catch (err) {
         await client.query('ROLLBACK');
         res.status(500).json({ success: false, error: err.message });

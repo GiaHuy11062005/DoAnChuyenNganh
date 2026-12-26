@@ -518,6 +518,7 @@ async function khoiTaoMuc1() {
     muc1LastKetQua = [];
     document.getElementById('muc1KetQuaContainer')?.replaceChildren();
     renderMuc1BenhVienPanel();
+    capNhatBangTrangThaiMuc1('IDLE');
 }
 
 // Đã bỏ khung banner "Quyền lợi tại cơ sở đang chọn" theo yêu cầu giao diện gọn tối giản
@@ -820,16 +821,64 @@ function chonCauHoiPhoBienMuc1(text, laCapCuu = false) {
     chonTinhHuongNhanhMuc1(text, laCapCuu ? 'NOI_TRU' : 'NGOAI_TRU', laCapCuu, null);
 }
 
-// Không tự động tra cứu khi người dùng đang gõ chữ — chỉ nhận diện khóa chế độ Ngoại trú/Nội trú và chỉ tra cứu khi bấm "Tra cứu" hoặc Enter
+// Phân tích ngữ cảnh hiển thị: chỉ hiện các mục quan trọng khi đúng ngữ cảnh người dùng hỏi
+function phanTichNguCanhHienThiMuc1(queryText = '', itemObj = null) {
+    const rawQ = String(queryText || itemObj?.cauHoiGoc || document.getElementById('muc1Query')?.value || '').trim();
+    const normQ = normalizeClient(rawQ);
+    const datDK = itemObj?.trangThai ? itemObj.trangThai === 'ĐẠT ĐIỀU KIỆN' : true;
+    const isDieu23 = itemObj?.trangThai === 'KHÔNG CHI TRẢ' && itemObj?.benh?.duoc_chi_tra === false;
+
+    // Khung giá áp dụng & phân biệt Công lập / Tư nhân CHỈ hiện khi người dùng hỏi về bệnh viện tư nhân / nhà nước / công lập / chênh lệch giá
+    const hoiVeCongLapTuNhan = /\b(tu nhan|benh vien tu|bv tu|quoc te|nha nuoc|cong lap|benh vien cong|bv cong|khung gia|chenh lech|dich vu tu)\b/.test(normQ);
+
+    // Chế độ Ngoại trú / Nội trú / Cấp cứu CHỈ hiện khi đúng ngữ cảnh có phụ thuộc chế độ khám
+    const hoiVeCheDoKham = !isDieu23 && (
+        Boolean(itemObj?.laCapCuu)
+        || Boolean(itemObj?.benh?.la_phau_thuat)
+        || /\b(ngoai tru|noi tru|nhap vien|nam vien|phau thuat|mo |sinh con|sinh mo|cap cuu|trai tuyen|tuyen tren|tuyen tinh|tuyen trung uong)\b/.test(normQ)
+        || itemObj?.nhanTuyen === 'Trái tuyến'
+    );
+
+    // Mục Giấy chuyển viện CHỈ hiện khi đúng ngữ cảnh (trái tuyến, khác nơi ở, 62 bệnh hiếm, chuyển tuyến, cấp cứu)
+    const hoiVeChuyenVien = !isDieu23 && (
+        Boolean(itemObj?.checklistGiayTo?.canGiayChuyenVien)
+        || Boolean(itemObj?.laBenhHiemNgheo)
+        || Boolean(itemObj?.khamKhacDiaGioi)
+        || /\b(trai tuyen|dung tuyen|chuyen vien|chuyen tuyen|thong tuyen|khac tinh|khac noi o|khac noi dang ky|tam tru|cong tac|sinh vien|62 benh|benh hiem|hiem ngheo|cap cuu|tuyen tren|cho ray|y duoc)\b/.test(normQ)
+    );
+
+    // Mục Giấy tờ cần mang CHỈ hiện khi hỏi thủ tục/giấy tờ/hoàn tiền/cấp cứu hoặc đi khám thuộc diện BHYT chi trả
+    const hoiVeGiayTo = !isDieu23 && (
+        /\b(giay to|thu tuc|mang theo|quen the|quen cccd|vneid|vssid|hoan tien|thanh toan truc tiep|het thuoc|cap cuu|chuyen vien|trai tuyen|gia han|doi the|doi noi dang ky)\b/.test(normQ)
+        || (Boolean(itemObj?.benh) && datDK)
+    );
+
+    return {
+        rawQ,
+        normQ,
+        isDieu23,
+        hoiVeCongLapTuNhan,
+        hoiVeCheDoKham,
+        hoiVeChuyenVien,
+        hoiVeGiayTo
+    };
+}
+
+// Đã bỏ thanh trạng thái 4 ô theo yêu cầu gọn giao diện người dân
+function capNhatBangTrangThaiMuc1() {}
+
+// Không tự động tra cứu khi người dùng đang gõ chữ — chỉ nhận diện khóa chế độ Ngoại trú/Nội trú + cập nhật bảng trạng thái ngay lập tức
 function onNhapTuKhoaMuc1() {
     const val = document.getElementById('muc1Query')?.value.trim() || '';
     const maBenh = document.getElementById('muc1SelectBenh')?.value || '';
     const benhObj = maBenh ? (muc1BenhList.find(b => b.ma_benh === maBenh) || null) : null;
     capNhatCheDoKhamThongMinh(val, benhObj, true, muc1SelectedCustomBV || null);
+    capNhatBangTrangThaiMuc1(val || maBenh ? 'TYPING' : 'IDLE', { benhObj });
 }
 
 function onDoiCheDoMuc1() {
     capNhatBannerBenhVienDangChon();
+    capNhatBangTrangThaiMuc1(muc1LastKetQua.length > 0 || muc1LastGiaiDapNhanh ? 'LOADING' : 'IDLE');
     // Chỉ tính lại nếu đã có kết quả tra cứu đang hiển thị; không tự tra cứu khi mới gõ chữ chưa bấm nút Tra cứu
     const daCoKetQua = Boolean(muc1LastKetQua.length > 0 || muc1LastGiaiDapNhanh);
     if (daCoKetQua) {
@@ -888,6 +937,7 @@ function onChonBenhMuc1() {
     const maBenh = document.getElementById('muc1SelectBenh').value;
     const benhObj = maBenh ? (muc1BenhList.find(b => b.ma_benh === maBenh) || null) : null;
     capNhatCheDoKhamThongMinh('', benhObj, true);
+    capNhatBangTrangThaiMuc1(maBenh ? 'TYPING' : 'IDLE', { benhObj });
     if (!maBenh) {
         muc1LastKetQua = [];
         muc1LocationMode = null;
@@ -957,7 +1007,115 @@ const BANG_BOI_VANG_DONG_QUAN_TRONG_LUAT = [
     /hưởng\s+(?:100%|95%|80%|40%)[^.;\n]*/gi
 ];
 
-function boiVangCacDongQuanTrong(lineText, explicitHighlight = '', allowFocusAttr = false) {
+// Bảng ánh xạ bôi vàng CHÍNH XÁC theo đúng ngữ cảnh câu hỏi của người dùng (không bôi vàng tràn lan khoản không liên quan)
+const BANG_BOI_VANG_THEO_NGU_CANH_CAU_HOI = [
+    {
+        matchQuery: /\b(tong quat|suc khoe dinh ky|kham suc khoe)\b/,
+        patterns: [
+            /Khám sức khỏe định kỳ,\s*xét nghiệm,\s*chẩn đoán thai không nhằm mục đích điều trị/gi,
+            /KHÔNG thuộc phạm vi chi trả của Quỹ BHYT theo Điều 23 Luật BHYT[^.\n]*/gi
+        ]
+    },
+    {
+        matchQuery: /\b(tham my|lam dep|can thi|lasik|khuc xa|mo mat can)\b/,
+        patterns: [
+            /Sử dụng dịch vụ thẩm mỹ;\s*điều trị lác và tật khúc xạ của mắt\s*\(trừ trẻ em dưới 18 tuổi theo quy định mới\)/gi,
+            /KHÔNG thuộc phạm vi chi trả của Quỹ BHYT theo Điều 23 Luật BHYT[^.\n]*/gi
+        ]
+    },
+    {
+        matchQuery: /\b(chan tay gia|mat gia|rang gia|kinh mat|may tro nghe|vat tu thay the)\b/,
+        patterns: [
+            /chân tay giả,\s*mắt giả,\s*răng giả,\s*kính mắt,\s*máy trợ nghe,\s*phương tiện trợ giúp vận động/gi,
+            /Thiết bị y tế thay thế ngoài danh mục theo Điều 23[^.\n]*/gi
+        ]
+    },
+    {
+        matchQuery: /\b(cap cuu|bat tinh|mat y thuc|tai nan)\b/,
+        patterns: [
+            /Được hưởng trọn mức hưởng đúng quy định tại bất kỳ cơ sở KCB nào trên toàn quốc khi xuất trình thông tin thẻ BHYT trước khi kết thúc đợt điều trị/gi,
+            /được tiếp nhận khám chữa bệnh tại bất kỳ cơ sở y tế nào và phải xuất trình thông tin thẻ BHYT cùng giấy tờ nhân thân trước khi kết thúc đợt điều trị để hưởng đầy đủ quyền lợi/gi,
+            /Cấp cứu mất ý thức[^.\n]*/gi
+        ]
+    },
+    {
+        matchQuery: /\b(5 nam|nam lien tuc|mien cung chi tra|6 thang)\b/,
+        patterns: [
+            /5 năm liên tục trở lên và (?:có số tiền|tổng số tiền) cùng chi trả[^.\n]*?được hưởng 100% chi phí trong phạm vi được hưởng(?:\s+cho phần còn lại của năm)?/gi
+        ]
+    },
+    {
+        matchQuery: /\b(62 benh|benh hiem|hiem ngheo|ung thu|chay than|ghep tang)\b/,
+        patterns: [
+            /được lên thẳng cơ sở cấp cơ bản hoặc cấp chuyên sâu mà không cần phiếu chuyển cơ sở KCB và hưởng 100% mức hưởng thẻ/gi
+        ]
+    },
+    {
+        matchQuery: /\b(hoan tien|thanh toan truc tiep|het thuoc|mua thuoc ngoai|thong tu 22)\b/,
+        patterns: [
+            /Tự mua thuốc thuộc Danh mục thuốc hiếm hoặc thiết bị y tế loại C,\s*D theo chỉ định bác sĩ khi cơ sở y tế không có sẵn do đang đấu thầu\s*\(Thông tư 22\/2024\/TT-BYT\)/gi,
+            /Hóa đơn tài chính hợp pháp có mộc đỏ,\s*Bảng kê chi phí,\s*Giấy ra viện và Đơn thuốc\/Phiếu chỉ định của bác sĩ/gi
+        ]
+    },
+    {
+        matchQuery: /\b(phau thuat|mo |vat tu|stent|nep vit|khop nhan tao)\b/,
+        patterns: [
+            /thuộc danh mục do Bộ trưởng Bộ Y tế ban hành theo đúng mức hưởng ghi trên thẻ\s*\([^)]+\)/gi,
+            /Phần chênh lệch vượt mức trần thanh toán\s*\(nếu có\)\s*của thiết bị y tế kỹ thuật cao/gi
+        ]
+    },
+    {
+        matchQuery: /\b(gia han|doi the|doi noi dang ky|chuyen noi dang ky|15 ngay|tk1)\b/,
+        patterns: [
+            /không bị gián đoạn mốc 5 năm liên tục/gi,
+            /thay đổi nơi đăng ký khám chữa bệnh ban đầu vào 15 ngày đầu của mỗi quý\s*\([^)]+\)\s*bằng Tờ khai Mẫu TK1-TS/gi
+        ]
+    },
+    {
+        matchQuery: /\b(dung chung|muon the|chuyen nhuong)\b/,
+        patterns: [
+            /Thẻ bảo hiểm y tế không được cho mượn hoặc chuyển nhượng cho người khác sử dụng/gi,
+            /không được cho mượn[^.\n]*/gi
+        ]
+    },
+    {
+        matchQuery: /\b(30 ngay|moi mua|vua dang ky|hieu luc)\b/,
+        patterns: [
+            /có giá trị sử dụng sau 30 ngày kể từ ngày đóng[^.;\n]*/gi
+        ]
+    },
+    {
+        matchQuery: /\b(kham rang|dieu tri rang|kham mat|da day|noi soi|tai mui hong|da lieu|tim mach|huyet ap|tieu duong|kham thai|sinh con|x quang|sieu am|xet nghiem|dieu 21)\b/,
+        patterns: [
+            /khám bệnh,\s*chữa bệnh,\s*phục hồi chức năng,\s*khám thai định kỳ,\s*sinh con/gi,
+            /thuộc danh mục do Bộ trưởng Bộ Y tế ban hành theo đúng mức hưởng ghi trên thẻ\s*\([^)]+\)/gi,
+            /được Quỹ BHYT chi trả[^.\n]*/gi
+        ]
+    },
+    {
+        matchQuery: /\b(trai tuyen|khac noi|khac tinh|chuyen vien|thong tuyen|tuyen tren|cho ray|y duoc)\b/,
+        patterns: [
+            /Điều trị nội trú tại cơ sở cấp cơ bản:\s*hưởng 100% mức hưởng/gi,
+            /Điều trị nội trú tại cơ sở cấp chuyên sâu:\s*hưởng 40% mức hưởng/gi,
+            /không cần (?:giấy|phiếu) chuyển[^.;\n]*/gi
+        ]
+    }
+];
+
+function chonBoRegexBoiVangTheoNguCanh(contextQuery = '') {
+    const normCtx = normalizeClient(contextQuery || '');
+    if (!normCtx) return BANG_BOI_VANG_DONG_QUAN_TRONG_LUAT;
+
+    const matchedPatterns = [];
+    for (const rule of BANG_BOI_VANG_THEO_NGU_CANH_CAU_HOI) {
+        if (rule.matchQuery.test(normCtx)) {
+            matchedPatterns.push(...rule.patterns);
+        }
+    }
+    return matchedPatterns.length > 0 ? matchedPatterns : BANG_BOI_VANG_DONG_QUAN_TRONG_LUAT;
+}
+
+function boiVangCacDongQuanTrong(lineText, explicitHighlight = '', allowFocusAttr = false, contextQuery = '') {
     const raw = String(lineText || '');
     if (!raw) return '';
     const ranges = [];
@@ -970,7 +1128,11 @@ function boiVangCacDongQuanTrong(lineText, explicitHighlight = '', allowFocusAtt
         }
     }
 
-    for (const re of BANG_BOI_VANG_DONG_QUAN_TRONG_LUAT) {
+    const activePatterns = contextQuery
+        ? chonBoRegexBoiVangTheoNguCanh(contextQuery)
+        : BANG_BOI_VANG_DONG_QUAN_TRONG_LUAT;
+
+    for (const re of activePatterns) {
         re.lastIndex = 0;
         let m;
         while ((m = re.exec(raw)) !== null) {
@@ -1008,16 +1170,16 @@ function boiVangCacDongQuanTrong(lineText, explicitHighlight = '', allowFocusAtt
     return html;
 }
 
-function boiVangDoanVanBan(fullText, doanBoiVang, isFocus = false) {
+function boiVangDoanVanBan(fullText, doanBoiVang, isFocus = false, contextQuery = '') {
     const raw = String(fullText || '');
     const highlight = String(doanBoiVang || '').trim();
     if (highlight && raw.toLowerCase().includes(highlight.toLowerCase())) {
-        return boiVangCacDongQuanTrong(raw, highlight, isFocus);
+        return boiVangCacDongQuanTrong(raw, highlight, isFocus, contextQuery);
     }
-    return boiVangCacDongQuanTrong(raw, '', isFocus);
+    return boiVangCacDongQuanTrong(raw, '', isFocus, contextQuery);
 }
 
-function renderNoiDungVanBanCoCauTruc(rawText, doanBoiVang = '', isFocus = false) {
+function renderNoiDungVanBanCoCauTruc(rawText, doanBoiVang = '', isFocus = false, contextQuery = '') {
     const text = String(rawText || '').trim();
     if (!text) return '';
 
@@ -1026,7 +1188,7 @@ function renderNoiDungVanBanCoCauTruc(rawText, doanBoiVang = '', isFocus = false
     let focusedUsed = false;
 
     const apDungHighlightDong = (lineText) => {
-        const result = boiVangCacDongQuanTrong(lineText, dungExplicit, isFocus && !focusedUsed);
+        const result = boiVangCacDongQuanTrong(lineText, dungExplicit, isFocus && !focusedUsed, contextQuery);
         if (isFocus && !focusedUsed && result.includes('data-focus-mark="true"')) {
             focusedUsed = true;
         }
@@ -1157,7 +1319,10 @@ function renderBadgeTrangThaiHoatDong(tt) {
 
 let muc1OwnershipFilter = 'ALL'; // 'ALL' | 'CONG_LAP' | 'TU_NHAN'
 let muc1HospitalPromptState = 'ASK'; // 'ASK' | 'SHOW_OPTIONS' | 'DISMISSED'
+let muc1LastDetectedDistrict = '';
 let muc1LastDanhGiaAI = null;
+let muc1LastTongUocTinh = null;
+let muc1CollapsedLuotSet = new Set();
 let muc1LichSuTraCuu = [];
 
 // Đã bỏ ô Tag % chính xác ngữ cảnh ở phía người dân để giao diện gọn rõ, dễ hiểu
@@ -1199,13 +1364,20 @@ function renderLichSuTraCuuMuc1() {
             nguonDanhGia: item.nguon_danh_gia,
             lyDoPhanTichAI: item.ly_do_phan_tich_ai
         }, true);
+        const isHybridAnswer = item.nguon_danh_gia === 'HYBRID_CSDL_AI';
+        const isGeminiAnswer = ['GIAI_PHAP_3_AI', 'POLICY_QA_AI', 'DISEASE_AI_NGAM'].includes(item.loai_y_dinh);
+        const sourceBadgeHtml = isHybridAnswer
+            ? '<span class="px-1.5 py-0.5 rounded bg-violet-50 text-violet-900 border border-violet-300 text-[10px] font-bold">🔀 CSDL + GEMINI AI</span>'
+            : (isGeminiAnswer
+                ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">✨ GEMINI AI</span>'
+                : '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-300 text-[10px] font-bold">🗄️ CSDL</span>');
         return `
             <div class="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div class="min-w-0 space-y-1">
                     <div class="flex flex-wrap items-center gap-1.5">
                         <span class="font-bold text-xs text-slate-950">${escapeHTML(item.cau_hoi_tra_cuu)}</span>
                         ${tagHtml}
-                        ${item.nguon_danh_gia === 'GEMINI_AI' ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-semibold">✨ Gemini AI</span>' : ''}
+                        ${sourceBadgeHtml}
                     </div>
                     <div class="text-[11px] text-slate-600 line-clamp-1">
                         ${escapeHTML(item.ket_qua_tom_tat || '')}${item.dieu_luat_ap_dung ? ` • ${escapeHTML(item.dieu_luat_ap_dung)}` : ''}${tg ? ` • ${escapeHTML(tg)}` : ''}
@@ -1250,6 +1422,8 @@ function tatKetQuaTraCuuMuc1() {
     muc1LastKetQua = [];
     muc1LastGiaiDapNhanh = null;
     muc1LastDanhGiaAI = null;
+    muc1LastTongUocTinh = null;
+    muc1CollapsedLuotSet = new Set();
     muc1LocationMode = null;
     muc1HospitalPromptState = 'ASK';
     muc1BenhVienErrorMsg = '';
@@ -1273,6 +1447,7 @@ function tatKetQuaTraCuuMuc1() {
     document.getElementById('muc1CheDoNote')?.classList.add('hidden');
     document.getElementById('muc1KetQuaContainer')?.replaceChildren();
     renderMuc1BenhVienPanel();
+    capNhatBangTrangThaiMuc1('IDLE');
 }
 
 function moPopupXacNhanTatChinhSachBV() {
@@ -1289,10 +1464,27 @@ function xacNhanTatChinhSachBV(dongYTat) {
     // Nếu chọn Không (No) -> giữ nguyên dòng câu hỏi Yes/No như cũ
 }
 
+function chonXemBenhVienTheoCauHoiMuc1() {
+    muc1LocationMode = 'EXPLICIT';
+    muc1BenhVienErrorMsg = '';
+    renderMuc1BenhVienPanel(0);
+}
+
 function renderHopHoiXemBenhVienVaChinhSachHTML(khongDungHoSoCaNhan, subDK, errHtml = '') {
-    if (muc1HospitalPromptState === 'DISMISSED') return '';
+    if (muc1HospitalPromptState === 'DISMISSED') {
+        return `
+            <div class="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                <span>🏥 Đã thu gọn phần tìm bệnh viện &amp; bản đồ bên dưới.</span>
+                <button type="button" onclick="quayLaiHoiYesNoMuc1()"
+                    class="font-bold text-sky-800 hover:underline">
+                    Mở lại tùy chọn Có / Không &rarr;
+                </button>
+            </div>
+        `;
+    }
 
     if (muc1HospitalPromptState === 'SHOW_OPTIONS') {
+        const hasDetectedArea = Boolean(muc1LastDetectedDistrict && muc1LastKetQua.length > 0);
         return `
             <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1315,6 +1507,16 @@ function renderHopHoiXemBenhVienVaChinhSachHTML(khongDungHoSoCaNhan, subDK, errH
                     </div>
                 </div>
                 ${errHtml}
+                ${hasDetectedArea ? `
+                    <button type="button" onclick="chonXemBenhVienTheoCauHoiMuc1()"
+                        class="w-full text-left p-2.5 rounded-xl border-2 border-sky-300 bg-sky-50/70 hover:bg-sky-50 hover:border-sky-600 transition-all flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-sky-950">🏥 Xem danh sách bệnh viện tại ${escapeHTML(muc1LastDetectedDistrict)} (theo câu hỏi)</div>
+                            <div class="text-[11px] text-sky-800 truncate mt-0.5">Hiển thị các bệnh viện Công lập &amp; Tư nhân tại khu vực bạn vừa nêu</div>
+                        </div>
+                        <span class="text-[11px] font-bold text-sky-800 shrink-0">Xem ngay &rarr;</span>
+                    </button>
+                ` : ''}
                 <button type="button" onclick="chonViTriCuaToiMuc1()"
                     class="w-full text-left p-2.5 rounded-xl border border-slate-300 bg-white hover:bg-sky-50 hover:border-sky-600 transition-all flex items-center justify-between gap-2">
                     <div class="min-w-0">
@@ -1897,11 +2099,12 @@ function renderGiaiThichDeHieuListHTML() {
     return '';
 }
 
-function renderDieuLuatTrongTamBoxHTML(tieuDeDieu, noiDung, doanBoiVang, onClickFull = '') {
+function renderDieuLuatTrongTamBoxHTML(tieuDeDieu, noiDung, doanBoiVang, onClickFull = '', contextQuery = '') {
     if (!noiDung) return '';
     const cleanTieuDe = lamSachChinhTaClient(tieuDeDieu || 'Luật BHYT');
     const cleanNoiDung = lamSachChinhTaClient(noiDung);
     const cleanBoiVang = lamSachChinhTaClient(doanBoiVang || '');
+    const activeQuery = String(contextQuery || document.getElementById('muc1Query')?.value || '').trim();
 
     const rawLines = cleanNoiDung.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const bodyLines = [];
@@ -1916,7 +2119,7 @@ function renderDieuLuatTrongTamBoxHTML(tieuDeDieu, noiDung, doanBoiVang, onClick
     });
 
     const bodyHtml = bodyLines.length > 0
-        ? `<div class="text-slate-900 leading-relaxed text-xs space-y-1">${bodyLines.map(l => `<p>${boiVangDoanVanBan(l, cleanBoiVang, false)}</p>`).join('')}</div>`
+        ? `<div class="text-slate-900 leading-relaxed text-xs space-y-1">${bodyLines.map(l => `<p>${boiVangDoanVanBan(l, cleanBoiVang, false, activeQuery)}</p>`).join('')}</div>`
         : '';
     const notesHtml = noteLines.map(n => `
         <div class="mt-1.5 px-3 py-2 rounded-lg bg-red-50/85 border-l-4 border-red-600 text-xs text-red-700 font-medium leading-relaxed">
@@ -2039,6 +2242,7 @@ function renderTheKetQua3DongChotHTML(item, diseaseIdx = 0) {
         : ['CCCD gắn chip hoặc ứng dụng VNeID mức độ 2 (thay thế hoàn toàn thẻ BHYT giấy)'];
 
     const khongDungHoSoCaNhan = item.suDungHoSoCaNhan === false || Boolean(cl.laHoSoNguCanh);
+    const ctx = phanTichNguCanhHienThiMuc1(item.cauHoiGoc || '', item);
     const contextBullets = [];
     const extracted = Array.isArray(item.cacDongNguCanh) ? item.cacDongNguCanh : [];
     if (extracted.length > 1) {
@@ -2047,14 +2251,15 @@ function renderTheKetQua3DongChotHTML(item, diseaseIdx = 0) {
         contextBullets.push({
             tuKhoaBoiDen: tenBenh,
             noiDung: datDK
-                ? `Thuộc phạm vi BHYT chi trả ${item.tyLeBHYT}% (~${formatVND(item.tienBHYTTra)}), dự kiến tự trả ~${formatVND(item.tienDanTuTra)} (${item.nhanTuyen}).`
+                ? `Thuộc phạm vi BHYT chi trả ${item.tyLeBHYT}% (~${formatVND(item.tienBHYTTra)}), dự kiến tự trả ~${formatVND(item.tienDanTuTra)}${ctx.hoiVeChuyenVien ? ` (${item.nhanTuyen})` : ''}.`
                 : `Không thuộc phạm vi BHYT chi trả (0%), dự kiến tự thanh toán ~${formatVND(item.chiPhiDuKien)}.`
         });
     }
     const loaiCoSoText = item.nhanHangCoSo || (item.laTuNhan ? 'BV Tư nhân' : 'Nhà nước • Công lập');
-    if (!khongDungHoSoCaNhan || Boolean(item.laBenhVienDangHoi) || muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE') {
+    // Chỉ hiển thị dòng khung giá Công lập / Tư nhân khi người dùng thực sự hỏi về BV tư nhân / nhà nước
+    if (ctx.hoiVeCongLapTuNhan && (!khongDungHoSoCaNhan || Boolean(item.laBenhVienDangHoi) || muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE')) {
         contextBullets.push({
-            tuKhoaBoiDen: `Cơ sở đối chiếu — ${bv.ten_benh_vien || 'Bệnh viện'} (${loaiCoSoText})`,
+            tuKhoaBoiDen: `Khung giá áp dụng — ${bv.ten_benh_vien || 'Bệnh viện'} (${loaiCoSoText})`,
             noiDung: Number(item.chenhLechDichVu) > 0
                 ? `${cap2025}. Quỹ BHYT trả trên khung giá công lập (${formatVND(item.tienBHYTTra)}); có phần chênh lệch dịch vụ tư nhân ~${formatVND(item.chenhLechDichVu)}.`
                 : `${cap2025}. Áp dụng khung giá BHYT Nhà nước, không phát sinh phụ thu chênh lệch tư nhân.`
@@ -2062,44 +2267,40 @@ function renderTheKetQua3DongChotHTML(item, diseaseIdx = 0) {
     }
 
     return `
-        <div class="bg-white border-2 ${datDK ? 'border-sky-300' : 'border-rose-300'} rounded-2xl p-4 space-y-3 shadow-xs">
-            <div class="flex flex-wrap justify-between items-start gap-2 border-b border-slate-100 pb-2.5">
+        <div class="relative bg-white border-2 ${datDK ? 'border-sky-300' : 'border-rose-300'} rounded-2xl p-4 space-y-3 shadow-xs">
+            <button type="button" onclick="tatKetQuaTraCuuMuc1()"
+                title="Đóng kết quả tra cứu"
+                aria-label="Đóng kết quả tra cứu"
+                class="absolute top-3 right-3 w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 border border-slate-200 hover:border-rose-300 flex items-center justify-center text-sm font-bold leading-none transition-colors">
+                ✕
+            </button>
+            <div class="flex flex-wrap justify-between items-start gap-2 pr-9 border-b border-slate-100 pb-2.5">
                 <div class="space-y-0.5 min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-[11px] font-bold uppercase tracking-wide text-sky-800">Kết quả tra cứu theo ngữ cảnh (1 bệnh • 1 điều luật)</span>
+                        <span class="text-[11px] font-bold uppercase tracking-wide text-sky-800">Kết quả tính toán &amp; quyền lợi BHYT</span>
                         ${renderTagDoChinhXacAIHTML(muc1LastDanhGiaAI)}
                         ${khongDungHoSoCaNhan ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">👥 ${escapeHTML(item.nhanDoiTuongTraCuu || 'Tra cứu theo ngữ cảnh — không áp hồ sơ tài khoản')}</span>` : ''}
                     </div>
-                    <h3 class="font-bold text-base text-slate-950 leading-snug">${escapeHTML(tenBenh)}</h3>
                     ${(!khongDungHoSoCaNhan || Boolean(item.laBenhVienDangHoi) || muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE') ? `
-                        <div class="text-xs text-slate-600">
+                        <div class="text-xs text-slate-700">
                             Cơ sở đối chiếu: <strong class="text-slate-950">${escapeHTML(bv.ten_benh_vien || '')}</strong>
-                            <span> • ${escapeHTML(cap2025)}</span>
-                            <span> • <strong class="${item.nhanTuyen === 'Đúng tuyến' ? 'text-emerald-800' : 'text-amber-800'}">${escapeHTML(item.nhanTuyen || '')}</strong></span>
+                            ${ctx.hoiVeChuyenVien ? `<span> • <strong class="${item.nhanTuyen === 'Đúng tuyến' ? 'text-emerald-800' : 'text-amber-800'}">${escapeHTML(item.nhanTuyen || '')}</strong></span>` : ''}
                         </div>
                     ` : `
                         <div class="text-xs text-indigo-900 font-medium">
-                            Đối chiếu theo ngữ cảnh người được hỏi (không gán bệnh viện nơi ĐK của tài khoản đang đăng nhập).
+                            Đối chiếu theo ngữ cảnh người được hỏi.
                         </div>
                     `}
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <span class="px-3 py-1 rounded-full text-xs font-extrabold ${datDK ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-rose-100 text-rose-900 border border-rose-300'}">
-                        ${datDK ? `✓ BHYT TRẢ ${item.tyLeBHYT}%` : '✕ KHÔNG CHI TRẢ (0%)'}
-                    </span>
-                    <button type="button" onclick="tatKetQuaTraCuuMuc1()"
-                        title="Tắt phần kết quả tra cứu này"
-                        class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 hover:border-rose-300 transition-colors">
-                        ✕ Tắt
-                    </button>
-                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold shrink-0 ${datDK ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-rose-100 text-rose-900 border border-rose-300'}">
+                    ${datDK ? `✓ BHYT TRẢ ${item.tyLeBHYT}%` : '✕ KHÔNG CHI TRẢ (0%)'}
+                </span>
             </div>
 
-            <!-- BỘ KHUNG 3 BƯỚC CHỐT LỚN, DỄ ĐỌC -->
+            <!-- CÁC MỤC CHỈ HIỂN THỊ KHI ĐÚNG NGỮ CẢNH NGƯỜI DÙNG HỎI -->
             <div class="space-y-2.5">
-                <!-- Bước 1: Mức BHYT chi trả & Chính sách theo ngữ cảnh (chấm tròn xuống hàng + bôi đen từ khóa bệnh) -->
                 <div class="p-3 rounded-xl ${datDK ? 'bg-emerald-50/80 border border-emerald-300' : 'bg-rose-50/80 border border-rose-300'} space-y-1">
-                    <div class="text-[11px] font-bold uppercase tracking-wide ${datDK ? 'text-emerald-900' : 'text-rose-900'}">1. Mức BHYT chi trả &amp; Chính sách áp dụng theo ngữ cảnh</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wide ${datDK ? 'text-emerald-900' : 'text-rose-900'}">Mức BHYT chi trả &amp; ước tính chi phí</div>
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <div class="text-base font-extrabold ${datDK ? 'text-emerald-950' : 'text-rose-900'}">
                             ${datDK ? `Quỹ BHYT trả ${item.tyLeBHYT}% (~${formatVND(item.tienBHYTTra)})` : 'Quỹ BHYT trả 0% (0 đ)'}
@@ -2110,23 +2311,227 @@ function renderTheKetQua3DongChotHTML(item, diseaseIdx = 0) {
                         </div>
                     </div>
                     ${renderDanhSachDauTronNguCanhHTML(contextBullets)}
-                    ${item.canhBaoPhauThuat ? `<div class="text-[11px] text-amber-950 font-semibold pt-1">⚠️ ${escapeHTML(item.canhBaoPhauThuat)}</div>` : ''}
+                    ${item.canhBaoRieng ? `<div class="text-[11px] text-red-700 font-semibold pt-1">* Lưu ý: ${escapeHTML(item.canhBaoRieng)}</div>` : ''}
+                    ${item.canhBaoPhauThuat ? `<div class="text-[11px] text-red-700 font-semibold pt-1">* Lưu ý: ${escapeHTML(item.canhBaoPhauThuat)}</div>` : ''}
                 </div>
 
-                <!-- Bước 2: Giấy chuyển viện (phụ thuộc trực tiếp nơi ĐK BHYT cá nhân) -->
-                ${renderBadgeBuoc2ChuyenVienHTML(cl, isDieu23)}
+                ${ctx.hoiVeChuyenVien ? renderBadgeBuoc2ChuyenVienHTML(cl, isDieu23) : ''}
 
-                <!-- Bước 3: Giấy tờ cần mang theo -->
-                <div class="p-3 rounded-xl bg-sky-50/80 border border-sky-200 space-y-1">
-                    <div class="text-[11px] font-bold uppercase tracking-wide text-sky-950">3. Giấy tờ cần mang theo khi đi khám</div>
-                    <ul class="space-y-1 text-xs font-semibold text-slate-950">
-                        ${giayToList.map(g => `<li class="flex items-start gap-1.5"><span class="text-sky-700 shrink-0">🪪</span><span>${escapeHTML(g)}</span></li>`).join('')}
-                    </ul>
-                </div>
+                ${ctx.hoiVeGiayTo ? `
+                    <div class="p-3 rounded-xl bg-sky-50/80 border border-sky-200 space-y-1">
+                        <div class="text-[11px] font-bold uppercase tracking-wide text-sky-950">Giấy tờ cần mang theo khi đi khám</div>
+                        <ul class="space-y-1 text-xs font-semibold text-slate-950">
+                            ${giayToList.map(g => `<li class="flex items-start gap-1.5"><span class="text-sky-700 shrink-0">🪪</span><span>${escapeHTML(g)}</span></li>`).join('')}
+                        </ul>
+                    </div>
+                ` : ''}
             </div>
 
-            <!-- CHỈ 1 ĐIỀU LUẬT TRỌNG TÂM + BÔI VÀNG CÂU QUYẾT ĐỊNH -->
-            ${renderDieuLuatTrongTamBoxHTML(luat1.dieuKhoan, luat1.noiDung, luat1.doanBoiVang, `moPopupPreviewChinhSach(${diseaseIdx}, 0)`)}
+            <!-- ĐIỀU LUẬT TRỌNG TÂM + BÔI VÀNG + LƯU Ý ĐỎ -->
+            ${renderDieuLuatTrongTamBoxHTML(luat1.dieuKhoan, luat1.noiDung, luat1.doanBoiVang, `moPopupPreviewChinhSach(${diseaseIdx}, 0)`, item.tuKhoaNguCanhRieng || item.cauHoiGoc || '')}
+        </div>
+    `;
+}
+
+function toggleThuGonLuotKhamMuc1(idx) {
+    const bodyEl = document.getElementById(`muc1-luot-body-${idx}`);
+    const headerEl = document.getElementById(`muc1-luot-header-${idx}`);
+    const iconEl = document.getElementById(`muc1-luot-chevron-${idx}`);
+    const btnEl = document.getElementById(`muc1-luot-toggle-btn-${idx}`);
+    if (!bodyEl) return;
+
+    const isNowCollapsed = !muc1CollapsedLuotSet.has(idx);
+    if (isNowCollapsed) {
+        muc1CollapsedLuotSet.add(idx);
+        bodyEl.classList.add('hidden');
+        if (headerEl) {
+            headerEl.classList.remove('border-b', 'border-slate-100', 'pb-2.5');
+        }
+        if (iconEl) iconEl.classList.remove('rotate-180');
+        if (btnEl) {
+            btnEl.title = `Mở rộng chi tiết Lượt ${idx + 1}`;
+            btnEl.setAttribute('aria-expanded', 'false');
+        }
+    } else {
+        muc1CollapsedLuotSet.delete(idx);
+        bodyEl.classList.remove('hidden');
+        if (headerEl) {
+            headerEl.classList.add('border-b', 'border-slate-100', 'pb-2.5');
+        }
+        if (iconEl) iconEl.classList.add('rotate-180');
+        if (btnEl) {
+            btnEl.title = `Thu gọn chi tiết Lượt ${idx + 1}`;
+            btnEl.setAttribute('aria-expanded', 'true');
+        }
+    }
+}
+
+// Hiển thị nhiều lượt khám / nhiều loại bệnh (tách riêng từng khung theo đúng giao diện khung chuẩn + nốt tròn góc trái theo từng bệnh + 1 ô Tổng ước tính gọn)
+function renderKhungNhieuLuotKhamHTML(ketQuaList = [], tongUocTinh = null) {
+    if (!Array.isArray(ketQuaList) || ketQuaList.length <= 1) {
+        return ketQuaList[0] ? renderTheKetQua3DongChotHTML(ketQuaList[0], 0) : '';
+    }
+
+    const totalChiPhi = Number(tongUocTinh?.tongChiPhiDuKien ?? ketQuaList.reduce((s, k) => s + (Number(k.chiPhiDuKien) || 0), 0));
+    const totalBHYT = Number(tongUocTinh?.tongTienBHYTTra ?? ketQuaList.reduce((s, k) => s + (Number(k.tienBHYTTra) || 0), 0));
+    const totalTuTra = Number(tongUocTinh?.tongTienDanTuTra ?? ketQuaList.reduce((s, k) => s + (Number(k.tienDanTuTra) || 0), 0));
+
+    const cardsHtml = ketQuaList.map((item, idx) => {
+        const datDK = item.trangThai === 'ĐẠT ĐIỀU KIỆN';
+        const tenBenh = item.benh?.ten_benh || `Lượt khám ${idx + 1}`;
+        const bv = item.benhVien || {};
+        const cl = item.checklistGiayTo || {};
+        const isDieu23 = !datDK && item.benh?.duoc_chi_tra === false;
+        const khongDungHoSoCaNhan = item.suDungHoSoCaNhan === false || Boolean(cl.laHoSoNguCanh);
+        const ctx = phanTichNguCanhHienThiMuc1(item.cauHoiGoc || '', item);
+
+        const luat1 = item.previewChinhSach?.dieuLuatTrongTam || {
+            dieuKhoan: item.luatDanChung?.dieu_khoan || 'Điều 22 Luật BHYT',
+            noiDung: item.luatDanChung?.noi_dung_quyen_loi || '',
+            doanBoiVang: item.doanBoiVang || ''
+        };
+        const contextBullets = (Array.isArray(item.cacDongNguCanh) && item.cacDongNguCanh.length > 0)
+            ? item.cacDongNguCanh
+            : [{
+                tuKhoaBoiDen: tenBenh,
+                noiDung: datDK
+                    ? `Thuộc phạm vi BHYT chi trả ${item.tyLeBHYT}% (~${formatVND(item.tienBHYTTra)}), dự kiến tự trả ~${formatVND(item.tienDanTuTra)}.`
+                    : `Không thuộc phạm vi BHYT chi trả (0%), dự kiến tự thanh toán ~${formatVND(item.chiPhiDuKien)}.`
+            }];
+
+        const dotColorCls = datDK
+            ? 'bg-emerald-500 ring-emerald-100'
+            : 'bg-rose-500 ring-rose-100';
+        const luotLabelCls = datDK ? 'text-emerald-800' : 'text-rose-700';
+        const isCollapsed = muc1CollapsedLuotSet.has(idx);
+
+        const chevronBtnHtml = `
+            <button type="button" id="muc1-luot-toggle-btn-${idx}" onclick="toggleThuGonLuotKhamMuc1(${idx})"
+                title="${isCollapsed ? `Mở rộng chi tiết Lượt ${idx + 1}` : `Thu gọn chi tiết Lượt ${idx + 1}`}"
+                aria-label="${isCollapsed ? `Mở rộng Lượt ${idx + 1}` : `Thu gọn Lượt ${idx + 1}`}"
+                aria-expanded="${isCollapsed ? 'false' : 'true'}"
+                class="w-7 h-7 rounded-full bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-800 border border-slate-200 hover:border-sky-300 flex items-center justify-center transition-colors">
+                <svg id="muc1-luot-chevron-${idx}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
+                    class="w-4 h-4 transition-transform duration-200 ${isCollapsed ? '' : 'rotate-180'}">
+                    <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                </svg>
+            </button>
+        `;
+
+        const topRightControlsHtml = idx === 0
+            ? `
+                <div class="absolute top-3 right-3 flex items-center gap-1.5">
+                    ${chevronBtnHtml}
+                    <button type="button" onclick="tatKetQuaTraCuuMuc1()"
+                        title="Đóng kết quả tra cứu"
+                        aria-label="Đóng kết quả tra cứu"
+                        class="w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 border border-slate-200 hover:border-rose-300 flex items-center justify-center text-sm font-bold leading-none transition-colors">
+                        ✕
+                    </button>
+                </div>
+            `
+            : `
+                <div class="absolute top-3 right-3 flex items-center">
+                    ${chevronBtnHtml}
+                </div>
+            `;
+
+        return `
+            <div class="relative bg-white border-2 ${datDK ? 'border-sky-300' : 'border-rose-300'} rounded-2xl p-4 space-y-3 shadow-xs">
+                ${topRightControlsHtml}
+                <div id="muc1-luot-header-${idx}" class="flex flex-wrap justify-between items-start gap-2 ${idx === 0 ? 'pr-20' : 'pr-10'} ${isCollapsed ? '' : 'border-b border-slate-100 pb-2.5'}">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <span title="${escapeHTML(tenBenh)}" class="mt-1 w-3 h-3 rounded-full shrink-0 ring-4 ${dotColorCls}"></span>
+                        <div class="space-y-0.5 min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-extrabold uppercase tracking-wide ${luotLabelCls}">Lượt ${idx + 1} • ${escapeHTML(tenBenh)}</span>
+                                ${item.nguon === 'GEMINI_AI'
+                                    ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">✨ GEMINI AI</span>'
+                                    : (ketQuaList.some(k => k.nguon === 'GEMINI_AI')
+                                        ? '<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-300 text-[10px] font-bold">🗄️ CSDL</span>'
+                                        : '')}
+                            </div>
+                            ${(!khongDungHoSoCaNhan || Boolean(item.laBenhVienDangHoi) || muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE') ? `
+                                <div class="text-xs text-slate-700">
+                                    Cơ sở đối chiếu: <strong class="text-slate-950">${escapeHTML(bv.ten_benh_vien || '')}</strong>
+                                    ${ctx.hoiVeChuyenVien ? `<span> • <strong class="${item.nhanTuyen === 'Đúng tuyến' ? 'text-emerald-800' : 'text-amber-800'}">${escapeHTML(item.nhanTuyen || '')}</strong></span>` : ''}
+                                </div>
+                            ` : `
+                                <div class="text-xs text-indigo-900 font-medium">Đối chiếu theo ngữ cảnh người được hỏi.</div>
+                            `}
+                        </div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-extrabold shrink-0 ${datDK ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-rose-100 text-rose-900 border border-rose-300'}">
+                        ${datDK ? `✓ BHYT TRẢ ${item.tyLeBHYT}%` : '✕ KHÔNG CHI TRẢ (0%)'}
+                    </span>
+                </div>
+
+                <div id="muc1-luot-body-${idx}" class="space-y-3 ${isCollapsed ? 'hidden' : ''}">
+                    <!-- Ước tính đơn chính sách của riêng lượt khám này -->
+                    <div class="space-y-2.5">
+                        <div class="p-3 rounded-xl ${datDK ? 'bg-emerald-50/80 border border-emerald-300' : 'bg-rose-50/80 border border-rose-300'} space-y-1">
+                            <div class="text-[11px] font-bold uppercase tracking-wide ${datDK ? 'text-emerald-900' : 'text-rose-900'}">Mức BHYT chi trả &amp; ước tính chi phí (Lượt ${idx + 1})</div>
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                <div class="text-base font-extrabold ${datDK ? 'text-emerald-950' : 'text-rose-900'}">
+                                    ${datDK ? `Quỹ BHYT trả ${item.tyLeBHYT}% (~${formatVND(item.tienBHYTTra)})` : 'Quỹ BHYT trả 0% (0 đ)'}
+                                </div>
+                                <div class="text-sm font-bold text-slate-950">
+                                    Dự kiến tự trả: <span class="text-rose-800">${formatVND(item.tienDanTuTra)}</span>
+                                    <span class="text-xs font-normal text-slate-600"> / tổng ~${formatVND(item.chiPhiDuKien)}</span>
+                                </div>
+                            </div>
+                            ${renderDanhSachDauTronNguCanhHTML(contextBullets)}
+                            ${item.canhBaoRieng ? `<div class="text-[11px] text-red-700 font-semibold pt-1">* Lưu ý: ${escapeHTML(item.canhBaoRieng)}</div>` : ''}
+                            ${item.canhBaoPhauThuat ? `<div class="text-[11px] text-red-700 font-semibold pt-1">* Lưu ý: ${escapeHTML(item.canhBaoPhauThuat)}</div>` : ''}
+                        </div>
+                        ${ctx.hoiVeChuyenVien ? renderBadgeBuoc2ChuyenVienHTML(cl, isDieu23) : ''}
+                    </div>
+
+                    <!-- Chính sách & căn cứ pháp lý của riêng lượt khám này -->
+                    ${renderDieuLuatTrongTamBoxHTML(luat1.dieuKhoan, luat1.noiDung, luat1.doanBoiVang, `moPopupPreviewChinhSach(${idx}, 0)`, item.tuKhoaNguCanhRieng || tenBenh)}
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    // Ô Tổng ước tính gọn cho tất cả các lượt khám
+    const miniBreakdownHtml = ketQuaList.map((k, idx) => {
+        const dat = k.trangThai === 'ĐẠT ĐIỀU KIỆN';
+        return `
+            <span class="inline-flex items-center gap-1.5 text-[11px] text-slate-700">
+                <span class="w-2 h-2 rounded-full ${dat ? 'bg-emerald-500' : 'bg-rose-500'} shrink-0"></span>
+                <strong class="text-slate-900">Lượt ${idx + 1}:</strong> tự trả ${formatVND(k.tienDanTuTra)}
+            </span>
+        `;
+    }).join('<span class="text-slate-300">•</span>');
+
+    const totalBoxHtml = `
+        <div class="bg-sky-50/90 border-2 border-sky-300 rounded-2xl px-4 py-3 space-y-2 shadow-2xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wide text-sky-950">🧮 Tổng ước tính (${ketQuaList.length} lượt khám)</span>
+                <div class="flex flex-wrap items-center gap-2">${miniBreakdownHtml}</div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-1.5 border-t border-sky-200/80 text-center sm:text-left">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-500">Tổng chi phí</div>
+                    <div class="text-sm font-extrabold text-slate-950">${formatVND(totalChiPhi)}</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-emerald-700">Tổng BHYT trả</div>
+                    <div class="text-sm font-extrabold text-emerald-800">${formatVND(totalBHYT)}</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-rose-700">Tổng dự kiến tự trả</div>
+                    <div class="text-sm font-extrabold text-rose-800">${formatVND(totalTuTra)}</div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    return `
+        <div class="space-y-3.5">
+            ${cardsHtml}
+            ${totalBoxHtml}
         </div>
     `;
 }
@@ -2149,7 +2554,7 @@ function moGuiDonHoanTienNhanh() {
 
 function xemLuatGiaiDapNhanh() {
     if (!muc1LastGiaiDapNhanh?.luatDanChung) return;
-    moPopupLuatTheoObj(muc1LastGiaiDapNhanh.luatDanChung, muc1LastGiaiDapNhanh.doanBoiVang);
+    moPopupLuatTheoObj(muc1LastGiaiDapNhanh.luatDanChung, muc1LastGiaiDapNhanh.doanBoiVang, muc1LastGiaiDapNhanh.cauHoiGoc || '');
 }
 
 function renderTheGiaiDapNhanhHTML(gd) {
@@ -2175,11 +2580,18 @@ function renderTheGiaiDapNhanhHTML(gd) {
         ? 'bg-amber-50/90 border border-amber-300'
         : 'bg-emerald-50/80 border border-emerald-300';
     const step1TitleCls = gd.loaiBadge === 'warning' ? 'text-amber-950' : 'text-emerald-900';
+    const ctxQA = phanTichNguCanhHienThiMuc1(gd.cauHoiGoc || '', { ...gd, checklistGiayTo: cl });
 
     return `
         <div class="space-y-3">
-            <div class="bg-white border-2 border-sky-300 rounded-2xl p-4 space-y-3 shadow-xs">
-                <div class="flex flex-wrap justify-between items-start gap-2 border-b border-slate-100 pb-2.5">
+            <div class="relative bg-white border-2 border-sky-300 rounded-2xl p-4 space-y-3 shadow-xs">
+                <button type="button" onclick="tatKetQuaTraCuuMuc1()"
+                    title="Đóng kết quả tra cứu"
+                    aria-label="Đóng kết quả tra cứu"
+                    class="absolute top-3 right-3 w-7 h-7 rounded-full bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-700 border border-slate-200 hover:border-rose-300 flex items-center justify-center text-sm font-bold leading-none transition-colors">
+                    ✕
+                </button>
+                <div class="flex flex-wrap justify-between items-start gap-2 pr-9 border-b border-slate-100 pb-2.5">
                     <div class="space-y-1">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-700 text-white uppercase tracking-wide">
@@ -2190,39 +2602,31 @@ function renderTheGiaiDapNhanhHTML(gd) {
                         </div>
                         <h3 class="font-bold text-base text-slate-950 leading-snug">${escapeHTML(gd.tieuDe)}</h3>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <span class="px-3 py-1 rounded-full text-xs font-extrabold border ${gd.loaiBadge === 'success' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : (gd.loaiBadge === 'warning' ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-sky-100 text-sky-900 border-sky-300')}">
-                            ${escapeHTML(gd.badgeKetLuan)}
-                        </span>
-                        <button type="button" onclick="tatKetQuaTraCuuMuc1()"
-                            title="Tắt phần kết quả tra cứu này"
-                            class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 hover:border-rose-300 transition-colors">
-                            ✕ Tắt
-                        </button>
-                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-extrabold border shrink-0 ${gd.loaiBadge === 'success' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : (gd.loaiBadge === 'warning' ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-sky-100 text-sky-900 border-sky-300')}">
+                        ${escapeHTML(gd.badgeKetLuan)}
+                    </span>
                 </div>
 
-                <!-- BỘ KHUNG 3 BƯỚC CHỐT THEO NGỮ CẢNH (GIỮ NGUYÊN BỘ KHUNG + CHẤM TRÒN BÔI ĐEN TỪ KHÓA + BƯỚC 2 THEO NƠI ĐK CÁ NHÂN) -->
+                <!-- CHỈ HIỂN THỊ CÁC MỤC PHÙ HỢP NGỮ CẢNH NGƯỜI DÙNG HỎI -->
                 <div class="space-y-2.5">
-                    <!-- Bước 1: Chính sách & Mức hưởng theo ngữ cảnh (chấm tròn nhỏ xuống hàng + bôi đen từng bệnh/tình huống) -->
                     <div class="p-3.5 rounded-xl ${step1BgCls} space-y-1">
-                        <div class="text-[11px] font-bold uppercase tracking-wide ${step1TitleCls}">1. Chính sách &amp; Mức hưởng BHYT theo ngữ cảnh bạn hỏi</div>
+                        <div class="text-[11px] font-bold uppercase tracking-wide ${step1TitleCls}">Chính sách &amp; Quyền lợi BHYT theo ngữ cảnh bạn hỏi</div>
                         <div class="text-sm font-extrabold text-slate-950 leading-snug">
                             ${escapeHTML(gd.ketLuanNgan)}
                         </div>
                         ${renderDanhSachDauTronNguCanhHTML(contextBullets)}
                     </div>
 
-                    <!-- Bước 2: Giấy chuyển viện (phụ thuộc trực tiếp nơi ĐK BHYT trên trang cá nhân) -->
-                    ${renderBadgeBuoc2ChuyenVienHTML(cl, false)}
+                    ${ctxQA.hoiVeChuyenVien ? renderBadgeBuoc2ChuyenVienHTML(cl, false) : ''}
 
-                    <!-- Bước 3: Giấy tờ cần mang theo -->
-                    <div class="p-3 rounded-xl bg-sky-50/80 border border-sky-200 space-y-1">
-                        <div class="text-[11px] font-bold uppercase tracking-wide text-sky-950">3. Giấy tờ cần mang theo khi đi khám</div>
-                        <ul class="space-y-1 text-xs font-semibold text-slate-950">
-                            ${giayToList.map(g => `<li class="flex items-start gap-1.5"><span class="text-sky-700 shrink-0">🪪</span><span>${escapeHTML(g)}</span></li>`).join('')}
-                        </ul>
-                    </div>
+                    ${ctxQA.hoiVeGiayTo ? `
+                        <div class="p-3 rounded-xl bg-sky-50/80 border border-sky-200 space-y-1">
+                            <div class="text-[11px] font-bold uppercase tracking-wide text-sky-950">Giấy tờ cần mang theo</div>
+                            <ul class="space-y-1 text-xs font-semibold text-slate-950">
+                                ${giayToList.map(g => `<li class="flex items-start gap-1.5"><span class="text-sky-700 shrink-0">🪪</span><span>${escapeHTML(g)}</span></li>`).join('')}
+                            </ul>
+                        </div>
+                    ` : ''}
                 </div>
 
                 <!-- CHỈ 1 ĐIỀU LUẬT TRỌNG TÂM + BÔI VÀNG -->
@@ -2272,7 +2676,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
             const isExplicitQA = muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE';
             const isRegQA = muc1LocationMode === 'BHYT_REGISTERED';
             const isGpsQA = muc1LocationMode === 'MY_GPS';
-            const locSwitchQA = isExplicitQA ? '' : `
+            const locSwitchQA = `
                 <div class="space-y-1.5">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <button type="button" onclick="quayLaiHoiYesNoMuc1()"
@@ -2284,6 +2688,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
                             ✕ Tắt danh sách bệnh viện
                         </button>
                     </div>
+                    ${isExplicitQA ? '' : `
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                         <button type="button" onclick="chonViTriCuaToiMuc1()"
                             class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
@@ -2305,6 +2710,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
                             </button>
                         `}
                     </div>
+                    `}
                 </div>
             `;
             panel.innerHTML = `
@@ -2351,7 +2757,27 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
         ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-950">${escapeHTML(muc1BenhVienErrorMsg)}</div>`
         : '';
 
-    const summaryCardHtml = renderTheKetQua3DongChotHTML(item, diseaseIdx);
+    const isMultiVisit = muc1LastKetQua.length > 1;
+    const summaryCardHtml = isMultiVisit
+        ? renderKhungNhieuLuotKhamHTML(muc1LastKetQua, muc1LastTongUocTinh)
+        : renderTheKetQua3DongChotHTML(item, diseaseIdx);
+
+    const multiVisitHospitalSwitcherHtml = isMultiVisit ? `
+        <div class="flex flex-wrap items-center gap-1.5 bg-white px-3 py-2 rounded-xl border border-slate-200 text-[11px]">
+            <span class="font-bold text-slate-600 mr-1">Đối chiếu bệnh viện theo:</span>
+            ${muc1LastKetQua.map((k, idx) => {
+                const dat = k.trangThai === 'ĐẠT ĐIỀU KIỆN';
+                const active = idx === diseaseIdx;
+                return `
+                    <button type="button" onclick="renderMuc1BenhVienPanel(${idx})"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold border transition-colors ${active ? 'bg-sky-700 text-white border-sky-700' : 'bg-slate-50 text-slate-800 border-slate-300 hover:bg-slate-100'}">
+                        <span class="w-2 h-2 rounded-full ${active ? 'bg-white' : (dat ? 'bg-emerald-500' : 'bg-rose-500')}"></span>
+                        Lượt ${idx + 1}: ${escapeHTML((k.benh?.ten_benh || '').slice(0, 28))}
+                    </button>
+                `;
+            }).join('')}
+        </div>
+    ` : '';
 
     // TÙY NGỮ CẢNH:
     // - Nếu người dùng ĐÃ chỉ đích danh bệnh viện hoặc quận cụ thể (EXPLICIT / MAP_SINGLE) -> xuất thẳng danh sách bệnh viện phân cấp Công lập & Tư nhân!
@@ -2370,7 +2796,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
     const isExplicitDistrictOrHospital = muc1LocationMode === 'EXPLICIT' || muc1LocationMode === 'MAP_SINGLE';
     const isReg = muc1LocationMode === 'BHYT_REGISTERED';
     const isGps = muc1LocationMode === 'MY_GPS';
-    const locationSwitchHtml = isExplicitDistrictOrHospital ? '' : `
+    const locationSwitchHtml = `
         <div class="space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <button type="button" onclick="quayLaiHoiYesNoMuc1()"
@@ -2382,6 +2808,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
                     ✕ Tắt danh sách bệnh viện
                 </button>
             </div>
+            ${isExplicitDistrictOrHospital ? '' : `
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                 <button type="button" onclick="chonViTriCuaToiMuc1()"
                     class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
@@ -2407,6 +2834,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
                     </button>
                 `}
             </div>
+            `}
         </div>
     `;
 
@@ -2414,6 +2842,7 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
         <div class="space-y-3">
             ${summaryCardHtml}
             ${locationSwitchHtml}
+            ${multiVisitHospitalSwitcherHtml}
             ${errHtml}
             ${renderDanhSachBenhVienXepHangHTML(item, diseaseIdx)}
         </div>
@@ -2533,6 +2962,7 @@ async function thucHienTraCuuMuc1(opts = {}) {
     if (!keepLocationMode) {
         muc1BenhVienLoadingMsg = '⏳ Đang kiểm tra quyền lợi BHYT...';
         renderMuc1BenhVienPanel();
+        capNhatBangTrangThaiMuc1('LOADING', { benhObj: benhDropdownObj, selectedBV: activeBvPre });
     }
 
     try {
@@ -2578,6 +3008,7 @@ async function thucHienTraCuuMuc1(opts = {}) {
         if (data && data.canGiaiPhap3AI) {
             muc1BenhVienLoadingMsg = '✨ Tình huống này chưa có đủ dữ liệu chuẩn — Đang tự động chuyển sang Giải pháp 3 (AI phân tích & đề xuất theo ngữ cảnh)...';
             renderMuc1BenhVienPanel();
+            capNhatBangTrangThaiMuc1('LOADING_AI', { benhObj: benhDropdownObj, selectedBV: activeBvPre });
 
             const resTier3 = await fetch('/api/muc1/de-xuat-quyen-loi', {
                 method: 'POST',
@@ -2609,15 +3040,11 @@ async function thucHienTraCuuMuc1(opts = {}) {
         if (data.intent === 'POLICY_QA' && data.giaiDapNhanh) {
             muc1LastKetQua = data.ketQua || [];
             muc1LastGiaiDapNhanh = data.giaiDapNhanh;
+            muc1LastDetectedDistrict = data.quanPhatHien || data.benhVienPhatHien?.ten_benh_vien || '';
             muc1PreviewedHospitals = new Set();
             if (!keepLocationMode) {
-                if (fromMapSelect) {
-                    muc1LocationMode = 'MAP_SINGLE';
-                } else if (data.benhVienPhatHien || data.quanPhatHien) {
-                    muc1LocationMode = 'EXPLICIT';
-                } else {
-                    muc1LocationMode = null;
-                }
+                muc1LocationMode = fromMapSelect ? 'MAP_SINGLE' : null;
+                muc1HospitalPromptState = 'ASK';
             }
             muc1BenhVienErrorMsg = '';
             if (data.laCapCuu) {
@@ -2630,6 +3057,10 @@ async function thucHienTraCuuMuc1(opts = {}) {
             capNhatCheDoKhamThongMinh(query, null, Boolean(data.laCapCuu) || !keepLocationMode, bvPolicy);
             document.getElementById('muc1CheDoNote')?.classList.add('hidden');
             renderMuc1BenhVienPanel();
+            capNhatBangTrangThaiMuc1(data.giaiPhap3AI ? 'DONE_AI' : 'DONE_DB', {
+                selectedBV: bvPolicy,
+                khongDungHoSoCaNhan: data.suDungHoSoCaNhan === false
+            });
             return;
         }
         muc1LastGiaiDapNhanh = null;
@@ -2641,6 +3072,7 @@ async function thucHienTraCuuMuc1(opts = {}) {
             muc1BenhVienErrorMsg = data.thongBaoKhongPhuHop || 'Nội dung chưa rõ bệnh lý hoặc tên bệnh viện. Vui lòng nhập lại.';
             capNhatBannerBenhVienDangChon();
             renderMuc1BenhVienPanel();
+            capNhatBangTrangThaiMuc1('ERROR', { errorText: 'Nội dung ngoài phạm vi Y tế / BHYT' });
             return;
         }
 
@@ -2653,6 +3085,8 @@ async function thucHienTraCuuMuc1(opts = {}) {
         }
 
         muc1LastKetQua = data.ketQua || [];
+        muc1LastTongUocTinh = data.tongUocTinhNhieuLuot || null;
+        if (!keepLocationMode) muc1CollapsedLuotSet = new Set();
         muc1PreviewedHospitals = new Set();
         const first = muc1LastKetQua[0];
 
@@ -2663,16 +3097,11 @@ async function thucHienTraCuuMuc1(opts = {}) {
         capNhatCheDoKhamThongMinh(query, first?.benh || benhDropdownObj, !keepLocationMode, bvForLock);
         document.getElementById('muc1CheDoNote')?.classList.add('hidden');
 
-        // Nếu người dùng bấm "Chọn cơ sở" từ Bản đồ -> chỉ hiển thị duy nhất cơ sở đang tra cứu
-        // Nếu nêu đích danh bệnh viện/quận trong câu hỏi -> mở sẵn danh sách gọn; ngược lại hiện trước 2 nút chọn vị trí
+        // Luôn quay về bước hỏi Yes / No cho phần Bản đồ & danh sách bệnh viện (chỉ mở thẳng khi user bấm "Chọn cơ sở" trực tiếp trên Bản đồ)
+        muc1LastDetectedDistrict = data.quanPhatHien || data.benhVienPhatHien?.ten_benh_vien || '';
         if (!keepLocationMode) {
-            if (fromMapSelect) {
-                muc1LocationMode = 'MAP_SINGLE';
-            } else if (data.benhVienPhatHien || data.quanPhatHien) {
-                muc1LocationMode = 'EXPLICIT';
-            } else {
-                muc1LocationMode = null;
-            }
+            muc1LocationMode = fromMapSelect ? 'MAP_SINGLE' : null;
+            muc1HospitalPromptState = 'ASK';
         }
 
         if (first && data.selectedBV) {
@@ -2691,10 +3120,17 @@ async function thucHienTraCuuMuc1(opts = {}) {
         muc1BenhVienErrorMsg = '';
         if (container) container.replaceChildren();
         renderMuc1BenhVienPanel(0);
+        capNhatBangTrangThaiMuc1(data.giaiPhap3AI ? 'DONE_AI' : 'DONE_DB', {
+            benhObj: first?.benh || benhDropdownObj,
+            selectedBV: data.selectedBV || bvForLock,
+            itemObj: first,
+            khongDungHoSoCaNhan: data.suDungHoSoCaNhan === false
+        });
     } catch (err) {
         muc1BenhVienLoadingMsg = '';
         muc1BenhVienErrorMsg = `Không thể kết nối lúc này: ${err.message}`;
         renderMuc1BenhVienPanel();
+        capNhatBangTrangThaiMuc1('ERROR', { errorText: 'Lỗi kết nối máy chủ' });
     }
 }
 
@@ -2737,6 +3173,7 @@ function moPopupPreviewChinhSach(diseaseIdx, bvIdx = 0) {
     const primaryLawIdx = pv.cacMucChinhSach.findIndex((s, i) => i > 0 && s.laTrongTam && s.doanBoiVang);
     const focusSecIdx = primaryLawIdx >= 0 ? primaryLawIdx : 0;
 
+    const activeContextQuery = String((muc1LastKetQua.length > 1 ? item.tuKhoaNguCanhRieng : '') || item.tuKhoaNguCanhRieng || item.cauHoiGoc || document.getElementById('muc1Query')?.value || bvItem.benh?.ten_benh || '').trim();
     const sectionsHtml = pv.cacMucChinhSach.map((sec, sIdx) => {
         const isFocusSec = sIdx === focusSecIdx;
         return `
@@ -2745,7 +3182,7 @@ function moPopupPreviewChinhSach(diseaseIdx, bvIdx = 0) {
                     ${escapeHTML(sec.muc)}
                 </h4>
                 <div class="text-[15.5px] leading-7 text-black">
-                    ${renderNoiDungVanBanCoCauTruc(sec.noiDung, sec.doanBoiVang, isFocusSec)}
+                    ${renderNoiDungVanBanCoCauTruc(sec.noiDung, sec.doanBoiVang, isFocusSec, activeContextQuery)}
                 </div>
             </div>
         `;
@@ -2757,48 +3194,51 @@ function moPopupPreviewChinhSach(diseaseIdx, bvIdx = 0) {
         </div>
     ` : '';
 
-    // Khung hình chữ nhật bo tròn: Kết quả tính toán đề xuất % chi trả BHYT
+    // Khung hình chữ nhật bo tròn: Kết quả tính toán đề xuất % chi trả BHYT (chỉ hiện các mục đúng ngữ cảnh, không rập khuôn)
     const datDK = bvItem.trangThai === 'ĐẠT ĐIỀU KIỆN';
     const cheDoLabel = bvItem.laCapCuu
         ? 'Cấp cứu'
         : (bvItem.hinhThuc === 'NGOAI_TRU' ? 'Ngoại trú' : 'Nội trú');
-    const hasSoYTe = Number.isFinite(Number(bvItem.benhVien?.diem_so_y_te)) && Number(bvItem.benhVien.diem_so_y_te) > 0;
-    const sytScore = hasSoYTe ? Number(bvItem.benhVien.diem_so_y_te).toFixed(2) : '';
-    const sytSub = bvItem.benhVien?.diem_so_y_te_thang_1000
-        ? ` (${bvItem.benhVien.diem_so_y_te_thang_1000}/1.000)`
-        : (bvItem.benhVien?.nam_danh_gia_so_y_te ? ` (${bvItem.benhVien.nam_danh_gia_so_y_te})` : '');
-    const hasRealRating = Number.isFinite(Number(bvItem.benhVien?.diem_google_maps)) && Number(bvItem.benhVien.diem_google_maps) > 0;
-    const gmapsScore = hasRealRating ? Number(bvItem.benhVien.diem_google_maps).toFixed(1) : '';
-    const gmapsReviews = Number.isFinite(Number(bvItem.benhVien?.so_luot_danh_gia)) && Number(bvItem.benhVien.so_luot_danh_gia) > 0
-        ? ` (${Number(bvItem.benhVien.so_luot_danh_gia).toLocaleString('vi-VN')} đánh giá)`
-        : '';
+    const ctxPopup = phanTichNguCanhHienThiMuc1(item.cauHoiGoc || '', bvItem);
     const gmapsUrl = bvItem.benhVien?.google_maps_uri || taoLinkGoogleMapsClient(bvItem.benhVien || {});
+
+    const contextTags = [];
+    if (ctxPopup.hoiVeCheDoKham) {
+        contextTags.push(`<span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-black">Chế độ: ${escapeHTML(cheDoLabel)}</span>`);
+    }
+    if (ctxPopup.hoiVeChuyenVien) {
+        contextTags.push(`<span class="px-2 py-0.5 rounded bg-sky-50 border border-sky-300 font-bold text-sky-950">${escapeHTML(bvItem.capChuyenMon2025 || layNhanCapChuyenMon2025Client(bvItem.benhVien || {}))}</span>`);
+        contextTags.push(`<span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-black">${escapeHTML(bvItem.nhanTuyen || '')}</span>`);
+        if (bvItem.laBenhHiemNgheo) contextTags.push('<span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-300 font-bold text-emerald-900">🩺 Nhóm 62 bệnh hiếm (TT 01/2025)</span>');
+        if (bvItem.khamKhacDiaGioi) contextTags.push('<span class="px-2 py-0.5 rounded bg-sky-50 border border-sky-300 font-bold text-sky-900">📍 Khám khác nơi ở</span>');
+    }
+    if (ctxPopup.hoiVeCongLapTuNhan && bvItem.nhanHangCoSo) {
+        contextTags.push(`<span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-black">${escapeHTML(bvItem.nhanHangCoSo)}</span>`);
+    }
+
+    const khungGiaHtml = ctxPopup.hoiVeCongLapTuNhan
+        ? (Number(bvItem.chenhLechDichVu) > 0
+            ? `<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs text-black leading-relaxed">
+                    <strong class="font-bold text-black">Phân tách chi phí tại ${escapeHTML(bvItem.nhanHangCoSo || 'cơ sở ngoài công lập')}:</strong>
+                    Khung giá BHYT <strong>${formatVND(bvItem.chiPhiKhungBHYT)}</strong> (Quỹ trả ${formatVND(bvItem.tienBHYTTra)}, bạn cùng chi trả ${formatVND(bvItem.tienCungChiTraBHYT)})
+                    + Chênh lệch dịch vụ ngoài khung BHYT <strong>${formatVND(bvItem.chenhLechDichVu)}</strong> (người bệnh tự thanh toán).
+               </div>`
+            : (bvItem.moTaGiaHangCoSo
+                ? `<div class="text-xs text-slate-800"><strong class="font-bold text-black">Khung giá áp dụng:</strong> ${escapeHTML(bvItem.moTaGiaHangCoSo)}</div>`
+                : ''))
+        : '';
+
     const ketQuaDeXuatBox = `
         <div class="p-4 rounded-2xl border-2 ${datDK ? 'border-slate-800 bg-slate-50' : 'border-rose-300 bg-rose-50/40'} space-y-3 text-left">
             <div class="flex flex-wrap justify-between items-start gap-2">
-                <div class="space-y-0.5">
+                <div class="space-y-1">
                     <div class="font-bold text-[15px] uppercase text-black">
                         Kết quả tính toán đề xuất chi trả BHYT
                     </div>
-                    <div class="text-sm text-black">
-                        <strong class="font-bold text-black">${escapeHTML(bvItem.benh?.ten_benh || item.benh?.ten_benh || '')}</strong>
-                        • ${escapeHTML(bvItem.benhVien?.ten_benh_vien || '')}
+                    <div class="text-sm font-bold text-black">
+                        ${escapeHTML(bvItem.benhVien?.ten_benh_vien || '')}
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-800 pt-0.5">
-                        <span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-black">Chế độ: ${escapeHTML(cheDoLabel)}</span>
-                        <span class="px-2 py-0.5 rounded bg-sky-50 border border-sky-300 font-bold text-sky-950">${escapeHTML(bvItem.capChuyenMon2025 || layNhanCapChuyenMon2025Client(bvItem.benhVien || {}))}</span>
-                        <span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-black">${escapeHTML(bvItem.nhanTuyen || '')}</span>
-                        ${bvItem.laBenhHiemNgheo ? '<span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-300 font-bold text-emerald-900">🩺 Nhóm 62 bệnh hiếm (TT 01/2025)</span>' : ''}
-                        ${bvItem.khamKhacDiaGioi ? '<span class="px-2 py-0.5 rounded bg-sky-50 border border-sky-300 font-bold text-sky-900">📍 Khám khác nơi ở</span>' : ''}
-                        ${bvItem.nhanHangCoSo ? `<span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-black">${escapeHTML(bvItem.nhanHangCoSo)}</span>` : ''}
-                        ${hasSoYTe
-                            ? `<span class="px-2 py-0.5 rounded bg-sky-50 border border-sky-300 font-bold text-black">★ ${sytScore}/5.0 Sở Y tế TP.HCM${escapeHTML(sytSub)}</span>`
-                            : (bvItem.benhVien?.chung_nhan_chat_luong
-                                ? `<span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-black">✓ ${escapeHTML(bvItem.benhVien.chung_nhan_chat_luong)}</span>`
-                                : '')}
-                        ${hasRealRating ? `<span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-black">★ ${gmapsScore}${gmapsReviews} Google Maps</span>` : ''}
-                        ${bvItem.benhVien?.toa_do_chinh_xac !== false && bvItem.benhVien?.khoang_cach_km !== undefined ? `<span class="px-2 py-0.5 rounded bg-white border border-slate-300 font-bold text-black">Cách ${bvItem.benhVien.khoang_cach_km} km</span>` : ''}
-                    </div>
+                    ${contextTags.length > 0 ? `<div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-800 pt-0.5">${contextTags.join('')}</div>` : ''}
                 </div>
                 <span class="px-3 py-1 rounded-full text-xs font-bold shrink-0 ${datDK ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-rose-100 text-rose-900 border border-rose-300'}">
                     ${datDK ? `✓ BHYT TRẢ ${bvItem.tyLeBHYT}%` : '✕ KHÔNG CHI TRẢ (0%)'}
@@ -2820,18 +3260,12 @@ function moPopupPreviewChinhSach(diseaseIdx, bvIdx = 0) {
                 </div>
             </div>
 
-            ${Number(bvItem.chenhLechDichVu) > 0 ? `
-                <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs text-black leading-relaxed">
-                    <strong class="font-bold text-black">Phân tách chi phí tại ${escapeHTML(bvItem.nhanHangCoSo || 'cơ sở ngoài công lập')}:</strong>
-                    Khung giá BHYT <strong>${formatVND(bvItem.chiPhiKhungBHYT)}</strong> (Quỹ trả ${formatVND(bvItem.tienBHYTTra)}, bạn cùng chi trả ${formatVND(bvItem.tienCungChiTraBHYT)})
-                    + Chênh lệch dịch vụ ngoài khung BHYT <strong>${formatVND(bvItem.chenhLechDichVu)}</strong> (người bệnh tự thanh toán).
-                </div>
-            ` : (bvItem.moTaGiaHangCoSo ? `<div class="text-xs text-slate-800"><strong class="font-bold text-black">Khung giá áp dụng:</strong> ${escapeHTML(bvItem.moTaGiaHangCoSo)}</div>` : '')}
+            ${khungGiaHtml}
 
-            ${renderChecklistGiayToHTML(bvItem)}
+            ${ctxPopup.hoiVeGiayTo ? renderChecklistGiayToHTML(bvItem) : ''}
 
             <div class="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-800">
-                <span><strong class="font-bold text-black">Công thức:</strong> ${escapeHTML(bvItem.congThucTyLe || `${bvItem.tyLeBHYT}%`)} (chi phí ước tính tham khảo theo hạng cơ sở y tế).</span>
+                <span><strong class="font-bold text-black">Công thức:</strong> ${escapeHTML(bvItem.congThucTyLe || `${bvItem.tyLeBHYT}%`)}.</span>
                 <a href="${escapeHTML(gmapsUrl)}" target="_blank" rel="noopener noreferrer"
                     class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3 py-1.5 rounded-lg text-xs whitespace-nowrap">
                     📍 Chỉ đường & Xem đánh giá Google Maps
@@ -2919,7 +3353,7 @@ function moPopupLuatMuc1(idx) {
     moPopupPreviewChinhSach(idx, 0);
 }
 
-function moPopupLuatTheoObj(luat, doanBoiVang) {
+function moPopupLuatTheoObj(luat, doanBoiVang, contextQuery = '') {
     if (!luat) return;
     const headerEl = document.getElementById('popupLuatHeaderTitle');
     if (headerEl) headerEl.innerText = '📄 Trích Lục Văn Bản Luật BHYT';
@@ -2935,7 +3369,7 @@ function moPopupLuatTheoObj(luat, doanBoiVang) {
     const cleanHi = lamSachChinhTaClient(doanBoiVang || '');
     document.getElementById('popupNoiDungDayDu').innerHTML = `
         <div class="p-4 rounded-xl border border-amber-300 bg-amber-50/70 space-y-2.5">
-            ${renderNoiDungVanBanCoCauTruc(rawLawText, cleanHi, true)}
+            ${renderNoiDungVanBanCoCauTruc(rawLawText, cleanHi, true, contextQuery)}
         </div>
     `;
     openModal('modalLuatBHYT');

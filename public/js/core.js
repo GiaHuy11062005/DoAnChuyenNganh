@@ -192,7 +192,7 @@ const ALL_MODALS = [
     'authOverlay', 'modalGuiDon', 'modalChatbox', 'modalLuatBHYT', 'modalBieuDo',
     'modalPhanHoi', 'modalBoSungHoSo', 'modalKiemDuyetAI', 'modalChiTietDon',
     'modalAdminBV', 'modalAdminBenh', 'modalAdminLuat',
-    'modalAdminTaiKhoanTN', 'modalAdminRollback', 'modalAdminThemCauHoiAI', 'modalAdminDoiChieuCSDL',
+    'modalAdminTaiKhoanTN', 'modalAdminRollback', 'modalAdminThemCauHoiAI', 'modalAdminDoiChieuCSDL', 'modalZoomBangLogAI',
     'modalHoSoCaNhan', 'modalChiTietLichSuKham', 'modalBanDoBV', 'modalPreviewAnh',
     'modalDanhMucChiTra', 'modalLienKetTheBHYT', 'modalConfirmTatChinhSachBV'
 ];
@@ -205,7 +205,7 @@ function apDungCheDoChuTo(enabled) {
     document.documentElement.classList.toggle('mode-large-text', isOn);
     try {
         localStorage.setItem(LARGE_TEXT_STORAGE_KEY, isOn ? '1' : '0');
-    } catch {}
+    } catch { }
     const btn = document.getElementById('btnToggleLargeText');
     if (btn) {
         btn.innerText = isOn ? '🔍 A+ Chữ to: BẬT' : '🔍 A+ Chữ to';
@@ -226,7 +226,7 @@ try {
     if (localStorage.getItem(LARGE_TEXT_STORAGE_KEY) === '1') {
         document.documentElement.classList.add('mode-large-text');
     }
-} catch {}
+} catch { }
 
 function openModal(id) {
     if (id === 'modalGuiDon' && typeof capNhatHuongDanLoaiDonPopup === 'function') {
@@ -279,6 +279,7 @@ function anThongBaoAuth() {
 }
 
 function resetTrangThaiPhienMoi() {
+    if (typeof dungTatCaRealtimeLich === 'function') dungTatCaRealtimeLich();
     ALL_MODALS.forEach(closeModal);
     muc1HoSo = null;
     muc1MucHuongGiaLap = 80;
@@ -329,7 +330,7 @@ async function xuLyDangKy(e) {
             body: JSON.stringify({ tenDangNhap, matKhau, hoTen, maDinhDanh, sdt, diaChi })
         });
         let data = null;
-        try { data = await res.json(); } catch {}
+        try { data = await res.json(); } catch { }
         if (!res.ok || !data?.success) {
             return hienThongBaoAuth(data?.error || data?.message || 'Đăng ký thất bại, vui lòng kiểm tra lại thông tin.', false);
         }
@@ -365,7 +366,7 @@ async function xuLyDangNhap(e) {
             body: JSON.stringify({ tenDangNhap, matKhau })
         });
         let data = null;
-        try { data = await res.json(); } catch {}
+        try { data = await res.json(); } catch { }
         if (!res.ok || !data?.success || !data?.user) {
             const errMsg = data?.error || data?.message || 'Đăng nhập thất bại, vui lòng kiểm tra lại tài khoản/mật khẩu.';
             return hienThongBaoAuth(errMsg, false);
@@ -375,13 +376,7 @@ async function xuLyDangNhap(e) {
         currentUser = data.user;
         localStorage.setItem('user_is027', JSON.stringify(currentUser));
 
-        // Phân luồng rõ theo vai_tro sau khi đăng nhập trên bhyt.html:
-        // - TIEP_NHAN -> chuyển hướng sang /index.html (giao diện tiếp nhận công dân)
-        // - ADMIN / NGUOI_DAN / CAN_BO -> mở trực tiếp giao diện tương ứng ngay trên /bhyt.html (ADMIN mở Trung tâm Biểu đồ AI & Quản trị)
-        if (currentUser.vai_tro === 'TIEP_NHAN') {
-            window.location.href = '/index.html';
-            return;
-        }
+        // Mọi vai trò (NGUOI_DAN, TIEP_NHAN, CAN_BO, ADMIN) mở trực tiếp giao diện hợp nhất trên /bhyt.html
         apDungPhanQuyen();
     } catch (err) {
         hienThongBaoAuth(err?.message || 'Đăng nhập thất bại, vui lòng kiểm tra kết nối máy chủ.', false);
@@ -406,7 +401,7 @@ function quayLaiTrangTruocAdmin() {
                 return;
             }
         }
-    } catch {}
+    } catch { }
     window.location.href = '/index.html';
 }
 
@@ -449,19 +444,21 @@ function apDungPhanQuyen() {
     // Phân quyền rõ theo vai trò:
     // - NGUOI_DAN: Trang cá nhân + 1. Tra Cứu BHYT + 2. Gửi Đơn Thư
     // - TIEP_NHAN / CAN_BO: Xử Lý Đơn Thư
-    // - ADMIN: Cổng Tiếp Dân (/index.html) + 1. Tra Cứu BHYT (kiểm thử nhanh) + Quản Trị Hệ Thống
-    document.getElementById('navAdminPortal')?.classList.toggle('hidden', role !== 'ADMIN');
+    // - ADMIN: Chỉ hiển thị Quản Trị Hệ Thống Hợp Nhất
+    document.getElementById('navAdminPortal')?.classList.add('hidden');
     document.getElementById('tab-CA_NHAN')?.classList.toggle('hidden', role !== 'NGUOI_DAN');
-    document.getElementById('tab-TRA_CUU')?.classList.toggle('hidden', role !== 'NGUOI_DAN' && role !== 'ADMIN');
+    document.getElementById('tab-TRA_CUU')?.classList.toggle('hidden', role !== 'NGUOI_DAN');
     document.getElementById('tab-BOI_THUONG')?.classList.toggle('hidden', role !== 'NGUOI_DAN');
     document.getElementById('tab-CAN_BO')?.classList.toggle('hidden', role !== 'TIEP_NHAN' && role !== 'CAN_BO');
     document.getElementById('tab-ADMIN')?.classList.toggle('hidden', role !== 'ADMIN');
     document.getElementById('floatingChatBtn')?.classList.toggle('hidden', role !== 'NGUOI_DAN');
     document.getElementById('btnHeaderHoSo')?.classList.toggle('hidden', role !== 'NGUOI_DAN');
 
-    // Bộ phận Tiếp nhận mới xem được Lịch xử lý tuần & Thống kê chung; Cán bộ Chuyên môn chỉ xử lý hồ sơ được giao
+    // Bộ phận Tiếp nhận mới xem được Thời khóa biểu thông minh & Thống kê chung; Cán bộ Chuyên môn có khung Lịch hôm nay Realtime
     document.getElementById('tiepNhanViewSwitch')?.classList.toggle('hidden', role !== 'TIEP_NHAN');
     document.getElementById('btnCbBieuDo')?.classList.toggle('hidden', role !== 'TIEP_NHAN');
+    document.getElementById('cbTodayScheduleBox')?.classList.toggle('hidden', role !== 'CAN_BO');
+    if (typeof dungTatCaRealtimeLich === 'function') dungTatCaRealtimeLich();
 
     // Lọc sẵn tùy chọn trạng thái cho đúng vai trò Cán bộ Chuyên môn (không hiện Chờ tiếp nhận / Từ chối)
     const statusFilter = document.getElementById('cbFilterTrangThai');
@@ -498,7 +495,7 @@ function apDungPhanQuyen() {
             } else if (rawTab === 'donthu' || rawTab === 'don-thu' || rawTab === 'boi_thuong') {
                 targetTab = 'BOI_THUONG';
             }
-        } catch {}
+        } catch { }
 
         switchTab(targetTab);
 
@@ -516,18 +513,19 @@ function apDungPhanQuyen() {
     } else if (role === 'ADMIN') {
         switchTab('ADMIN');
     } else if (role === 'CAN_BO') {
-        if (tabCanBoBtn) tabCanBoBtn.innerText = '🩺 Xử Lý Chuyên Môn';
+        if (tabCanBoBtn) tabCanBoBtn.innerText = '📥 Nhận đơn thư từ Bộ phận Tiếp nhận';
         const titleEl = document.getElementById('cbSectionTitle');
-        if (titleEl) titleEl.innerText = 'Cán Bộ Chuyên Môn — Xử Lý Hồ Sơ Được Giao';
+        if (titleEl) titleEl.innerText = 'Nhận Đơn Thư Từ Bộ Phận Tiếp Nhận — Xử Lý Chuyên Môn';
         const specNote = currentUser.nhiem_vu ? ` • ${currentUser.nhiem_vu}` : '';
         document.getElementById('roleBadge').innerText = `Cán bộ chuyên môn: ${currentUser.ho_ten} (Mã: ${currentUser.ma_lien_ket || '---'})${specNote}`;
         if (typeof chuyenCheDoXemCanBo === 'function') chuyenCheDoXemCanBo('LIST', true);
         switchTab('CAN_BO');
+        if (typeof batRealtimeLichCanBo === 'function') batRealtimeLichCanBo();
     } else {
-        if (tabCanBoBtn) tabCanBoBtn.innerText = '📋 Tiếp Nhận & Điều Phối';
+        if (tabCanBoBtn) tabCanBoBtn.innerText = '📋 Tiếp Nhận & Thời Khóa Biểu';
         const titleEl = document.getElementById('cbSectionTitle');
-        if (titleEl) titleEl.innerText = 'Bộ Phận Tiếp Nhận — Kiểm Tra, Chuyển Chuyên Môn & Xem Lịch Tuần';
-        document.getElementById('roleBadge').innerText = `Bộ phận tiếp nhận: ${currentUser.ho_ten} (Mã: ${currentUser.ma_lien_ket || '---'}) — Xem chi tiết đơn, chuyển đúng Cán bộ chuyên môn & theo dõi lịch xử lý tuần`;
+        if (titleEl) titleEl.innerText = 'Bộ Phận Tiếp Nhận — Kiểm Tra Đơn, Điều Phối & Thời Khóa Biểu Thông Minh';
+        document.getElementById('roleBadge').innerText = `Bộ phận tiếp nhận: ${currentUser.ho_ten} (Mã: ${currentUser.ma_lien_ket || '---'}) — Xem chi tiết đơn, chuyển chuyên môn & kéo thả xếp Thời khóa biểu Realtime`;
         if (typeof chuyenCheDoXemCanBo === 'function') chuyenCheDoXemCanBo('LIST', true);
         switchTab('CAN_BO');
     }
@@ -541,7 +539,7 @@ function switchTab(tab) {
         NGUOI_DAN: ['CA_NHAN', 'TRA_CUU', 'BOI_THUONG'],
         TIEP_NHAN: ['CAN_BO'],
         CAN_BO: ['CAN_BO'],
-        ADMIN: ['ADMIN', 'TRA_CUU']
+        ADMIN: ['ADMIN']
     };
     const allowed = allowedByRole[role] || ['CA_NHAN'];
     if (!allowed.includes(tab)) {
@@ -603,7 +601,7 @@ function batGiongNoi(inputId, btnId, onComplete) {
 window.addEventListener('DOMContentLoaded', () => {
     try {
         apDungCheDoChuTo(localStorage.getItem(LARGE_TEXT_STORAGE_KEY) === '1');
-    } catch {}
+    } catch { }
     apDungPhanQuyen();
     capNhatDongHoVietNam();
     setInterval(() => capNhatDongHoVietNam(), 30000);

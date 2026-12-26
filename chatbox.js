@@ -2231,6 +2231,261 @@ Trả về DUY NHẤT 1 JSON hợp lệ:
     };
 }
 
+// ==========================================
+// AI TẦNG 3 ĐA LƯỢT KHÁM: TÁCH & PHÂN TÍCH TỪNG BỆNH / LƯỢT KHÁM CHƯA CÓ TRONG POSTGRESQL
+// ==========================================
+async function phanTichNhieuLuotKhamBangAI(rawQuery, existingDbDiseases = []) {
+    const { kiemTraNhom62BenhHiem } = require('./db');
+    const q = String(rawQuery || '').trim();
+    const existingNames = (Array.isArray(existingDbDiseases) ? existingDbDiseases : [])
+        .map(b => String(b?.ten_benh || '').trim())
+        .filter(Boolean);
+
+    const daCoText = existingNames.length > 0
+        ? `CÁC BỆNH ĐÃ ĐƯỢC TÌM THẤY SẴN TRONG CSDL POSTGRESQL (KHÔNG trả lại trùng nhóm này): ${existingNames.join('; ')}.`
+        : 'Hiện chưa có bệnh nào trong câu hỏi khớp sẵn với bảng DANH_MUC_BENH_BHYT của PostgreSQL.';
+
+    const prompt = `Bạn là chuyên gia Luật BHYT Việt Nam hợp nhất (40/VBHN-VPQH tích hợp Luật 51/2024/QH15 & Thông tư 01/2025/TT-BYT — Điều 21, 22, 23, 28).
+Người dân vừa hỏi: "${q}"
+
+${daCoText}
+
+NHIỆM VỤ:
+1. Kiểm tra câu hỏi có thực sự liên quan đến bệnh lý / dịch vụ khám chữa bệnh / sức khỏe y tế không. Nếu hoàn toàn ngoài y tế (tên ca sĩ, game, đồ ăn, câu vô nghĩa...) -> đặt "la_y_te_hop_le": false.
+2. Tách CHÍNH XÁC từng bệnh lý / lượt khám CÒN THIẾU (chưa nằm trong danh sách đã có ở PostgreSQL phía trên), theo đúng thứ tự xuất hiện trong câu hỏi (tối đa 4 mục, KHÔNG gộp 2 bệnh khác nhau thành 1 mục, KHÔNG trùng lặp nhau).
+   - Ví dụ: nếu người dân hỏi "vừa khám răng xong đi qua khám da luôn" -> tách thành 2 mục riêng:
+     (1) Khám & điều trị răng bệnh lý (nha khoa BHYT) — Điều 21 & 22 (được chi trả theo mức thẻ, lưu ý răng giả/niềng răng thẩm mỹ không thuộc BHYT Điều 23)
+     (2) Khám & điều trị Da liễu bệnh lý — Điều 21 & 22 (được chi trả theo mức thẻ, lưu ý chăm sóc da thẩm mỹ không thuộc BHYT Điều 23)
+   - Nếu người dân hỏi về dịch vụ loại trừ Điều 23 (khám tổng quát không bệnh lý, thẩm mỹ, trồng răng giả, niềng răng, bọc răng sứ, mổ cận thị LASIK từ đủ 18 tuổi) -> đặt "duoc_chi_tra": false, "dieu_luat_tham_chieu": "Điều 23 Luật BHYT (40/VBHN-VPQH)".
+   - Ước tính "chi_phi_du_kien" sát thực tế viện phí BHYT công lập tại Việt Nam (VD: khám răng bệnh lý ~500000, khám da liễu ~450000, khám mắt ~450000, nội soi dạ dày ~1200000, phẫu thuật ~8000000-18000000).
+   - TUYỆT ĐỐI viết 100% tiếng Việt chuẩn chính tả, không lẫn từ tiếng nước ngoài.
+
+Trả về DUY NHẤT 1 JSON hợp lệ:
+{
+  "la_y_te_hop_le": true,
+  "ly_do_khong_phu_hop": "",
+  "danh_sach_benh": [
+    {
+      "ten_benh": "Tên bệnh / lượt khám chuẩn hóa ngắn gọn tiếng Việt",
+      "duoc_chi_tra": true,
+      "la_phau_thuat": false,
+      "la_benh_hiem_ngheo": false,
+      "hinh_thuc_rieng": "NGOAI_TRU hoặc NOI_TRU",
+      "chuyen_khoa": "rang_ham_mat | da_lieu | mat | tai_mui_hong | tieu_hoa | chan_thuong | san_phu_khoa | tim_mach | ung_buou | da_khoa",
+      "chi_phi_du_kien": 500000,
+      "ly_do_quy_dinh": "Giải thích ngắn 1-2 câu theo Luật BHYT (40/VBHN-VPQH)",
+      "canh_bao_rieng": "Lưu ý ngắn quan trọng nếu có (VD: dịch vụ thẩm mỹ/vật tư ngoài danh mục không thuộc BHYT Điều 23), không có để chuỗi rỗng",
+      "dieu_luat_tham_chieu": "Điều 21 & Điều 22 Luật BHYT (hoặc Điều 23 Luật BHYT)",
+      "tu_khoa_ngu_canh": "chuỗi từ khóa không dấu ngắn gọn để bôi vàng đúng điều khoản (VD: kham rang benh ly dieu 21)"
+    }
+  ]
+}`;
+
+    const gem = await callGeminiJSON({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        temperature: 0.1,
+        timeoutMs: 14000
+    });
+
+    const p = gem?.parsed;
+    if (p) {
+        if (p.la_y_te_hop_le === false) {
+            return {
+                khong_phu_hop_y_te: true,
+                thong_bao_khong_phu_hop: `Từ ngữ "${q}" không phù hợp hoặc không liên quan đến bệnh lý và chính sách Y tế / BHYT. ${p.ly_do_khong_phu_hop ? `(${lamSachChinhTaVanBanChinhSach(p.ly_do_khong_phu_hop)}) ` : ''}Vui lòng nhập tên bệnh, triệu chứng hoặc dịch vụ khám chữa bệnh cụ thể.`
+            };
+        }
+        if (Array.isArray(p.danh_sach_benh) && p.danh_sach_benh.length > 0) {
+            const existingNorms = existingNames.map(x => normalizeText(x));
+            const seenNorms = new Set(existingNorms);
+            const items = [];
+            for (let i = 0; i < p.danh_sach_benh.length && items.length < 4; i++) {
+                const rawItem = p.danh_sach_benh[i] || {};
+                const tenBenh = lamSachChinhTaVanBanChinhSach(rawItem.ten_benh || '');
+                if (!tenBenh) continue;
+                const nt = normalizeText(tenBenh);
+                if (seenNorms.has(nt)) continue;
+                seenNorms.add(nt);
+
+                const autoPhauThuat = Boolean(rawItem.la_phau_thuat) || /\b(mo |phau thuat|gay xuong|day chang|nep vit|thay khop|phaco)\b/.test(nt);
+                const autoHiem = Boolean(rawItem.la_benh_hiem_ngheo) || kiemTraNhom62BenhHiem({ ten_benh: tenBenh });
+                const hinhThucRieng = rawItem.hinh_thuc_rieng === 'NOI_TRU'
+                    ? 'NOI_TRU'
+                    : (rawItem.hinh_thuc_rieng === 'NGOAI_TRU' ? 'NGOAI_TRU' : (autoPhauThuat ? 'NOI_TRU' : 'NGOAI_TRU'));
+
+                items.push({
+                    ma_benh: `AI_MULTI_${Date.now()}_${i + 1}`,
+                    ten_benh: tenBenh,
+                    duoc_chi_tra: rawItem.duoc_chi_tra !== false,
+                    la_phau_thuat: autoPhauThuat,
+                    la_benh_hiem_ngheo: autoHiem,
+                    hinh_thuc_rieng: hinhThucRieng,
+                    chuyen_khoa: rawItem.chuyen_khoa || 'da_khoa',
+                    chi_phi_du_kien: Math.max(100000, Number(rawItem.chi_phi_du_kien) || (autoPhauThuat ? 10000000 : 500000)),
+                    ly_do_quy_dinh: lamSachChinhTaVanBanChinhSach(rawItem.ly_do_quy_dinh || 'Đối chiếu theo quy định Luật BHYT (40/VBHN-VPQH).'),
+                    canh_bao_rieng: lamSachChinhTaVanBanChinhSach(rawItem.canh_bao_rieng || ''),
+                    dieu_luat_tham_chieu: lamSachChinhTaVanBanChinhSach(rawItem.dieu_luat_tham_chieu || (rawItem.duoc_chi_tra === false ? 'Điều 23 Luật BHYT' : 'Điều 21 & Điều 22 Luật BHYT')),
+                    tu_khoa_ngu_canh: normalizeText(rawItem.tu_khoa_ngu_canh || `${tenBenh} ${rawItem.duoc_chi_tra === false ? 'dieu 23' : 'dieu 21'}`),
+                    _nguonLuot: 'GEMINI_AI'
+                });
+            }
+            if (items.length > 0) {
+                return { success: true, model: gem.model || 'gemini', danh_sach_benh: items };
+            }
+        }
+    }
+
+    // Fallback cục bộ CHỈ dùng khi Gemini API tạm gián đoạn / hết quota (vẫn giữ nguyên nhãn AI Tầng 3 & báo Admin thiếu CSDL)
+    const normQ = normalizeText(q);
+    if (!kiemTraYTeHopLeLocal(q) && existingNames.length === 0) {
+        return {
+            khong_phu_hop_y_te: true,
+            thong_bao_khong_phu_hop: `Từ ngữ "${q}" không phù hợp với chính sách Y tế & Bảo hiểm Y tế. Vui lòng nhập tên bệnh, triệu chứng hoặc dịch vụ khám chữa bệnh cụ thể.`
+        };
+    }
+
+    const FALLBACK_AI_RULES = [
+        {
+            nhom: 'RANG',
+            regex: /\b(rang gia|trong rang|nieng rang|boc rang su|boc su|tay trang rang|implant|chinh nha)\b/,
+            ten_benh: 'Trồng răng giả / Niềng răng / Răng thẩm mỹ',
+            duoc_chi_tra: false, la_phau_thuat: false, hinh_thuc_rieng: 'NGOAI_TRU', chuyen_khoa: 'rang_ham_mat', chi_phi_du_kien: 5000000,
+            ly_do_quy_dinh: 'Trồng răng giả, niềng răng, bọc răng sứ thẩm mỹ KHÔNG thuộc phạm vi chi trả của Quỹ BHYT theo Điều 23 Luật BHYT.',
+            canh_bao_rieng: 'Chỉ khám & điều trị răng bệnh lý (sâu răng, viêm nướu, nhổ răng bệnh lý) mới thuộc phạm vi BHYT theo Điều 21.',
+            dieu_luat_tham_chieu: 'Điều 23 Luật BHYT (40/VBHN-VPQH)', tu_khoa_ngu_canh: 'rang gia trong rang tham my dieu 23'
+        },
+        {
+            nhom: 'RANG',
+            regex: /\b(kham rang|dau rang|sau rang|nho rang|tram rang|viem nuou|viem loi|nha khoa|chua tuy|lay tuy|rang khon)\b/,
+            ten_benh: 'Khám & điều trị răng bệnh lý (nha khoa BHYT)',
+            duoc_chi_tra: true, la_phau_thuat: false, hinh_thuc_rieng: 'NGOAI_TRU', chuyen_khoa: 'rang_ham_mat', chi_phi_du_kien: 500000,
+            ly_do_quy_dinh: 'Khám răng bệnh lý (sâu răng, đau răng, viêm nướu, trám răng sâu, nhổ răng bệnh lý) thuộc phạm vi Quỹ BHYT chi trả theo Điều 21 & Điều 22 Luật BHYT.',
+            canh_bao_rieng: 'Trồng răng giả, niềng răng, bọc răng sứ hoặc tẩy trắng thẩm mỹ KHÔNG thuộc phạm vi BHYT (0% theo Điều 23).',
+            dieu_luat_tham_chieu: 'Điều 21 & Điều 22 Luật BHYT', tu_khoa_ngu_canh: 'kham rang benh ly dieu 21'
+        },
+        {
+            nhom: 'DA_LIEU',
+            regex: /\b(da lieu|kham da|viem da|di ung|noi me day|nam da)\b/,
+            ten_benh: 'Khám & điều trị Da liễu bệnh lý',
+            duoc_chi_tra: true, la_phau_thuat: false, hinh_thuc_rieng: 'NGOAI_TRU', chuyen_khoa: 'da_lieu', chi_phi_du_kien: 450000,
+            ly_do_quy_dinh: 'Khám và điều trị các bệnh lý ngoài da (viêm da, dị ứng, nấm da...) được Quỹ BHYT chi trả theo Điều 21 & Điều 22 Luật BHYT.',
+            canh_bao_rieng: 'Các dịch vụ chăm sóc da, trị mụn/nám thẩm mỹ không thuộc phạm vi BHYT (Điều 23).',
+            dieu_luat_tham_chieu: 'Điều 21 & Điều 22 Luật BHYT', tu_khoa_ngu_canh: 'da lieu benh ly dieu 21'
+        },
+        {
+            nhom: 'MAT',
+            regex: /\b(mo mat can|mo can thi|can thi|lasik|khuc xa)\b/,
+            ten_benh: 'Điều trị tật khúc xạ / Mổ cận thị (từ đủ 18 tuổi)',
+            duoc_chi_tra: false, la_phau_thuat: false, hinh_thuc_rieng: 'NGOAI_TRU', chuyen_khoa: 'mat', chi_phi_du_kien: 20000000,
+            ly_do_quy_dinh: 'Điều trị lác và tật khúc xạ của mắt (cận thị, LASIK) cho người từ đủ 18 tuổi KHÔNG thuộc phạm vi BHYT (Điều 23).',
+            canh_bao_rieng: 'Trẻ em dưới 18 tuổi vẫn được Quỹ BHYT chi trả theo Luật 51/2024/QH15.',
+            dieu_luat_tham_chieu: 'Điều 23 Luật BHYT (40/VBHN-VPQH)', tu_khoa_ngu_canh: 'can thi lasik khuc xa dieu 23'
+        },
+        {
+            nhom: 'MAT',
+            regex: /\b(kham mat|dau mat|viem ket mac|mo mat|thuy tinh the|phaco)\b/,
+            ten_benh: 'Khám & điều trị mắt bệnh lý',
+            duoc_chi_tra: true, la_phau_thuat: /\b(mo mat|thuy tinh the|phaco)\b/.test(normQ), hinh_thuc_rieng: /\b(mo mat|thuy tinh the|phaco)\b/.test(normQ) ? 'NOI_TRU' : 'NGOAI_TRU', chuyen_khoa: 'mat', chi_phi_du_kien: /\b(mo mat|thuy tinh the|phaco)\b/.test(normQ) ? 8000000 : 450000,
+            ly_do_quy_dinh: 'Khám và điều trị bệnh lý mắt thuộc phạm vi Quỹ BHYT chi trả theo Điều 21 & Điều 22 Luật BHYT.',
+            canh_bao_rieng: 'Mổ cận thị / tật khúc xạ từ đủ 18 tuổi không thuộc phạm vi BHYT (Điều 23).',
+            dieu_luat_tham_chieu: 'Điều 21 & Điều 22 Luật BHYT', tu_khoa_ngu_canh: 'kham mat benh ly dieu 21'
+        },
+        {
+            nhom: 'TIEU_HOA',
+            regex: /\b(da day|dau bao tu|noi soi)\b/,
+            ten_benh: 'Khám & điều trị đau dạ dày / Nội soi tiêu hóa',
+            duoc_chi_tra: true, la_phau_thuat: false, hinh_thuc_rieng: 'NGOAI_TRU', chuyen_khoa: 'tieu_hoa', chi_phi_du_kien: 1200000,
+            ly_do_quy_dinh: 'Khám, nội soi tiêu hóa chẩn đoán bệnh lý theo chỉ định bác sĩ và thuốc trong danh mục được BHYT chi trả theo Điều 21.',
+            canh_bao_rieng: 'Nếu chọn nội soi gây mê / dịch vụ theo yêu cầu sẽ tự trả phần chênh lệch.',
+            dieu_luat_tham_chieu: 'Điều 21 & Điều 22 Luật BHYT', tu_khoa_ngu_canh: 'da day noi soi dieu 21'
+        },
+        {
+            nhom: 'TMH',
+            regex: /\b(tai mui hong|viem hong|viem xoang|amidan|viem tai)\b/,
+            ten_benh: 'Khám & điều trị Tai Mũi Họng',
+            duoc_chi_tra: true, la_phau_thuat: false, hinh_thuc_rieng: 'NGOAI_TRU', chuyen_khoa: 'tai_mui_hong', chi_phi_du_kien: 450000,
+            ly_do_quy_dinh: 'Khám, nội soi Tai Mũi Họng và thuốc điều trị bệnh lý trong danh mục được BHYT chi trả theo Điều 21.',
+            canh_bao_rieng: '', dieu_luat_tham_chieu: 'Điều 21 & Điều 22 Luật BHYT', tu_khoa_ngu_canh: 'tai mui hong dieu 21'
+        },
+        {
+            nhom: 'CDHA',
+            regex: /\b(chup x quang|x quang|chup mri|chup ct|sieu am|xet nghiem)\b/,
+            ten_benh: 'Chụp X-quang / Siêu âm / Xét nghiệm chẩn đoán bệnh lý',
+            duoc_chi_tra: true, la_phau_thuat: false, hinh_thuc_rieng: 'NGOAI_TRU', chuyen_khoa: 'da_khoa', chi_phi_du_kien: 650000,
+            ly_do_quy_dinh: 'Chụp X-quang, siêu âm, CT, MRI, xét nghiệm theo chỉ định bác sĩ được BHYT chi trả theo Điều 21 Luật BHYT.',
+            canh_bao_rieng: '', dieu_luat_tham_chieu: 'Điều 21 & Điều 22 Luật BHYT', tu_khoa_ngu_canh: 'x quang sieu am dieu 21'
+        },
+        {
+            nhom: 'THAI_SAN',
+            regex: /\b(kham thai|sinh con|sinh mo|de thuong|thai san)\b/,
+            ten_benh: /\b(sinh con|sinh mo|de thuong)\b/.test(normQ) ? 'Sinh con / Sinh mổ theo BHYT' : 'Khám thai định kỳ theo BHYT',
+            duoc_chi_tra: true, la_phau_thuat: /\b(sinh mo)\b/.test(normQ), hinh_thuc_rieng: /\b(sinh con|sinh mo|de thuong)\b/.test(normQ) ? 'NOI_TRU' : 'NGOAI_TRU', chuyen_khoa: 'san_phu_khoa', chi_phi_du_kien: /\b(sinh con|sinh mo|de thuong)\b/.test(normQ) ? 7500000 : 600000,
+            ly_do_quy_dinh: 'Khám thai định kỳ và sinh con thuộc phạm vi quyền lợi BHYT theo Điều 21 Luật BHYT.',
+            canh_bao_rieng: 'Gói sinh dịch vụ, phòng VIP, chọn bác sĩ sẽ tự trả phần chênh lệch.',
+            dieu_luat_tham_chieu: 'Điều 21 & Điều 22 Luật BHYT', tu_khoa_ngu_canh: 'kham thai sinh con dieu 21'
+        },
+        {
+            nhom: 'CHAN_THUONG',
+            regex: /\b(gay xuong|day chang|thay khop|chan thuong)\b/,
+            ten_benh: 'Điều trị chấn thương / Gãy xương / Đứt dây chằng',
+            duoc_chi_tra: true, la_phau_thuat: true, hinh_thuc_rieng: 'NOI_TRU', chuyen_khoa: 'chan_thuong', chi_phi_du_kien: 15000000,
+            ly_do_quy_dinh: 'Phẫu thuật chấn thương chỉnh hình nằm trong danh mục được BHYT chi trả theo Điều 21 & Điều 22.',
+            canh_bao_rieng: 'Nẹp vít / vật tư kỹ thuật cao vượt mức trần hoặc ngoài danh mục sẽ tự trả phần chênh lệch.',
+            dieu_luat_tham_chieu: 'Điều 21 & Điều 22 Luật BHYT', tu_khoa_ngu_canh: 'phau thuat vat tu nep vit dieu 21'
+        },
+        {
+            nhom: 'TIM_MACH',
+            regex: /\b(tim mach|huyet ap|tieu duong|dai thao duong)\b/,
+            ten_benh: 'Khám & điều trị Tim mạch / Huyết áp / Tiểu đường',
+            duoc_chi_tra: true, la_phau_thuat: false, hinh_thuc_rieng: 'NGOAI_TRU', chuyen_khoa: 'tim_mach', chi_phi_du_kien: 650000,
+            ly_do_quy_dinh: 'Khám định kỳ bệnh mạn tính và thuốc trong danh mục được BHYT chi trả theo Điều 21 & Điều 22.',
+            canh_bao_rieng: '', dieu_luat_tham_chieu: 'Điều 21 & Điều 22 Luật BHYT', tu_khoa_ngu_canh: 'tim mach huyet ap dieu 21'
+        }
+    ];
+
+    const daCoNhom = new Set();
+    const existingNorms = existingNames.map(x => normalizeText(x));
+    const fallbackItems = [];
+    for (const r of FALLBACK_AI_RULES) {
+        if (daCoNhom.has(r.nhom)) continue;
+        const m = normQ.match(r.regex);
+        if (!m) continue;
+        const nr = normalizeText(r.ten_benh);
+        if (existingNorms.some(en => en === nr || en.includes(nr))) continue;
+        daCoNhom.add(r.nhom);
+        fallbackItems.push({
+            ma_benh: `AI_FB_${r.nhom}`,
+            ten_benh: r.ten_benh,
+            duoc_chi_tra: r.duoc_chi_tra,
+            la_phau_thuat: r.la_phau_thuat,
+            la_benh_hiem_ngheo: false,
+            hinh_thuc_rieng: r.hinh_thuc_rieng,
+            chuyen_khoa: r.chuyen_khoa,
+            chi_phi_du_kien: r.chi_phi_du_kien,
+            ly_do_quy_dinh: r.ly_do_quy_dinh,
+            canh_bao_rieng: r.canh_bao_rieng,
+            dieu_luat_tham_chieu: r.dieu_luat_tham_chieu,
+            tu_khoa_ngu_canh: r.tu_khoa_ngu_canh,
+            _viTriXuatHien: m.index ?? 9999,
+            _nguonLuot: 'GEMINI_AI'
+        });
+    }
+    fallbackItems.sort((a, b) => (a._viTriXuatHien ?? 9999) - (b._viTriXuatHien ?? 9999));
+
+    if (fallbackItems.length > 0) {
+        return { success: true, model: 'fallback_tier3', danh_sach_benh: fallbackItems };
+    }
+
+    if (existingNames.length === 0) {
+        const single = await phanTichBenhBangAI(q);
+        if (single?.khong_phu_hop_y_te) return single;
+        if (single?.ten_benh) {
+            return { success: true, model: 'single_fallback', danh_sach_benh: [{ ...single, _nguonLuot: 'GEMINI_AI' }] };
+        }
+    }
+    return { success: true, model: 'none', danh_sach_benh: [] };
+}
+
 const BANG_TRANG_40_VBHN = {
     12: 5, 13: 7, 14: 8, 15: 9, 16: 10, 17: 11, 18: 11, 19: 12, 20: 12,
     21: 13, 22: 14, 23: 18, 24: 19, 25: 19, 26: 19, 27: 20, 28: 21,
@@ -2616,9 +2871,217 @@ Trả về DUY NHẤT 1 JSON hợp lệ:
     };
 }
 
+// =========================================================================
+// ADMIN AI KNOWLEDGE EXPANDER: ĐỀ XUẤT BIẾN THỂ ĐA KHU VỰC & CÂU HỎI RẼ NHÁNH
+// =========================================================================
+async function deXuatBienTheVaReNhanhCauHoiAI({ cauHoi = '', dieuLuat = '', ketQua = '' } = {}) {
+    const qRaw = String(cauHoi || '').trim();
+    if (!qRaw) return { error: 'Vui lòng nhập câu hỏi gốc để AI đề xuất biến thể.' };
+    const norm = normalizeText(qRaw);
+
+    // Fallback thông minh theo ngữ cảnh nếu Gemini tạm bận hoặc chưa cấu hình API key
+    const taoFallbackThongMinh = () => {
+        const laTongQuat = /\b(tong quat|suc khoe dinh ky|kham suc khoe)\b/.test(norm);
+        const laDungChung = /\b(dung chung|muon the|nguoi than|ca hai)\b/.test(norm);
+        const laTraiTuyen = /\b(trai tuyen|khac quan|khac noi|khac tinh|thu duc|binh thanh|quan )\b/.test(norm);
+
+        if (laTongQuat) {
+            return {
+                nguon: 'FALLBACK_CHUAN_BHYT',
+                cauHoiChuanHoa: 'Khám sức khỏe tổng quát định kỳ khác nơi đăng ký BHYT ban đầu (tại TP. Thủ Đức, Quận 1, Quận 7, Gò Vấp hoặc khu vực bất kỳ) có được BHYT chi trả không?',
+                tuKhoaMoRong: [
+                    'khám tổng quát',
+                    'khám sức khỏe định kỳ',
+                    'khám tổng quát khác quận',
+                    'khám tổng quát trái tuyến',
+                    'khám sức khỏe không bệnh lý',
+                    'tổng quát thủ đức bình thạnh quận 1 quận 7 gò vấp'
+                ],
+                dieuKhoanDeXuat: 'Khoản 1 Điều 23 Luật BHYT (40/VBHN-VPQH)',
+                soTrangDeXuat: 18,
+                noiDungChinhSachChuan: 'Khám sức khỏe định kỳ, khám tổng quát không nhằm mục đích điều trị bệnh lý KHÔNG thuộc phạm vi chi trả của Quỹ BHYT (0%), áp dụng thống nhất tại mọi quận/huyện và tỉnh thành trên toàn quốc dù đúng tuyến hay trái tuyến.\nLưu ý: Nếu người bệnh có triệu chứng đau bệnh cụ thể và bác sĩ chỉ định xét nghiệm, chụp chiếu để chẩn đoán bệnh lý thì phần khám chữa bệnh đó vẫn được hưởng BHYT theo Điều 21 và Điều 22.',
+                bienTheKhuVucVaCachHoi: [
+                    'Đăng ký BHYT ở Quận Bình Thạnh nhưng qua Quận 1 / Quận 7 / Gò Vấp khám sức khỏe tổng quát có được giảm tiền không?',
+                    'Khám sức khỏe định kỳ tại bệnh viện tư nhân hoặc bệnh viện quận khác tỉnh có áp dụng BHYT không?',
+                    'Đi xét nghiệm máu, siêu âm tổng quát kiểm tra sức khỏe khi không bị bệnh có được BHYT thanh toán không?'
+                ],
+                cauHoiReNhanh: [
+                    {
+                        tieuDeNhanh: 'Nhánh 1: Khám tổng quát nhưng phát hiện bệnh cần điều trị',
+                        cauHoi: 'Đi khám tổng quát tự túc nhưng bác sĩ phát hiện bệnh cần kê thuốc hoặc nhập viện thì phần điều trị sau đó có được BHYT chi trả không?',
+                        tuKhoa: 'khám tổng quát phát hiện bệnh, chuyển sang điều trị bhyt, phát hiện bệnh khi khám định kỳ',
+                        dieuKhoan: 'Điều 21 & Điều 23 Luật BHYT (40/VBHN-VPQH)',
+                        soTrang: 13,
+                        noiDungChinhSach: 'Gói khám sức khỏe tổng quát ban đầu vẫn tự thanh toán 100% theo Điều 23. Tuy nhiên, khi bác sĩ chẩn đoán xác định có bệnh lý cần kê đơn thuốc hoặc điều trị, phần chi phí khám chữa bệnh lý phát sinh theo chỉ định bác sĩ sẽ được Quỹ BHYT chi trả theo Điều 21 và Điều 22.\nLưu ý: Cần xuất trình CCCD gắn chip hoặc VNeID mức 2 để bệnh viện tách hồ sơ điều trị bệnh lý theo diện BHYT.'
+                    },
+                    {
+                        tieuDeNhanh: 'Nhánh 2: Khám có triệu chứng bệnh tại quận khác (Thủ Đức, Q1, Q7, Gò Vấp...)',
+                        cauHoi: 'Đang đau bụng/mệt mỏi (có triệu chứng bệnh) đi khám tại Bệnh viện TP. Thủ Đức hoặc Quận khác khi thẻ ĐK ở Bình Thạnh thì hưởng bao nhiêu %?',
+                        tuKhoa: 'khám có triệu chứng khác quận, đau bệnh khám thủ đức quận khác, thông tuyến cấp cơ bản',
+                        dieuKhoan: 'Điều 22 Luật BHYT (40/VBHN-VPQH) & Luật 51/2024',
+                        soTrang: 14,
+                        noiDungChinhSach: 'Khi đi khám chữa bệnh có triệu chứng bệnh lý tại các cơ sở Cấp Ban đầu và Cấp Cơ bản (Bệnh viện TP. Thủ Đức, Bệnh viện Quận/Huyện trên toàn quốc), người có thẻ BHYT đăng ký ở Bình Thạnh hoặc bất kỳ quận/tỉnh nào đều được hưởng 100% mức hưởng thẻ (thông tuyến toàn quốc) cả ngoại trú và nội trú mà không cần giấy chuyển viện.\nLưu ý: Riêng nếu tự đi khám ngoại trú tại Cấp Chuyên sâu (Chợ Rẫy, ĐH Y Dược...) không có giấy chuyển tuyến thì ngoại trú BHYT trả 0%.'
+                    },
+                    {
+                        tieuDeNhanh: 'Nhánh 3: So sánh đi khám tại Bệnh viện Tư nhân khác quận',
+                        cauHoi: 'Thẻ BHYT đăng ký ở Bình Thạnh đi khám bệnh tại Bệnh viện Tư nhân ở Thủ Đức hoặc Quận khác có được hưởng BHYT không?',
+                        tuKhoa: 'bệnh viện tư nhân khác quận, khám bệnh viện tư có bhyt, chênh lệch dịch vụ tư nhân',
+                        dieuKhoan: 'Điều 22 Luật BHYT (40/VBHN-VPQH)',
+                        soTrang: 14,
+                        noiDungChinhSach: 'Nếu Bệnh viện Tư nhân có ký hợp đồng khám chữa bệnh BHYT và xếp Cấp Cơ bản (tương đương tuyến quận/huyện), người dân vẫn được hưởng trọn % mức thẻ trên khung giá BHYT Nhà nước không cần giấy chuyển viện.\nLưu ý: Người bệnh sẽ tự thanh toán thêm phần chênh lệch giá dịch vụ ngoài khung BHYT công lập do bệnh viện tư niêm yết.'
+                    }
+                ]
+            };
+        }
+
+        if (laDungChung) {
+            return {
+                nguon: 'FALLBACK_CHUAN_BHYT',
+                cauHoiChuanHoa: 'Thẻ BHYT của người thân (vợ/chồng/con/bố mẹ) có dùng chung hoặc mượn đi khám chữa bệnh được không?',
+                tuKhoaMoRong: ['dùng chung thẻ bhyt', 'mượn thẻ bhyt người thân', 'áp dụng cho cả hai', 'chuyển nhượng thẻ bhyt', 'khám hộ bằng thẻ người khác'],
+                dieuKhoanDeXuat: 'Khoản 1 Điều 20 & Điều 28 Luật BHYT (40/VBHN-VPQH)',
+                soTrangDeXuat: 12,
+                noiDungChinhSachChuan: 'KHÔNG — Thẻ bảo hiểm y tế gắn liền với nhân thân từng cá nhân, không được cho mượn, dùng chung hoặc chuyển nhượng cho người khác sử dụng dưới mọi hình thức.\nLưu ý: Mượn thẻ BHYT người khác đi khám bị từ chối thanh toán 100% và có thể bị xử phạt vi phạm hành chính theo Nghị định 117/2020/NĐ-CP.',
+                bienTheKhuVucVaCachHoi: [
+                    'Đưa người thân đi khám tại bất kỳ bệnh viện nào ở TP.HCM có áp dụng chung 1 thẻ BHYT cho cả hai người được không?',
+                    'Con mượn thẻ BHYT của bố/mẹ hoặc vợ dùng thẻ của chồng đi khám có được giảm viện phí không?',
+                    'Người thân chưa có thẻ BHYT có thể dùng tạm CCCD/VNeID gắn BHYT của mình không?'
+                ],
+                cauHoiReNhanh: [
+                    {
+                        tieuDeNhanh: 'Nhánh 1: Mua BHYT hộ gia đình cho người thân chưa có thẻ',
+                        cauHoi: 'Người thân chưa có thẻ BHYT muốn mua mới theo hộ gia đình thì bao lâu mới dùng đi khám được?',
+                        tuKhoa: 'mua mới bhyt cho người thân, bhyt hộ gia đình 30 ngày, mới mua bhyt khi nào dùng được',
+                        dieuKhoan: 'Điều 16 Luật BHYT (40/VBHN-VPQH)',
+                        soTrang: 10,
+                        noiDungChinhSach: 'Người tham gia BHYT lần đầu (hoặc gián đoạn từ 3 tháng trở lên) thì thẻ BHYT có giá trị sử dụng sau 30 ngày kể từ ngày đóng tiền.\nLưu ý: Nếu mua cùng lúc nhiều người trong hộ gia đình sẽ được giảm trừ mức đóng từ thành viên thứ 2 trở đi.'
+                    },
+                    {
+                        tieuDeNhanh: 'Nhánh 2: Đưa người thân đi cấp cứu khi chưa kịp mang thẻ',
+                        cauHoi: 'Đưa người thân đi cấp cứu gấp nhưng quên mang thẻ BHYT / CCCD thì xử lý sao để vẫn được hưởng quyền lợi?',
+                        tuKhoa: 'đưa người thân đi cấp cứu quên thẻ, cấp cứu mất ý thức, xuất trình trước khi ra viện',
+                        dieuKhoan: 'Điều 28 & Điều 31 Luật BHYT (40/VBHN-VPQH)',
+                        soTrang: 21,
+                        noiDungChinhSach: 'Trường hợp cấp cứu được tiếp nhận tại mọi cơ sở y tế và hưởng đúng tuyến; người nhà chỉ cần xuất trình CCCD gắn chip hoặc ứng dụng VNeID/VssID của chính người bệnh trước khi kết thúc đợt điều trị.\nLưu ý: Nếu cấp cứu mất ý thức chưa kịp trình thẻ trước khi ra viện, giữ hóa đơn & giấy ra viện mộc đỏ để nộp hoàn tiền trực tiếp theo Điều 31.'
+                    }
+                ]
+            };
+        }
+
+        return {
+            nguon: 'FALLBACK_CHUAN_BHYT',
+            cauHoiChuanHoa: `${qRaw} (áp dụng chung cho mọi quận/huyện TP.HCM & toàn quốc)`,
+            tuKhoaMoRong: [
+                qRaw.slice(0, 65),
+                ...(laTraiTuyen ? ['khám khác quận', 'trái tuyến cấp cơ bản', 'thông tuyến toàn quốc', 'khám khác nơi đăng ký'] : ['quyền lợi bhyt', 'mức hưởng bhyt', 'điều kiện chi trả bhyt'])
+            ],
+            dieuKhoanDeXuat: (dieuLuat || 'Điều 21 & Điều 22 Luật BHYT (40/VBHN-VPQH)').slice(0, 100),
+            soTrangDeXuat: 14,
+            noiDungChinhSachChuan: `${ketQua || 'Áp dụng đối chiếu quyền lợi BHYT theo phạm vi chi trả (Điều 21), mức hưởng thông tuyến/trái tuyến (Điều 22) và các trường hợp loại trừ (Điều 23) Luật BHYT (40/VBHN-VPQH).'}\nLưu ý: Mức hưởng cụ thể phụ thuộc phân cấp cơ sở y tế (Cấp Ban đầu, Cấp Cơ bản, Cấp Chuyên sâu) và tình trạng khám ngoại trú hay nội trú.`,
+            bienTheKhuVucVaCachHoi: [
+                'Áp dụng tương tự khi người dân ở Quận 1, Quận 7, Quận Gò Vấp, Quận Bình Tân hoặc TP. Thủ Đức đi khám khác nơi ĐK ban đầu.',
+                'Hỏi với cách diễn đạt ngắn hơn về mức % chi trả và điều kiện cần giấy chuyển viện.',
+                'Hỏi trường hợp tạm trú, đi công tác hoặc sinh viên học xa tỉnh đăng ký thẻ ban đầu.'
+            ],
+            cauHoiReNhanh: [
+                {
+                    tieuDeNhanh: 'Nhánh 1: Khám tại Cấp Cơ bản vs Cấp Chuyên sâu ở khu vực khác',
+                    cauHoi: 'Đi khám khác quận tại Bệnh viện Cấp Cơ bản so với Cấp Chuyên sâu (Chợ Rẫy, ĐH Y Dược) có khác nhau về mức hưởng không?',
+                    tuKhoa: 'so sánh cấp cơ bản cấp chuyên sâu, khám khác quận bệnh viện tuyến trên, ngoại trú chuyên sâu',
+                    dieuKhoan: 'Điều 22 Luật BHYT (40/VBHN-VPQH)',
+                    soTrang: 14,
+                    noiDungChinhSach: 'Tại Cấp Cơ bản (Bệnh viện Quận/Huyện cũ) toàn quốc: hưởng 100% mức thẻ cả ngoại trú và nội trú không cần giấy chuyển viện. Tại Cấp Chuyên sâu không có giấy chuyển tuyến: ngoại trú 0%, nội trú tuyến tỉnh 100% mức thẻ, nội trú tuyến Trung ương 40% mức thẻ.\nLưu ý: Riêng 62 bệnh hiếm/hiểm nghèo (TT 01/2025) hoặc Cấp cứu (Điều 28) được lên thẳng Cấp Chuyên sâu hưởng đủ % thẻ.'
+                },
+                {
+                    tieuDeNhanh: 'Nhánh 2: Thủ tục đổi nơi đăng ký KCB ban đầu về gần nơi đang ở',
+                    cauHoi: 'Muốn đổi nơi đăng ký khám chữa bệnh BHYT ban đầu sang bệnh viện gần nơi đang ở (Thủ Đức, Quận 7, Gò Vấp...) thì làm khi nào?',
+                    tuKhoa: 'đổi nơi đăng ký kcb ban đầu, chuyển nơi đăng ký bhyt, 15 ngày đầu mỗi quý, mẫu tk1-ts',
+                    dieuKhoan: 'Điều 26 Luật BHYT (40/VBHN-VPQH)',
+                    soTrang: 19,
+                    noiDungChinhSach: 'Người tham gia BHYT được đổi nơi đăng ký KCB ban đầu vào 15 ngày đầu của mỗi quý (tháng 1, 4, 7, 10 hằng năm) bằng Tờ khai Mẫu TK1-TS trực tuyến hoặc tại cơ quan BHXH.\nLưu ý: Cơ sở mới phải thuộc danh sách nhận đăng ký KCB BHYT ban đầu của địa phương.'
+                }
+            ]
+        };
+    };
+
+    const prompt = `Bạn là chuyên gia dữ liệu tri thức BHYT Việt Nam (Văn bản hợp nhất 40/VBHN-VPQH, Luật 51/2024/QH15, Thông tư 01/2025/TT-BYT, Thông tư 22/2024/TT-BYT).
+Quản trị viên (Admin) vừa chọn một câu hỏi từ log tra cứu thực tế của người dân để chuẩn hóa nạp vào kho CSDL PostgreSQL (VAN_BAN_LUAT_BHYT):
+- Câu hỏi gốc của người dân: "${qRaw}"
+- Điều luật log hiện ghi: "${dieuLuat || 'Chưa rõ'}"
+- Tóm tắt kết quả log: "${ketQua || 'Chưa rõ'}"
+
+NHIỆM VỤ CỦA BẠN:
+1. Chuẩn hóa câu hỏi sao cho TỔNG QUÁT ĐA KHU VỰC (không bị đóng khung ở 1 quận duy nhất như chỉ Thủ Đức hay Bình Thạnh — phải mở rộng bao phủ cả Quận 1, Quận 7, Gò Vấp, Bình Tân, TP. Thủ Đức, hoặc tỉnh khác).
+2. Sinh 5-7 cụm từ khóa nhận diện nhanh (tiếng Việt rõ ràng, không sai chính tả) để hệ thống khớp Tầng 1 siêu nhanh.
+3. Sinh 3 biến thể câu hỏi ở các khu vực khác / cách diễn đạt khác mà người dân thường hỏi.
+4. Sinh 3 CÂU HỎI RẼ NHÁNH thông minh phát sinh trực tiếp từ câu hỏi gốc (VD: nếu hỏi khám tổng quát khác quận -> rẽ nhánh sang: (1) khám có triệu chứng bệnh ở quận khác, (2) khám tổng quát phát hiện bệnh chuyển sang điều trị, (3) khám tại bệnh viện tư nhân khác quận / đổi nơi đăng ký ban đầu...).
+5. Mọi nội dung chính sách phải chính xác theo 40/VBHN-VPQH, có dòng "Lưu ý: ..." ở cuối, viết hoàn toàn bằng tiếng Việt chuẩn (TUYỆT ĐỐI KHÔNG dùng từ nước ngoài).
+
+Trả về DUY NHẤT JSON hợp lệ đúng cấu trúc:
+{
+  "cauHoiChuanHoa": "Câu hỏi tổng quát đa khu vực (<= 140 ký tự)",
+  "tuKhoaMoRong": ["từ khóa 1", "từ khóa 2", "từ khóa 3", "từ khóa 4", "từ khóa 5"],
+  "dieuKhoanDeXuat": "Tên điều khoản chuẩn (<= 90 ký tự, VD: Khoản 1 Điều 23 Luật BHYT (40/VBHN-VPQH))",
+  "soTrangDeXuat": 18,
+  "noiDungChinhSachChuan": "Nội dung chính sách chuẩn 2-4 dòng, dòng cuối bắt đầu bằng 'Lưu ý: '",
+  "bienTheKhuVucVaCachHoi": ["Biến thể 1 ở quận/khu vực khác", "Biến thể 2", "Biến thể 3"],
+  "cauHoiReNhanh": [
+    {
+      "tieuDeNhanh": "Nhánh 1: Tiêu đề ngắn",
+      "cauHoi": "Câu hỏi rẽ nhánh cụ thể",
+      "tuKhoa": "từ khóa 1, từ khóa 2, từ khóa 3",
+      "dieuKhoan": "Điều ... Luật BHYT (40/VBHN-VPQH)",
+      "soTrang": 14,
+      "noiDungChinhSach": "Câu trả lời chuẩn theo luật...\nLưu ý: ..."
+    }
+  ]
+}`;
+
+    const gem = await callGeminiJSON({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        temperature: 0.25,
+        timeoutMs: 14000
+    });
+
+    const p = gem?.parsed || gem?.data;
+    if (!p || !p.cauHoiChuanHoa) {
+        return { success: true, ...taoFallbackThongMinh() };
+    }
+
+    const cleanBranches = Array.isArray(p.cauHoiReNhanh)
+        ? p.cauHoiReNhanh.slice(0, 4).map((br, i) => ({
+            tieuDeNhanh: lamSachChinhTaVanBanChinhSach(br?.tieuDeNhanh || `Nhánh ${i + 1}`),
+            cauHoi: lamSachChinhTaVanBanChinhSach(br?.cauHoi || ''),
+            tuKhoa: lamSachChinhTaVanBanChinhSach(br?.tuKhoa || ''),
+            dieuKhoan: lamSachChinhTaVanBanChinhSach(br?.dieuKhoan || 'Điều 22 Luật BHYT (40/VBHN-VPQH)').slice(0, 100),
+            soTrang: Number(br?.soTrang) || 14,
+            noiDungChinhSach: lamSachChinhTaVanBanChinhSach(br?.noiDungChinhSach || '')
+        })).filter(br => br.cauHoi && br.noiDungChinhSach)
+        : [];
+
+    return {
+        success: true,
+        nguon: 'GEMINI_AI',
+        model: gem.model || 'gemini',
+        cauHoiChuanHoa: lamSachChinhTaVanBanChinhSach(p.cauHoiChuanHoa),
+        tuKhoaMoRong: Array.isArray(p.tuKhoaMoRong)
+            ? p.tuKhoaMoRong.map(x => lamSachChinhTaVanBanChinhSach(x)).filter(Boolean).slice(0, 8)
+            : [],
+        dieuKhoanDeXuat: lamSachChinhTaVanBanChinhSach(p.dieuKhoanDeXuat || dieuLuat || 'Luật BHYT (40/VBHN-VPQH)').slice(0, 100),
+        soTrangDeXuat: Number(p.soTrangDeXuat) || 14,
+        noiDungChinhSachChuan: lamSachChinhTaVanBanChinhSach(p.noiDungChinhSachChuan || ''),
+        bienTheKhuVucVaCachHoi: Array.isArray(p.bienTheKhuVucVaCachHoi)
+            ? p.bienTheKhuVucVaCachHoi.map(x => lamSachChinhTaVanBanChinhSach(x)).filter(Boolean).slice(0, 4)
+            : [],
+        cauHoiReNhanh: cleanBranches
+    };
+}
+
 router.phanTichBenhBangAI = phanTichBenhBangAI;
+router.phanTichNhieuLuotKhamBangAI = phanTichNhieuLuotKhamBangAI;
 router.giaiDapQuyDinhBHYTBangAI = giaiDapQuyDinhBHYTBangAI;
 router.quetBangKeChiPhiBangAI = quetBangKeChiPhiBangAI;
+router.deXuatBienTheVaReNhanhCauHoiAI = deXuatBienTheVaReNhanhCauHoiAI;
 router.tinhDiemNguCanhCoBan = tinhDiemNguCanhCoBan;
 router.danhGiaDoChinhXacNguCanhBangAI = danhGiaDoChinhXacNguCanhBangAI;
 router.phanLoai6NhomAI = phanLoai6NhomAI;
