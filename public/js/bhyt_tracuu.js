@@ -523,11 +523,10 @@ async function khoiTaoMuc1() {
 // Đã bỏ khung banner "Quyền lợi tại cơ sở đang chọn" theo yêu cầu giao diện gọn tối giản
 function capNhatBannerBenhVienDangChon() {}
 
-function phanTichCheDoKhamTheoBenh(queryText = '', benhObj = null) {
+function phanTichCheDoKhamTheoBenh(queryText = '', benhObj = null, selectedBvObj = null) {
     const normQ = normalizeClient(`${queryText || ''} ${benhObj?.ten_benh || ''}`);
-    if (!normQ) return { mode: 'NGOAI_TRU', capCuu: false, locked: false, reason: '' };
 
-    // 0) LUÔN ưu tiên kiểm tra "cấp cứu" TRƯỚC "nhập viện / nội trú" (Điều 28 Luật BHYT)
+    // 0) LUÔN ưu tiên kiểm tra "cấp cứu" TRƯỚC (Điều 28 Luật BHYT)
     const laCapCuuQuery = /\b(cap cuu|bat tinh|mat y thuc|tai nan|nguy kich)\b/.test(normQ);
     if (laCapCuuQuery) {
         return {
@@ -538,7 +537,30 @@ function phanTichCheDoKhamTheoBenh(queryText = '', benhObj = null) {
         };
     }
 
-    // 1) Trường hợp phẫu thuật, sinh con, hồi sức, nhập viện -> Gợi ý Nội trú
+    // 1) Nhận diện cơ sở y tế từ Bản đồ / chọn cơ sở chỉ tiếp nhận Ngoại trú (Phòng khám, Trạm Y tế, Nha khoa...)
+    if (selectedBvObj) {
+        const nTenBV = normalizeClient(selectedBvObj.ten_benh_vien || '');
+        const nLoaiBV = normalizeClient(selectedBvObj.hinh_thuc_to_chuc || '');
+        const nTuyenBV = normalizeClient(selectedBvObj.tuyen_kham || '');
+        const laCoSoChiNgoaiTru = nTenBV.includes('tram y te')
+            || nTenBV.includes('phong kham')
+            || nTenBV.includes('nha khoa')
+            || nTenBV.includes('tiem chung')
+            || (nLoaiBV.includes('phong kham') && !nTenBV.includes('benh vien'))
+            || (nTuyenBV.includes('xa') && !nTenBV.includes('benh vien'));
+        if (laCoSoChiNgoaiTru) {
+            return {
+                mode: 'NGOAI_TRU',
+                capCuu: false,
+                locked: true,
+                reason: 'Khóa Ngoại trú: Cơ sở y tế đang chọn chỉ tiếp nhận khám ngoại trú (không có giường điều trị nội trú).'
+            };
+        }
+    }
+
+    if (!normQ) return { mode: 'NGOAI_TRU', capCuu: false, locked: false, reason: '' };
+
+    // 2) Trường hợp phẫu thuật, sinh con, hồi sức, nhập viện -> Khóa cứng Nội trú
     const laPhauThuatHoacNhapVien = Boolean(benhObj?.la_phau_thuat)
         || /\b(phau thuat|mo|nhap vien|nam vien|hoi suc|icu|sinh con|sinh mo|de thuong|thay khop|dat stent|ket hop xuong|nep oc|ghep tang|cat ruot thua|phaco|noi tru)\b/.test(normQ);
     if (laPhauThuatHoacNhapVien) {
@@ -546,17 +568,17 @@ function phanTichCheDoKhamTheoBenh(queryText = '', benhObj = null) {
             mode: 'NOI_TRU',
             capCuu: false,
             locked: true,
-            reason: 'Gợi ý Nội trú (trường hợp phẫu thuật, sinh con hoặc cần nhập viện).'
+            reason: 'Khóa Nội trú (trường hợp phẫu thuật, sinh con hoặc cần nhập viện điều trị).'
         };
     }
 
-    // 2) Bệnh lý có thể khám ngoại trú hoặc nhập viện nội trú tùy mức độ nặng -> mở cả 2 lựa chọn
+    // 3) Bệnh lý có thể khám ngoại trú hoặc nhập viện nội trú tùy mức độ nặng -> mở cả 2 lựa chọn
     const laBenhLinhHoat = /\b(gay xuong|sot xuat huyet|viem phoi|ung thu|suy than|chay than|tai bien|dot quy|nhoi mau|dau tim|tieu duong|tang huyet ap|huyet ap|xo gan|viem gan|hen suyen|dong kinh|tram cam|viem ruot thua|soi than|thoat vi)\b/.test(normQ);
     if (laBenhLinhHoat) {
         return { mode: null, capCuu: false, locked: false, reason: '' };
     }
 
-    // 3) Khám kiểm tra thông thường, triệu chứng nhẹ, xét nghiệm, ngoại trú -> Gợi ý Ngoại trú
+    // 4) Khám kiểm tra thông thường, triệu chứng nhẹ, xét nghiệm, ngoại trú -> Khóa cứng Ngoại trú
     const laKhamNgoaiTru = (benhObj && benhObj.duoc_chi_tra === false)
         || /\b(kham tong quat|kham suc khoe|kiem tra|tai kham|lay thuoc|kham mat|kham rang|cao voi|nho rang|do mat|sieu am|xet nghiem|chup x quang|cam cum|viem hong|so mui|ho|dau chan|dau tay|dau lung|dau dau|dau vai|dau khop|dau da day|dau bung nhe|kham thai|tiem ngua|tiem chung|ngoai tru|kham thuong|tham my|nieng rang|can thi|vien thi|loan thi)\b/.test(normQ);
     if (laKhamNgoaiTru) {
@@ -564,7 +586,7 @@ function phanTichCheDoKhamTheoBenh(queryText = '', benhObj = null) {
             mode: 'NGOAI_TRU',
             capCuu: false,
             locked: true,
-            reason: 'Gợi ý Ngoại trú (khám kiểm tra / điều trị ngoại trú).'
+            reason: 'Khóa Ngoại trú (khám kiểm tra, chẩn đoán hoặc điều trị ngoại trú).'
         };
     }
 
@@ -598,13 +620,24 @@ function capNhatUI3PillsCheDo() {
     const isCapCuu = Boolean(cbCapCuu?.checked);
     const isNoi = !isCapCuu && Boolean(rNoi?.checked);
     const isNgoai = !isCapCuu && !isNoi;
+    const lockNgoai = !isCapCuu && Boolean(rNgoai?.disabled);
+    const lockNoi = !isCapCuu && Boolean(rNoi?.disabled);
+
+    pNgoai.disabled = lockNgoai;
+    pNoi.disabled = lockNoi;
+    pNgoai.title = lockNgoai ? (rNgoai?.title || 'Đã khóa cứng theo loại bệnh / cơ sở y tế') : '';
+    pNoi.title = lockNoi ? (rNoi?.title || 'Đã khóa cứng theo loại bệnh / cơ sở y tế') : '';
 
     pNgoai.className = isNgoai
         ? 'px-3 py-1.5 rounded-lg font-bold bg-sky-700 text-white shadow-2xs transition-all'
-        : 'px-3 py-1.5 rounded-lg font-semibold text-slate-800 hover:bg-white transition-all';
+        : (lockNgoai
+            ? 'px-3 py-1.5 rounded-lg font-semibold text-slate-400 bg-slate-100 opacity-50 cursor-not-allowed transition-all'
+            : 'px-3 py-1.5 rounded-lg font-semibold text-slate-800 hover:bg-white transition-all');
     pNoi.className = isNoi
         ? 'px-3 py-1.5 rounded-lg font-bold bg-sky-700 text-white shadow-2xs transition-all'
-        : 'px-3 py-1.5 rounded-lg font-semibold text-slate-800 hover:bg-white transition-all';
+        : (lockNoi
+            ? 'px-3 py-1.5 rounded-lg font-semibold text-slate-400 bg-slate-100 opacity-50 cursor-not-allowed transition-all'
+            : 'px-3 py-1.5 rounded-lg font-semibold text-slate-800 hover:bg-white transition-all');
     pCapCuu.className = isCapCuu
         ? 'px-3 py-1.5 rounded-lg font-bold bg-rose-600 text-white shadow-2xs transition-all'
         : 'px-3 py-1.5 rounded-lg font-semibold text-rose-700 hover:bg-rose-50 transition-all';
@@ -618,11 +651,23 @@ function chonCheDoKhamPill(mode) {
 
     if (mode === 'CAP_CUU') {
         cbCapCuu.checked = !cbCapCuu.checked;
-        if (cbCapCuu.checked) rNoi.checked = true;
+        if (cbCapCuu.checked) {
+            rNoi.checked = true;
+        } else {
+            const query = document.getElementById('muc1Query')?.value.trim() || '';
+            const maBenh = document.getElementById('muc1SelectBenh')?.value || '';
+            const benhObj = maBenh ? (muc1BenhList.find(b => b.ma_benh === maBenh) || null) : (muc1LastKetQua[0]?.benh || null);
+            const activeBv = muc1SelectedCustomBV || muc1BVList.find(b => b.ma_bv === muc1SelectedBV) || null;
+            capNhatCheDoKhamThongMinh(query, benhObj, true, activeBv);
+            onDoiCheDoMuc1();
+            return;
+        }
     } else if (mode === 'NOI_TRU') {
+        if (rNoi.disabled) return;
         cbCapCuu.checked = false;
         rNoi.checked = true;
     } else {
+        if (rNgoai.disabled) return;
         cbCapCuu.checked = false;
         rNgoai.checked = true;
     }
@@ -644,26 +689,46 @@ function chonQuickChipMuc1(text, mode = 'NGOAI_TRU', laCapCuu = false) {
         rNgoai.checked = mode !== 'NOI_TRU';
     }
     if (cbCapCuu) cbCapCuu.checked = Boolean(laCapCuu);
-    capNhatUI3PillsCheDo();
     muc1SelectedCustomBV = null;
+    capNhatCheDoKhamThongMinh(text, null, true, null);
     thucHienTraCuuMuc1();
 }
 
-function capNhatCheDoKhamThongMinh(queryText = '', benhObj = null, allowAutoSelect = false) {
+function capNhatCheDoKhamThongMinh(queryText = '', benhObj = null, allowAutoSelect = false, selectedBvObj = null) {
     const rNgoai = document.getElementById('muc1RadioNgoaiTru');
     const rNoi = document.getElementById('muc1RadioNoiTru');
     const cbCapCuu = document.getElementById('muc1CapCuu');
     const noteEl = document.getElementById('muc1CheDoNote');
     if (!rNgoai || !rNoi) return 'NGOAI_TRU';
 
-    // Luôn mở cả Ngoại trú & Nội trú (không bao giờ disabled hay làm mờ) để người dùng chủ động bấm so sánh
+    const rule = phanTichCheDoKhamTheoBenh(queryText, benhObj, selectedBvObj);
+    const isEmergencyActive = Boolean(cbCapCuu?.checked) || Boolean(rule.capCuu && allowAutoSelect);
+
+    // Mở khóa trước khi xét lại quy tắc khóa cứng
     rNgoai.disabled = false;
     rNoi.disabled = false;
+    rNgoai.title = '';
+    rNoi.title = '';
 
-    const rule = phanTichCheDoKhamTheoBenh(queryText, benhObj);
     if (rule.capCuu && cbCapCuu && allowAutoSelect) {
         cbCapCuu.checked = true;
         rNoi.checked = true;
+    } else if (rule.locked && rule.mode === 'NOI_TRU') {
+        if (!isEmergencyActive) {
+            if (cbCapCuu) cbCapCuu.checked = false;
+            rNoi.checked = true;
+            rNgoai.checked = false;
+        }
+        rNgoai.disabled = true;
+        rNgoai.title = rule.reason || 'Khóa cứng chế độ Nội trú theo loại bệnh / cơ sở y tế.';
+    } else if (rule.locked && rule.mode === 'NGOAI_TRU') {
+        if (!isEmergencyActive) {
+            if (cbCapCuu) cbCapCuu.checked = false;
+            rNgoai.checked = true;
+            rNoi.checked = false;
+        }
+        rNoi.disabled = true;
+        rNoi.title = rule.reason || 'Khóa cứng chế độ Ngoại trú theo loại bệnh / cơ sở y tế.';
     } else if (allowAutoSelect && rule.mode && rule.mode !== 'CAP_CUU') {
         if (cbCapCuu) cbCapCuu.checked = false;
         rNoi.checked = rule.mode === 'NOI_TRU';
@@ -673,12 +738,11 @@ function capNhatCheDoKhamThongMinh(queryText = '', benhObj = null, allowAutoSele
     capNhatUI3PillsCheDo();
 
     if (noteEl) {
-        // Nếu đang bật chế độ Cấp cứu (hoặc câu hỏi có từ "cấp cứu") -> LUÔN ưu tiên ghi chú chuẩn Điều 28, không hiện nhầm "Gợi ý Nội trú"
         if (cbCapCuu?.checked || rule.capCuu) {
             noteEl.innerText = 'Chế độ Cấp cứu (Điều 28 Luật BHYT): Tiếp nhận 24/7 tại mọi cơ sở y tế và hưởng 100% mức thẻ như đúng tuyến, không cần giấy chuyển viện.';
             noteEl.classList.remove('hidden');
         } else if (rule.reason) {
-            noteEl.innerText = `${rule.reason} Bạn vẫn có thể bấm chuyển giữa Ngoại trú / Nội trú / Cấp cứu để so sánh ngay chi phí.`;
+            noteEl.innerText = rule.reason;
             noteEl.classList.remove('hidden');
         } else {
             noteEl.innerText = '';
@@ -756,8 +820,13 @@ function chonCauHoiPhoBienMuc1(text, laCapCuu = false) {
     chonTinhHuongNhanhMuc1(text, laCapCuu ? 'NOI_TRU' : 'NGOAI_TRU', laCapCuu, null);
 }
 
-// Không tự động tra cứu khi người dùng đang gõ chữ — chỉ tra cứu khi bấm nút "Tra cứu" hoặc nhấn Enter
-function onNhapTuKhoaMuc1() {}
+// Không tự động tra cứu khi người dùng đang gõ chữ — chỉ nhận diện khóa chế độ Ngoại trú/Nội trú và chỉ tra cứu khi bấm "Tra cứu" hoặc Enter
+function onNhapTuKhoaMuc1() {
+    const val = document.getElementById('muc1Query')?.value.trim() || '';
+    const maBenh = document.getElementById('muc1SelectBenh')?.value || '';
+    const benhObj = maBenh ? (muc1BenhList.find(b => b.ma_benh === maBenh) || null) : null;
+    capNhatCheDoKhamThongMinh(val, benhObj, true, muc1SelectedCustomBV || null);
+}
 
 function onDoiCheDoMuc1() {
     capNhatBannerBenhVienDangChon();
@@ -1091,6 +1160,44 @@ function dongYXemChinhSachBenhVien() {
     renderMuc1BenhVienPanel(0);
 }
 
+function quayLaiHoiYesNoMuc1() {
+    muc1HospitalPromptState = 'ASK';
+    muc1LocationMode = null;
+    muc1BenhVienErrorMsg = '';
+    muc1BenhVienLoadingMsg = '';
+    renderMuc1BenhVienPanel(0);
+}
+
+function tatKetQuaTraCuuMuc1() {
+    dungDocKetQua();
+    muc1LastKetQua = [];
+    muc1LastGiaiDapNhanh = null;
+    muc1LastDanhGiaAI = null;
+    muc1LocationMode = null;
+    muc1HospitalPromptState = 'ASK';
+    muc1BenhVienErrorMsg = '';
+    muc1BenhVienLoadingMsg = '';
+    muc1SelectedCustomBV = null;
+    muc1PreviewedHospitals = new Set();
+
+    const cbCapCuu = document.getElementById('muc1CapCuu');
+    if (cbCapCuu) cbCapCuu.checked = false;
+    const rNgoai = document.getElementById('muc1RadioNgoaiTru');
+    const rNoi = document.getElementById('muc1RadioNoiTru');
+    if (rNgoai && rNoi) {
+        rNgoai.disabled = false;
+        rNoi.disabled = false;
+        rNgoai.title = '';
+        rNoi.title = '';
+        rNgoai.checked = true;
+        rNoi.checked = false;
+    }
+    capNhatUI3PillsCheDo();
+    document.getElementById('muc1CheDoNote')?.classList.add('hidden');
+    document.getElementById('muc1KetQuaContainer')?.replaceChildren();
+    renderMuc1BenhVienPanel();
+}
+
 function moPopupXacNhanTatChinhSachBV() {
     openModal('modalConfirmTatChinhSachBV');
 }
@@ -1115,7 +1222,11 @@ function renderHopHoiXemBenhVienVaChinhSachHTML(khongDungHoSoCaNhan, subDK, errH
                     <div class="text-xs font-bold text-slate-900">
                         🏥 Chọn khu vực để xem danh sách bệnh viện (Công lập &amp; Tư nhân) &amp; chính sách chi trả ước tính:
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="quayLaiHoiYesNoMuc1()"
+                            class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 transition-colors">
+                            &larr; Quay lại
+                        </button>
                         <button type="button" onclick="moPopupBanDoBV(79)"
                             class="text-[11px] font-bold text-sky-800 hover:underline">
                             🗺️ Chọn Quận trên Bản đồ &rarr;
@@ -1894,9 +2005,16 @@ function renderTheKetQua3DongChotHTML(item, diseaseIdx = 0) {
                         </div>
                     `}
                 </div>
-                <span class="px-3 py-1 rounded-full text-xs font-extrabold shrink-0 ${datDK ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-rose-100 text-rose-900 border border-rose-300'}">
-                    ${datDK ? `✓ BHYT TRẢ ${item.tyLeBHYT}%` : '✕ KHÔNG CHI TRẢ (0%)'}
-                </span>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="px-3 py-1 rounded-full text-xs font-extrabold ${datDK ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-rose-100 text-rose-900 border border-rose-300'}">
+                        ${datDK ? `✓ BHYT TRẢ ${item.tyLeBHYT}%` : '✕ KHÔNG CHI TRẢ (0%)'}
+                    </span>
+                    <button type="button" onclick="tatKetQuaTraCuuMuc1()"
+                        title="Tắt phần kết quả tra cứu này"
+                        class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 hover:border-rose-300 transition-colors">
+                        ✕ Tắt
+                    </button>
+                </div>
             </div>
 
             <!-- BỘ KHUNG 3 BƯỚC CHỐT LỚN, DỄ ĐỌC -->
@@ -1994,9 +2112,16 @@ function renderTheGiaiDapNhanhHTML(gd) {
                         </div>
                         <h3 class="font-bold text-base text-slate-950 leading-snug">${escapeHTML(gd.tieuDe)}</h3>
                     </div>
-                    <span class="px-3 py-1 rounded-full text-xs font-extrabold border shrink-0 ${gd.loaiBadge === 'success' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : (gd.loaiBadge === 'warning' ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-sky-100 text-sky-900 border-sky-300')}">
-                        ${escapeHTML(gd.badgeKetLuan)}
-                    </span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="px-3 py-1 rounded-full text-xs font-extrabold border ${gd.loaiBadge === 'success' ? 'bg-emerald-100 text-emerald-900 border-emerald-300' : (gd.loaiBadge === 'warning' ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-sky-100 text-sky-900 border-sky-300')}">
+                            ${escapeHTML(gd.badgeKetLuan)}
+                        </span>
+                        <button type="button" onclick="tatKetQuaTraCuuMuc1()"
+                            title="Tắt phần kết quả tra cứu này"
+                            class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-rose-700 hover:bg-rose-50 border border-slate-200 hover:border-rose-300 transition-colors">
+                            ✕ Tắt
+                        </button>
+                    </div>
                 </div>
 
                 <!-- BỘ KHUNG 3 BƯỚC CHỐT THEO NGỮ CẢNH (GIỮ NGUYÊN BỘ KHUNG + CHẤM TRÒN BÔI ĐEN TỪ KHÓA + BƯỚC 2 THEO NƠI ĐK CÁ NHÂN) -->
@@ -2070,26 +2195,38 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
             const isRegQA = muc1LocationMode === 'BHYT_REGISTERED';
             const isGpsQA = muc1LocationMode === 'MY_GPS';
             const locSwitchQA = isExplicitQA ? '' : `
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                    <button type="button" onclick="chonViTriCuaToiMuc1()"
-                        class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
-                            isGpsQA ? 'bg-sky-700 text-white border-sky-700' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
-                        }">
-                        📍 Vị trí hiện tại của tôi
-                    </button>
-                    ${khongDungHoSoCaNhanQA ? `
-                        <button type="button" onclick="moPopupBanDoBV(79)"
-                            class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all bg-white hover:bg-slate-50 text-slate-800 border-slate-300">
-                            🗺️ Chọn Quận trên Bản đồ
+                <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <button type="button" onclick="quayLaiHoiYesNoMuc1()"
+                            class="px-2.5 py-1 rounded-lg font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 transition-colors">
+                            &larr; Quay lại chọn Có / Không
                         </button>
-                    ` : `
-                        <button type="button" onclick="chonViTriTheoBHYTMuc1()"
+                        <button type="button" onclick="moPopupXacNhanTatChinhSachBV()"
+                            class="text-[11px] font-semibold text-slate-500 hover:text-rose-700">
+                            ✕ Tắt danh sách bệnh viện
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                        <button type="button" onclick="chonViTriCuaToiMuc1()"
                             class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
-                                isRegQA ? 'bg-sky-700 text-white border-sky-700' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
+                                isGpsQA ? 'bg-sky-700 text-white border-sky-700' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
                             }">
-                            🏥 Theo nơi ĐK BHYT ban đầu
+                            📍 Vị trí hiện tại của tôi
                         </button>
-                    `}
+                        ${khongDungHoSoCaNhanQA ? `
+                            <button type="button" onclick="moPopupBanDoBV(79)"
+                                class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all bg-white hover:bg-slate-50 text-slate-800 border-slate-300">
+                                🗺️ Chọn Quận trên Bản đồ
+                            </button>
+                        ` : `
+                            <button type="button" onclick="chonViTriTheoBHYTMuc1()"
+                                class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
+                                    isRegQA ? 'bg-sky-700 text-white border-sky-700' : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
+                                }">
+                                🏥 Theo nơi ĐK BHYT ban đầu
+                            </button>
+                        `}
+                    </div>
                 </div>
             `;
             panel.innerHTML = `
@@ -2156,30 +2293,42 @@ function renderMuc1BenhVienPanel(diseaseIdx = 0) {
     const isReg = muc1LocationMode === 'BHYT_REGISTERED';
     const isGps = muc1LocationMode === 'MY_GPS';
     const locationSwitchHtml = isExplicitDistrictOrHospital ? '' : `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-            <button type="button" onclick="chonViTriCuaToiMuc1()"
-                class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
-                    isGps
-                        ? 'bg-sky-700 text-white border-sky-700'
-                        : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
-                }">
-                📍 Vị trí hiện tại của tôi
-            </button>
-            ${khongDungHoSoCaNhan ? `
-                <button type="button" onclick="moPopupBanDoBV(79)"
-                    class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all bg-white hover:bg-slate-50 text-slate-800 border-slate-300">
-                    🗺️ Chọn Quận trên Bản đồ
+        <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <button type="button" onclick="quayLaiHoiYesNoMuc1()"
+                    class="px-2.5 py-1 rounded-lg font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 transition-colors">
+                    &larr; Quay lại chọn Có / Không
                 </button>
-            ` : `
-                <button type="button" onclick="chonViTriTheoBHYTMuc1()"
+                <button type="button" onclick="moPopupXacNhanTatChinhSachBV()"
+                    class="text-[11px] font-semibold text-slate-500 hover:text-rose-700">
+                    ✕ Tắt danh sách bệnh viện
+                </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                <button type="button" onclick="chonViTriCuaToiMuc1()"
                     class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
-                        isReg
+                        isGps
                             ? 'bg-sky-700 text-white border-sky-700'
                             : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
                     }">
-                    🏥 Theo nơi ĐK BHYT ban đầu
+                    📍 Vị trí hiện tại của tôi
                 </button>
-            `}
+                ${khongDungHoSoCaNhan ? `
+                    <button type="button" onclick="moPopupBanDoBV(79)"
+                        class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all bg-white hover:bg-slate-50 text-slate-800 border-slate-300">
+                        🗺️ Chọn Quận trên Bản đồ
+                    </button>
+                ` : `
+                    <button type="button" onclick="chonViTriTheoBHYTMuc1()"
+                        class="px-2.5 py-1.5 rounded-xl border font-semibold text-left truncate transition-all ${
+                            isReg
+                                ? 'bg-sky-700 text-white border-sky-700'
+                                : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
+                        }">
+                        🏥 Theo nơi ĐK BHYT ban đầu
+                    </button>
+                `}
+            </div>
         </div>
     `;
 
@@ -2268,11 +2417,15 @@ async function thucHienTraCuuMuc1(opts = {}) {
     anGoiYCauHoiMuc1();
     const fromMapSelect = Boolean(opts && opts.fromMapSelect);
     const keepLocationMode = Boolean(opts && opts.keepLocationMode);
+    const isMapSingleMode = fromMapSelect || (keepLocationMode && muc1LocationMode === 'MAP_SINGLE');
     const cccd = currentUser?.ma_lien_ket || '';
     const query = document.getElementById('muc1Query').value.trim();
     const maBenh = document.getElementById('muc1SelectBenh').value;
     const benhDropdownObj = maBenh ? (muc1BenhList.find(b => b.ma_benh === maBenh) || null) : null;
-    const hinhThuc = capNhatCheDoKhamThongMinh(query, benhDropdownObj, false);
+    const activeBvPre = isMapSingleMode
+        ? (muc1SelectedCustomBV || muc1BVList.find(b => b.ma_bv === muc1SelectedBV) || null)
+        : null;
+    const hinhThuc = capNhatCheDoKhamThongMinh(query, benhDropdownObj, !keepLocationMode, activeBvPre);
     const laCapCuu = Boolean(document.getElementById('muc1CapCuu')?.checked);
     const khamKhacDiaGioi = Boolean(document.getElementById('muc1KhacDiaGioi')?.checked);
 
@@ -2325,7 +2478,7 @@ async function thucHienTraCuuMuc1(opts = {}) {
             khuVuc: sendKhuVuc,
             userLat: sendLat,
             userLon: sendLon,
-            fromMapSelect,
+            fromMapSelect: isMapSingleMode,
             locationMode: activeLocMode,
             hinhThuc,
             laCapCuu,
@@ -2393,7 +2546,10 @@ async function thucHienTraCuuMuc1(opts = {}) {
                 const cbCC = document.getElementById('muc1CapCuu');
                 if (cbCC) cbCC.checked = true;
             }
-            capNhatCheDoKhamThongMinh(query, null, Boolean(data.laCapCuu));
+            const bvPolicy = isMapSingleMode
+                ? (data.selectedBV || muc1SelectedCustomBV || muc1BVList.find(b => b.ma_bv === muc1SelectedBV) || null)
+                : (data.benhVienPhatHien ? data.selectedBV : null);
+            capNhatCheDoKhamThongMinh(query, null, Boolean(data.laCapCuu) || !keepLocationMode, bvPolicy);
             document.getElementById('muc1CheDoNote')?.classList.add('hidden');
             renderMuc1BenhVienPanel();
             return;
@@ -2422,10 +2578,11 @@ async function thucHienTraCuuMuc1(opts = {}) {
         muc1PreviewedHospitals = new Set();
         const first = muc1LastKetQua[0];
 
-        // Giữ nguyên chế độ người dùng đã chọn và ẩn dòng gợi ý chế độ sau khi đã xuất kết quả
-        if (first?.benh) {
-            capNhatCheDoKhamThongMinh(query, first.benh, false);
-        }
+        // Áp dụng nhận diện & khóa cứng Ngoại trú / Nội trú theo bệnh và cơ sở y tế (khi tìm từ Map hoặc chỉ đích danh cơ sở)
+        const bvForLock = (isMapSingleMode || Boolean(data.benhVienPhatHien))
+            ? (data.selectedBV || muc1SelectedCustomBV || muc1BVList.find(b => b.ma_bv === muc1SelectedBV) || null)
+            : null;
+        capNhatCheDoKhamThongMinh(query, first?.benh || benhDropdownObj, !keepLocationMode, bvForLock);
         document.getElementById('muc1CheDoNote')?.classList.add('hidden');
 
         // Nếu người dùng bấm "Chọn cơ sở" từ Bản đồ -> chỉ hiển thị duy nhất cơ sở đang tra cứu
@@ -4269,6 +4426,10 @@ function chonBenhVienTuMap(idx) {
     if (queryEl && !maBenh && (!oldVal || /^quyền lợi bhyt tại /i.test(oldVal))) {
         queryEl.value = `Quyền lợi BHYT tại ${bv.ten_benh_vien}`;
     }
+
+    // Nhận diện & khóa cứng Ngoại trú / Nội trú ngay khi chọn cơ sở từ Bản đồ
+    const benhObjMap = maBenh ? (muc1BenhList.find(b => b.ma_benh === maBenh) || null) : null;
+    capNhatCheDoKhamThongMinh(queryEl?.value.trim() || '', benhObjMap, true, bv);
 
     // Nhảy thẳng ra khung kết quả tra cứu đầy đủ (giống hệt khi bấm Tra cứu)
     thucHienTraCuuMuc1({ fromMapSelect: true });
