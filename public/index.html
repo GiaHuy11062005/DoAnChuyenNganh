@@ -540,6 +540,19 @@
         <!-- VAI TRÒ 4: ADMIN (TOÀN QUYỀN CRUD DỮ LIỆU HỆ THỐNG CHÍNH)  -->
         <!-- ========================================================== -->
         <section id="view-ADMIN" class="hidden space-y-6">
+            <!-- Lối vào trực tiếp Trung tâm Biểu đồ Độ chính xác AI & Kho câu hỏi (bhyt.html) -->
+            <div class="bg-gradient-to-r from-indigo-900 to-sky-800 text-white p-5 rounded-2xl shadow-sm flex flex-wrap justify-between items-center gap-4 border border-indigo-700">
+                <div class="space-y-1">
+                    <div class="text-[11px] uppercase font-bold tracking-wider text-indigo-200">🛡️ Chỉ dành cho Quản trị viên (ADMIN)</div>
+                    <h2 class="font-bold text-base">Biểu Đồ Độ Chính Xác AI Realtime, Đối Chiếu Log &amp; Kho Câu Hỏi BHYT</h2>
+                    <p class="text-xs text-sky-100">Xem biểu đồ phân loại % chính xác AI theo thời gian thực, đối chiếu câu hỏi người dùng với CSDL, chọn Thêm / Bỏ qua và Rollback hồ sơ.</p>
+                </div>
+                <a href="/bhyt.html"
+                    class="bg-white hover:bg-amber-100 text-indigo-950 font-extrabold px-5 py-2.5 rounded-xl text-xs shadow-sm shrink-0 transition-colors">
+                    📊 Mở Biểu Đồ AI &amp; Quản Trị BHYT &rarr;
+                </a>
+            </div>
+
             <!-- 1. CRUD Cán bộ -->
             <div class="bg-white p-6 rounded-xl shadow-sm border border-teal-200">
                 <div class="flex justify-between items-center border-b pb-3 mb-4">
@@ -802,6 +815,10 @@
 
                 currentUser = data.user;
                 localStorage.setItem('user_is027', JSON.stringify(currentUser));
+                if (currentUser.vai_tro === 'ADMIN') {
+                    window.location.href = '/bhyt.html';
+                    return;
+                }
                 apDungPhanQuyen();
             } catch (err) {
                 hienLoiAuthIndex(err?.message || 'Không thể kết nối máy chủ để đăng nhập.', false);

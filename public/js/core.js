@@ -376,9 +376,9 @@ async function xuLyDangNhap(e) {
         localStorage.setItem('user_is027', JSON.stringify(currentUser));
 
         // Phân luồng rõ theo vai_tro sau khi đăng nhập trên bhyt.html:
-        // - ADMIN / TIEP_NHAN -> chuyển hướng sang /index.html (giao diện Cán bộ / Quản trị)
-        // - NGUOI_DAN -> đóng modal & nạp đầy đủ Trang cá nhân trên bhyt.html
-        if (currentUser.vai_tro === 'ADMIN' || currentUser.vai_tro === 'TIEP_NHAN') {
+        // - TIEP_NHAN -> chuyển hướng sang /index.html (giao diện tiếp nhận công dân)
+        // - ADMIN / NGUOI_DAN / CAN_BO -> mở trực tiếp giao diện tương ứng ngay trên /bhyt.html (ADMIN mở Trung tâm Biểu đồ AI & Quản trị)
+        if (currentUser.vai_tro === 'TIEP_NHAN') {
             window.location.href = '/index.html';
             return;
         }
